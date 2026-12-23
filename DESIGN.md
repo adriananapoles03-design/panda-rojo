@@ -34,6 +34,10 @@ typography:
     fontWeight: 700
     lineHeight: 1.2
     letterSpacing: "-0.2px"
+  phase:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "18px"
+    fontWeight: 650
   heading:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
     fontSize: "16px"
@@ -117,7 +121,7 @@ Un rincón tranquilo donde apuntar cómo ha ido el día. El pandito acompaña; l
 
 ## Typography
 
-Solo la fuente del sistema: carga al instante y se siente nativa. La jerarquía sale del peso y de pocos tamaños. Los campos de texto nunca bajan de 16px, para que el iPhone no haga zoom.
+Solo la fuente del sistema: carga al instante y se siente nativa. La jerarquía sale del peso y de cinco tamaños: 12, 14, 16, 18 y 21px; no se añaden intermedios. Los campos de texto nunca bajan de 16px, para que el iPhone no haga zoom.
 
 ## Layout
 
@@ -147,6 +151,6 @@ Todo redondeado, y más cuanto más grande: celda 10px, control 12px, botón 14p
 - **Do** acompañar el color con texto, forma o posición.
 
 ### Don't:
-- **Don't** añadir fuentes web, librerías de iconos ni imágenes de mapa de bits.
+- **Don't** añadir fuentes web, librerías de iconos ni imágenes de mapa de bits. Única excepción: `apple-touch-icon.png`, porque iOS no admite SVG.
 - **Don't** usar rojo de alarma ni textos que culpen.
 - **Don't** usar brillos, degradados en texto ni cristal esmerilado.
