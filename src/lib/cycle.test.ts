@@ -8,6 +8,7 @@ import {
   predictNext,
   stdDev,
   untilToday,
+  variationText,
   type DayLog,
 } from './cycle';
 
@@ -104,6 +105,19 @@ describe('predictNext', () => {
     const starts = ['2025-01-01', '2025-02-20', '2025-03-01', '2025-03-29', '2025-04-26', '2025-05-24', '2025-06-21', '2025-07-19'];
     const p = predictNext(starts)!;
     expect(p.cyclesUsed).toBe(6);
+  });
+});
+
+describe('variationText', () => {
+  it('cuenta la variación en días enteros', () => {
+    expect(variationText([24, 28, 32])).toBe('Tus ciclos suelen variar unos 4 días.');
+    expect(variationText([27, 28, 29])).toBe('Tus ciclos suelen variar alrededor de un día.');
+    expect(variationText([28, 28, 28])).toBe('Tus ciclos duran casi siempre lo mismo.');
+  });
+
+  it('con menos de dos ciclos no dice nada', () => {
+    expect(variationText([28])).toBeNull();
+    expect(variationText([])).toBeNull();
   });
 });
 

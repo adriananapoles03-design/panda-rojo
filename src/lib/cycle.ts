@@ -77,6 +77,14 @@ export function stdDev(xs: number[]): number {
   return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1));
 }
 
+/** Cuánto varían los ciclos, con palabras. Hacen falta al menos dos. */
+export function variationText(lengths: number[]): string | null {
+  if (lengths.length < 2) return null;
+  const days = Math.round(stdDev(lengths));
+  if (days === 0) return 'Tus ciclos duran casi siempre lo mismo.';
+  return `Tus ciclos suelen variar ${days === 1 ? 'alrededor de un día' : `unos ${days} días`}.`;
+}
+
 export type Confidence = 'baja' | 'media' | 'alta';
 
 export interface Prediction {
