@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { useAsync } from '../hooks';
 import { ACCESSORIES, Pandito } from '../components/Pandito';
-import { cycleLengths, mean, periodLength, periodStarts, stdDev, untilToday, type DayLog } from '../lib/cycle';
+import { cycleLengths, mean, periodLength, periodStarts, untilToday, variationText, type DayLog } from '../lib/cycle';
 import { parseISO } from '../lib/dates';
 import { allMedications, medicationPainInsight, sleepPainInsight } from '../lib/insights';
 
@@ -16,7 +16,8 @@ export function Ciclos({ today }: { today: string }) {
     start,
     cycle: lengths[i],
     days: periodLength(logs, start),
-  }));
+  })).reverse();
+  const variation = variationText(lengths);
   const recent = lengths.slice(-12);
   const maxLen = Math.max(35, ...recent);
   const slot = 300 / Math.max(recent.length, 4);
@@ -42,7 +43,7 @@ export function Ciclos({ today }: { today: string }) {
           <p class="muted">
             {starts.length
               ? 'Ya tienes un periodo anotado. Cuando empiece el siguiente, aquí verás tu ciclo, su duración y tu primer pandito.'
-              : 'Anota tus periodos en Hoy. Al completar un ciclo, aquí verás su duración, tu historial y un pandito nuevo.'}
+              : 'Anota tus periodos en Hoy. Al completar un ciclo, aquí verás su duración, tu historial y tu primer pandito.'}
           </p>
         </div>
       )}
@@ -58,9 +59,7 @@ export function Ciclos({ today }: { today: string }) {
                 <span>rango (días)</span>
               </div>
             </div>
-            {lengths.length > 1 && (
-              <p class="muted small">Variabilidad (desviación estándar): {stdDev(lengths).toFixed(1).replace('.', ',')} días.</p>
-            )}
+            {variation && <p class="muted small">{variation}</p>}
           </div>
 
           <div class="card">
@@ -82,7 +81,7 @@ export function Ciclos({ today }: { today: string }) {
 
           <div class="card">
             <h2 class="h2">Colección de panditas</h2>
-            <p class="muted small">Cada ciclo completo suma un pandito nuevo.</p>
+            <p class="muted small">Cada ciclo completo suma un pandito a tu colección.</p>
             <div class="collection">
               {lengths.map((_, i) => (
                 <Pandito key={i} mood="happy" size={58} accessory={ACCESSORIES[i % ACCESSORIES.length]}
