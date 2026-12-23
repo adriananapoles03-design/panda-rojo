@@ -7,6 +7,7 @@ import {
   periodStarts,
   phaseFor,
   predictNext,
+  untilToday,
   type DayLog,
   type Flow,
   type SymptomEntry,
@@ -86,10 +87,12 @@ export function Hoy({ date, today, onDate }: Props) {
     return () => clearTimeout(timer.current);
   }, [date]);
 
-  const starts = periodStarts(logs);
+  const past = untilToday(logs, today);
+  const starts = periodStarts(past);
   const pred = predictNext(starts);
-  const lastLen = pred ? periodLength(logs, pred.lastStart) : 0;
+  const lastLen = pred ? periodLength(past, pred.lastStart) : 0;
   const info = phaseFor(date, pred, lastLen);
+  const future = date > today;
   const mood = moodFromEnergy(draft.energy);
   const dirty = !sameDraft(draft, toDraft(current));
 
@@ -175,7 +178,7 @@ export function Hoy({ date, today, onDate }: Props) {
           </p>
           {info.cycleDay && <p class="muted">Día {info.cycleDay} del ciclo</p>}
           {info.fertile && <p class="pill">Ventana fértil estimada</p>}
-          {info.late && <p class="pill pill--late">Retraso posible: el periodo no llegó en la fecha estimada</p>}
+          {info.late && !future && <p class="pill pill--late">Retraso posible: el periodo no llegó en la fecha estimada</p>}
           {pred ? (
             <p class="muted">
               Próxima menstruación
@@ -194,6 +197,15 @@ export function Hoy({ date, today, onDate }: Props) {
         </div>
       </div>
 
+      {future && (
+        <p class="card muted">
+          {current
+            ? 'Este día aún no ha llegado, así que no cuenta para las estimaciones. Si quieres, corrige lo que anotaste.'
+            : 'Este día aún no ha llegado. Cuando llegue, aquí podrás anotar cómo te sientes.'}
+        </p>
+      )}
+
+      {(!future || current) && <>
       <div class="card">
         <h2 class="h2">Sangrado</h2>
         <div class="segmented" role="radiogroup" aria-label="Sangrado" onKeyDown={arrowKeys}>
@@ -319,6 +331,7 @@ export function Hoy({ date, today, onDate }: Props) {
           <button class="btn btn--primary" onClick={save}>Guardar día</button>
         )}
       </div>
+      </>}
     </section>
   );
 }

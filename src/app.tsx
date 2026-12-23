@@ -64,8 +64,8 @@ export function App() {
 
       <main class="main">
         {tab === 'hoy' && <Hoy date={date} today={today} onDate={setDate} />}
-        {tab === 'calendario' && <Calendario onPick={openDay} />}
-        {tab === 'ciclos' && <Ciclos />}
+        {tab === 'calendario' && <Calendario today={today} onPick={openDay} />}
+        {tab === 'ciclos' && <Ciclos today={today} />}
         {tab === 'ajustes' && <Ajustes />}
       </main>
 

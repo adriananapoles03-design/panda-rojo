@@ -75,6 +75,7 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .card { background: var(--card); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); border: 1px solid var(--line); }
 .h2 { margin: 0 0 10px; font-size: 16px; }
 .muted { color: var(--muted); margin: 6px 0 0; line-height: 1.45; }
+.card.muted { margin: 0; }
 .small { font-size: 14px; }
 
 .hero { display: flex; align-items: center; gap: 12px; background: linear-gradient(160deg, var(--soft), var(--card) 70%); }

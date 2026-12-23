@@ -2,10 +2,11 @@ import { useState } from 'preact/hooks';
 import { db } from '../db';
 import { useAsync } from '../hooks';
 import { FLOWS } from './Hoy';
-import { periodLength, periodStarts, phaseFor, predictNext, type DayLog } from '../lib/cycle';
-import { parseISO, toISO, todayISO } from '../lib/dates';
+import { periodLength, periodStarts, phaseFor, predictNext, untilToday, type DayLog } from '../lib/cycle';
+import { parseISO, toISO } from '../lib/dates';
 
 interface Props {
+  today: string;
   onPick: (date: string) => void;
 }
 
@@ -20,16 +21,16 @@ function monthGrid(year: number, month: number): (string | null)[] {
   return cells;
 }
 
-export function Calendario({ onPick }: Props) {
+export function Calendario({ today, onPick }: Props) {
   const now = new Date();
   const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
 
-  const starts = periodStarts(logs);
+  const past = untilToday(logs, today);
+  const starts = periodStarts(past);
   const pred = predictNext(starts);
-  const lastLen = pred ? periodLength(logs, pred.lastStart) : 0;
+  const lastLen = pred ? periodLength(past, pred.lastStart) : 0;
   const byDate = new Map(logs.map((l) => [l.date, l]));
-  const today = todayISO();
   const cells = monthGrid(cursor.y, cursor.m);
   const title = new Date(cursor.y, cursor.m, 1).toLocaleDateString('es', { month: 'long', year: 'numeric' });
 

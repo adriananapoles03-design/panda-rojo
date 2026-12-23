@@ -31,6 +31,9 @@ export function isBleeding(log: DayLog | undefined): boolean {
   return !!log && log.flow !== 'none';
 }
 
+/** Registros hasta hoy. Los futuros no han ocurrido: no cuentan para periodos, fases ni predicciones. */
+export const untilToday = (logs: DayLog[], today: string): DayLog[] => logs.filter((l) => l.date <= today);
+
 /** Fechas de inicio de cada periodo, ordenadas. */
 export function periodStarts(logs: DayLog[]): string[] {
   const bleeding = logs.filter(isBleeding).map((l) => l.date).sort();

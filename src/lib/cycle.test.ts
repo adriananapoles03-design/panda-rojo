@@ -7,6 +7,7 @@ import {
   phaseFor,
   predictNext,
   stdDev,
+  untilToday,
   type DayLog,
 } from './cycle';
 
@@ -103,6 +104,21 @@ describe('predictNext', () => {
     const starts = ['2025-01-01', '2025-02-20', '2025-03-01', '2025-03-29', '2025-04-26', '2025-05-24', '2025-06-21', '2025-07-19'];
     const p = predictNext(starts)!;
     expect(p.cyclesUsed).toBe(6);
+  });
+});
+
+describe('untilToday', () => {
+  it('los registros futuros no cuentan para periodos, predicciones ni fases', () => {
+    const past = [...bleed('2026-01-05', 5), ...bleed('2026-02-02', 5)];
+    const logs = untilToday([...past, ...bleed('2026-02-20', 4)], '2026-02-10');
+    expect(logs).toEqual(past);
+    const pred = predictNext(periodStarts(logs))!;
+    expect(pred).toEqual(predictNext(['2026-01-05', '2026-02-02']));
+    expect(phaseFor('2026-02-20', pred, periodLength(logs, pred.lastStart)).phase).not.toBe('menstrual');
+  });
+
+  it('el día de hoy sí cuenta', () => {
+    expect(untilToday(bleed('2026-02-10', 3), '2026-02-10').map((l) => l.date)).toEqual(['2026-02-10']);
   });
 });
 

@@ -1,14 +1,15 @@
 import { db } from '../db';
 import { useAsync } from '../hooks';
 import { ACCESSORIES, Pandito } from '../components/Pandito';
-import { cycleLengths, mean, periodLength, periodStarts, stdDev, type DayLog } from '../lib/cycle';
+import { cycleLengths, mean, periodLength, periodStarts, stdDev, untilToday, type DayLog } from '../lib/cycle';
 import { parseISO } from '../lib/dates';
 import { allMedications, medicationPainInsight, sleepPainInsight } from '../lib/insights';
 
 const fmt = (iso: string) => parseISO(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
 
-export function Ciclos() {
-  const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
+export function Ciclos({ today }: { today: string }) {
+  const [all] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
+  const logs = untilToday(all, today);
   const starts = periodStarts(logs);
   const lengths = cycleLengths(starts);
   const rows = starts.slice(0, -1).map((start, i) => ({
