@@ -205,133 +205,135 @@ export function Hoy({ date, today, onDate }: Props) {
         </p>
       )}
 
-      {(!future || current) && <>
-      <div class="card">
-        <h2 class="h2">Sangrado</h2>
-        <div class="segmented" role="radiogroup" aria-label="Sangrado" onKeyDown={arrowKeys}>
-          {FLOWS.map((f) => (
-            <button
-              key={f.value}
-              class={`seg seg--${f.value} ${draft.flow === f.value ? 'is-on' : ''}`}
-              role="radio"
-              aria-checked={draft.flow === f.value}
-              tabIndex={draft.flow === f.value ? 0 : -1}
-              onClick={() => setField('flow', f.value)}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div class="card">
-        <label class="field">
-          <span>
-            {draft.pain === undefined ? 'Dolor · sin anotar' : <>Dolor <strong>{draft.pain}</strong>/10</>}
-          </span>
-          <input
-            type="range"
-            class={draft.pain === undefined ? 'is-unset' : ''}
-            aria-label="Dolor"
-            aria-valuetext={draft.pain === undefined ? 'sin anotar' : `${draft.pain} de 10`}
-            min="0"
-            max="10"
-            value={draft.pain ?? 0}
-            style={`--v:${(draft.pain ?? 0) * 10}%`}
-            // Si el gesto acaba siendo un desplazamiento de la página, el dolor no cambia.
-            onPointerDown={() => (painBefore.current = draft.pain)}
-            onPointerCancel={() => setField('pain', painBefore.current)}
-            // Sin anotar, el control ya está en el 0: tocarlo ahí no lanza onInput.
-            onPointerUp={(e) => {
-              if (draft.pain === undefined && e.clientX - e.currentTarget.getBoundingClientRect().left < THUMB)
-                setField('pain', Number(e.currentTarget.value));
-            }}
-            onKeyDown={(e) => {
-              if (draft.pain === undefined && ZERO_KEYS.includes(e.key)) setField('pain', 0);
-            }}
-            onInput={(e) => setField('pain', Number((e.target as HTMLInputElement).value))}
-          />
-        </label>
-        <Scale label="Energía" value={draft.energy} onPick={(v) => setField('energy', v)} />
-        <Scale label="Ánimo" value={draft.mood} onPick={(v) => setField('mood', v)} />
-        <label class="field">
-          <span>Horas de sueño</span>
-          <input
-            class="num"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            max="24"
-            step="0.5"
-            value={draft.sleepHours ?? ''}
-            onInput={(e) => {
-              const v = (e.target as HTMLInputElement).value;
-              setField('sleepHours', v === '' ? undefined : Number(v));
-            }}
-          />
-        </label>
-      </div>
-
-      <div class="card">
-        <h2 class="h2">Síntomas</h2>
-        <p class="muted small">Toca una vez para añadir (leve), otra para subir la gravedad y otra para quitarlo.</p>
-        <div class="chips">
-          {symptoms.map((s) => {
-            const entry = draft.symptoms.find((x) => x.id === s.id);
-            return (
-              <button
-                key={s.id}
-                class={`chip ${entry ? 'is-on' : ''}`}
-                onClick={() => cycleSymptom(s.id)}
-                aria-pressed={!!entry}
-                aria-label={`${s.name}${entry ? `, gravedad ${entry.severity}` : ''}`}
-              >
-                {s.name}
-                <span class="sev" aria-hidden="true">
-                  {[1, 2, 3].map((n) => (
-                    <i key={n} class={entry && n <= entry.severity ? 'is-on' : ''} />
-                  ))}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div class="card">
-        <label class="field">
-          <span>Medicación (separada por comas)</span>
-          <input
-            type="text"
-            value={draft.medication}
-            placeholder="ibuprofeno, anticonceptivo"
-            maxLength={120}
-            onInput={(e) => setField('medication', (e.target as HTMLInputElement).value)}
-          />
-        </label>
-        <label class="field">
-          <span>Nota</span>
-          <textarea
-            rows={3}
-            value={draft.notes}
-            placeholder="Algo que quieras recordar de hoy"
-            onInput={(e) => setField('notes', (e.target as HTMLTextAreaElement).value)}
-          />
-        </label>
-      </div>
-
-      <div class={`savebar ${dirty || status !== 'idle' ? 'is-floating' : ''} ${status === 'leaving' ? 'is-leaving' : ''}`}>
-        {status === 'error' && <p class="savebar__error" role="alert">No se pudo guardar. Tus cambios siguen aquí: prueba otra vez.</p>}
-        {status === 'saved' || status === 'leaving' ? (
-          <div class="btn savebar__done" role="status">
-            <Pandito mood="happy" size={38} label="" />
-            Guardado
+      {(!future || current) && (
+        <>
+          <div class="card">
+            <h2 class="h2">Sangrado</h2>
+            <div class="segmented" role="radiogroup" aria-label="Sangrado" onKeyDown={arrowKeys}>
+              {FLOWS.map((f) => (
+                <button
+                  key={f.value}
+                  class={`seg seg--${f.value} ${draft.flow === f.value ? 'is-on' : ''}`}
+                  role="radio"
+                  aria-checked={draft.flow === f.value}
+                  tabIndex={draft.flow === f.value ? 0 : -1}
+                  onClick={() => setField('flow', f.value)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
-        ) : (
-          <button class="btn btn--primary" onClick={save}>Guardar día</button>
-        )}
-      </div>
-      </>}
+
+          <div class="card">
+            <label class="field">
+              <span>
+                {draft.pain === undefined ? 'Dolor · sin anotar' : <>Dolor <strong>{draft.pain}</strong>/10</>}
+              </span>
+              <input
+                type="range"
+                class={draft.pain === undefined ? 'is-unset' : ''}
+                aria-label="Dolor"
+                aria-valuetext={draft.pain === undefined ? 'sin anotar' : `${draft.pain} de 10`}
+                min="0"
+                max="10"
+                value={draft.pain ?? 0}
+                style={`--v:${(draft.pain ?? 0) * 10}%`}
+                // Si el gesto acaba siendo un desplazamiento de la página, el dolor no cambia.
+                onPointerDown={() => (painBefore.current = draft.pain)}
+                onPointerCancel={() => setField('pain', painBefore.current)}
+                // Sin anotar, el control ya está en el 0: tocarlo ahí no lanza onInput.
+                onPointerUp={(e) => {
+                  if (draft.pain === undefined && e.clientX - e.currentTarget.getBoundingClientRect().left < THUMB)
+                    setField('pain', Number(e.currentTarget.value));
+                }}
+                onKeyDown={(e) => {
+                  if (draft.pain === undefined && ZERO_KEYS.includes(e.key)) setField('pain', 0);
+                }}
+                onInput={(e) => setField('pain', Number((e.target as HTMLInputElement).value))}
+              />
+            </label>
+            <Scale label="Energía" value={draft.energy} onPick={(v) => setField('energy', v)} />
+            <Scale label="Ánimo" value={draft.mood} onPick={(v) => setField('mood', v)} />
+            <label class="field">
+              <span>Horas de sueño</span>
+              <input
+                class="num"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max="24"
+                step="0.5"
+                value={draft.sleepHours ?? ''}
+                onInput={(e) => {
+                  const v = (e.target as HTMLInputElement).value;
+                  setField('sleepHours', v === '' ? undefined : Number(v));
+                }}
+              />
+            </label>
+          </div>
+
+          <div class="card">
+            <h2 class="h2">Síntomas</h2>
+            <p class="muted small">Toca una vez para añadir (leve), otra para subir la gravedad y otra para quitarlo.</p>
+            <div class="chips">
+              {symptoms.map((s) => {
+                const entry = draft.symptoms.find((x) => x.id === s.id);
+                return (
+                  <button
+                    key={s.id}
+                    class={`chip ${entry ? 'is-on' : ''}`}
+                    onClick={() => cycleSymptom(s.id)}
+                    aria-pressed={!!entry}
+                    aria-label={`${s.name}${entry ? `, gravedad ${entry.severity}` : ''}`}
+                  >
+                    {s.name}
+                    <span class="sev" aria-hidden="true">
+                      {[1, 2, 3].map((n) => (
+                        <i key={n} class={entry && n <= entry.severity ? 'is-on' : ''} />
+                      ))}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div class="card">
+            <label class="field">
+              <span>Medicación (separada por comas)</span>
+              <input
+                type="text"
+                value={draft.medication}
+                placeholder="ibuprofeno, anticonceptivo"
+                maxLength={120}
+                onInput={(e) => setField('medication', (e.target as HTMLInputElement).value)}
+              />
+            </label>
+            <label class="field">
+              <span>Nota</span>
+              <textarea
+                rows={3}
+                value={draft.notes}
+                placeholder="Algo que quieras recordar de hoy"
+                onInput={(e) => setField('notes', (e.target as HTMLTextAreaElement).value)}
+              />
+            </label>
+          </div>
+
+          <div class={`savebar ${dirty || status !== 'idle' ? 'is-floating' : ''} ${status === 'leaving' ? 'is-leaving' : ''}`}>
+            {status === 'error' && <p class="savebar__error" role="alert">No se pudo guardar. Tus cambios siguen aquí: prueba otra vez.</p>}
+            {status === 'saved' || status === 'leaving' ? (
+              <div class="btn savebar__done" role="status">
+                <Pandito mood="happy" size={38} label="" />
+                Guardado
+              </div>
+            ) : (
+              <button class="btn btn--primary" onClick={save}>Guardar día</button>
+            )}
+          </div>
+        </>
+      )}
     </section>
   );
 }
