@@ -161,7 +161,7 @@ export function moodText(mood: Mood): string {
 /** El ánimo con palabras, de 1 a 5. */
 export const FEELINGS = ['mal', 'regular', 'normal', 'bien', 'muy bien'];
 
-const MOUTHS = ['M90 128Q100 118 110 128', 'M90 126Q100 120 110 126', 'M90 122Q100 125 110 122', 'M85 118Q100 135 115 118', 'M84 118Q100 144 116 118Z'];
+const MOUTHS = ['M93 127Q100 118 107 127', 'M89 125Q100 120 111 125', 'M90 119Q95 126 100 119Q105 126 110 119', 'M85 118Q100 135 115 118', 'M84 118Q100 144 116 118Z'];
 
 /** Solo la cara, para tamaños de unos 36px: los mismos rasgos con el trazo más grueso. */
 export function Carita({ level }: { level: number }) {
@@ -173,14 +173,13 @@ export function Carita({ level }: { level: number }) {
         {level === 1 && <path d="M58 98Q74 104 84 89M142 98Q126 104 116 89" />}
         {level === 2 && (
           <g stroke="none">
-            <path d="M60 97L82 86A12 12 0 1 1 60 97ZM140 97L118 86A12 12 0 1 0 140 97Z" fill={INK} />
+            <path d="M59 98L83 87A12.5 12.5 0 1 1 59 98ZM141 98L117 87A12.5 12.5 0 1 0 141 98Z" fill={INK} />
             <path d="M76 95h.1M127 95h.1" stroke="#fff" />
           </g>
         )}
         {level === 5 && <path d="M58 98Q72 80 86 98M114 98Q128 80 142 98" />}
         <path d={MOUTHS[level - 1]} fill={level === 5 ? '#8f2a18' : 'none'} />
       </g>
-      {level === 1 && <path d="M54 106Q44 119 54 121T54 106Z" fill="#7cc4ea" />}
     </svg>
   );
 }
