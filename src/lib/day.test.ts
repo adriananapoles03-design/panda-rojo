@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { checkDay, showDay } from './day';
+
+describe('cambio de día', () => {
+  const hoy = showDay('2026-12-22', '2026-12-22');
+  const idle = { returning: false, editing: false };
+
+  it('al volver a la app, el hoy anterior pasa al nuevo', () => {
+    expect(checkDay(hoy, '2026-12-23', { returning: true, editing: true })).toEqual(showDay('2026-12-23', '2026-12-23'));
+  });
+
+  it('a medianoche con la app abierta pasa al nuevo día', () => {
+    expect(checkDay(hoy, '2026-12-23', idle).date).toBe('2026-12-23');
+  });
+
+  it('a medianoche no mueve la pantalla si se está editando, ni al terminar', () => {
+    const v = checkDay(hoy, '2026-12-23', { returning: false, editing: true });
+    expect(v).toMatchObject({ today: '2026-12-23', date: '2026-12-22' });
+    expect(checkDay(v, '2026-12-23', idle)).toBe(v);
+    // Pero al volver a la app sí: seguía siendo el hoy anterior.
+    expect(checkDay(v, '2026-12-23', { returning: true, editing: false }).date).toBe('2026-12-23');
+  });
+
+  it('un día elegido a mano no se mueve', () => {
+    const v = checkDay(showDay('2026-12-10', '2026-12-22'), '2026-12-23', { returning: true, editing: false });
+    expect(v).toMatchObject({ today: '2026-12-23', date: '2026-12-10' });
+  });
+});

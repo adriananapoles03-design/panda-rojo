@@ -11,8 +11,8 @@ import {
   type Flow,
   type SymptomEntry,
 } from '../lib/cycle';
-import { parseISO, todayISO } from '../lib/dates';
-import { parseDrafts, sameDraft, stringifyDrafts, toDraft, type Draft } from '../lib/drafts';
+import { parseISO } from '../lib/dates';
+import { parseDrafts, pendingDrafts, sameDraft, stringifyDrafts, toDraft, type Draft } from '../lib/drafts';
 
 export const FLOWS: { value: Flow; label: string }[] = [
   { value: 'none', label: 'Ninguno' },
@@ -59,10 +59,11 @@ export const shortDate = (iso: string) =>
 
 interface Props {
   date: string;
+  today: string;
   onDate: (d: string) => void;
 }
 
-export function Hoy({ date, onDate }: Props) {
+export function Hoy({ date, today, onDate }: Props) {
   const [logs, reloadLogs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
   const [status, setStatus] = useState<'idle' | 'saved' | 'leaving' | 'error'>('idle');
@@ -87,6 +88,8 @@ export function Hoy({ date, onDate }: Props) {
   const info = phaseFor(date, pred, lastLen);
   const mood = moodFromEnergy(draft.energy);
   const dirty = !sameDraft(draft, toDraft(current));
+
+  const pending = pendingDrafts(drafts, logs, today).filter((d) => d !== date);
 
   const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     const next = { ...(drafts.get(date) ?? draft), [key]: value };
@@ -148,10 +151,17 @@ export function Hoy({ date, onDate }: Props) {
     <section class="screen">
       <header class="screen__head">
         <h1 class="title">{dateTitle}</h1>
-        {date !== todayISO() && (
-          <button class="link" onClick={() => onDate(todayISO())}>Ir a hoy</button>
+        {date !== today && (
+          <button class="link" onClick={() => onDate(today)}>Ir a hoy</button>
         )}
       </header>
+
+      {pending.map((d) => (
+        <p key={d} class="pending">
+          Dejaste el {shortDate(d)} sin guardar ·
+          <button class="link" aria-label={`Abrir el ${shortDate(d)}`} onClick={() => onDate(d)}>Abrir</button>
+        </p>
+      ))}
 
       <div class="card hero">
         <Pandito mood={mood} size={128} />

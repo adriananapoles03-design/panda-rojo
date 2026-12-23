@@ -1,20 +1,49 @@
-import { useLayoutEffect, useState } from 'preact/hooks';
-import { Hoy } from './screens/Hoy';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { drafts, Hoy } from './screens/Hoy';
 import { Calendario } from './screens/Calendario';
 import { Ajustes } from './screens/Ajustes';
 import { Ciclos } from './screens/Ciclos';
 import { useOnline } from './hooks';
 import { todayISO } from './lib/dates';
+import { checkDay, showDay } from './lib/day';
+
+const TEXT_FIELD = 'textarea, input:not([type=range])';
 
 type Tab = 'hoy' | 'calendario' | 'ciclos' | 'ajustes';
 
 export function App() {
   const [tab, setTab] = useState<Tab>('hoy');
-  const [date, setDate] = useState(todayISO());
+  const [view, setView] = useState(() => showDay(todayISO(), todayISO()));
+  const { date, today } = view;
+  const setDate = (d: string) => setView(showDay(d, todayISO()));
   const online = useOnline();
 
-  // Cada pestaña empieza arriba; tocar la activa vuelve al inicio.
-  useLayoutEffect(() => window.scrollTo(0, 0), [tab, date]);
+  // El día puede cambiar con la app abierta o en segundo plano.
+  useEffect(() => {
+    const check = (returning: boolean) => {
+      if (document.hidden) return;
+      setView((v) =>
+        checkDay(v, todayISO(), { returning, editing: drafts.has(v.date) || !!document.activeElement?.matches(TEXT_FIELD) }),
+      );
+    };
+    const back = () => check(true);
+    const clock = setInterval(() => check(false), 30_000);
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('pageshow', back);
+    return () => {
+      clearInterval(clock);
+      document.removeEventListener('visibilitychange', back);
+      window.removeEventListener('pageshow', back);
+    };
+  }, []);
+
+  // Cada pestaña o día empieza arriba; tocar la activa vuelve al inicio.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    // Lo que se escribía era de otro día: el teclado no debe seguir en este.
+    const field = document.activeElement;
+    if (field instanceof HTMLElement && field.matches(TEXT_FIELD)) field.blur();
+  }, [tab, date]);
   const go = (next: Tab) => {
     if (next === 'hoy') setDate(todayISO());
     if (next === tab) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -34,7 +63,7 @@ export function App() {
       </header>
 
       <main class="main">
-        {tab === 'hoy' && <Hoy date={date} onDate={setDate} />}
+        {tab === 'hoy' && <Hoy date={date} today={today} onDate={setDate} />}
         {tab === 'calendario' && <Calendario onPick={openDay} />}
         {tab === 'ciclos' && <Ciclos />}
         {tab === 'ajustes' && <Ajustes />}

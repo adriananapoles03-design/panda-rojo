@@ -90,6 +90,10 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 
 .link { background: none; border: 0; color: var(--accent); padding: 0; cursor: pointer; font-size: 14px; }
 
+/* Borradores de otros días. */
+.pending { display: flex; align-items: center; gap: 4px; margin: -8px 4px; font-size: 14px; color: var(--muted); }
+.pending .link { padding: 0 12px 0 4px; font-weight: 600; }
+
 /* Pandito: los colores van en el SVG; aquí solo el movimiento. */
 .pandito { overflow: visible; flex-shrink: 0; animation: bob 3.2s ease-in-out infinite; transform-origin: 50% 90%; }
 .pandito__tail { animation: sway 4s ease-in-out infinite; transform-origin: 122px 169px; }
