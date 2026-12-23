@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, DEFAULT_SYMPTOMS, type Symptom } from '../db';
 import { useAsync } from '../hooks';
-import { makeBackup, parseBackup } from '../lib/backup';
-import type { DayLog } from '../lib/cycle';
+import { makeBackup, parseBackup, type Backup } from '../lib/backup';
 
 export function Ajustes() {
   const [symptoms, reload] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
@@ -15,6 +14,10 @@ export function Ajustes() {
     const t = setTimeout(() => setAsking(''), 3000);
     return () => clearTimeout(t);
   }, [asking]);
+
+  // Copia ya leída y validada, a la espera de confirmar.
+  const [backup, setBackup] = useState<Backup>();
+  const dialog = useRef<HTMLDialogElement>(null);
 
   const add = async (e: Event) => {
     e.preventDefault();
@@ -45,16 +48,25 @@ export function Ajustes() {
     setMsg('Copia exportada. Guárdala en un lugar seguro.');
   };
 
-  const importData = async (e: Event) => {
+  const readBackup = async (e: Event) => {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
     try {
-      const backup = parseBackup(await file.text());
-      if (!confirm(`¿Importar ${backup.logs.length} días y ${backup.symptoms.length} síntomas? Los días con la misma fecha se sustituyen.`)) return;
+      setBackup(parseBackup(await file.text()));
+      setMsg('');
+      dialog.current?.showModal();
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : 'No se pudo leer la copia.');
+    }
+  };
+
+  const importData = async () => {
+    if (!backup) return;
+    try {
       await db.transaction('rw', db.logs, db.symptoms, async () => {
-        await db.logs.bulkPut(backup.logs as DayLog[]);
+        await db.logs.bulkPut(backup.logs);
         if (backup.symptoms.length) {
           await db.symptoms.clear();
           await db.symptoms.bulkAdd(backup.symptoms);
@@ -119,9 +131,18 @@ export function Ajustes() {
           <button class="btn btn--primary" onClick={exportData}>Exportar copia</button>
           <label class="btn">
             Importar copia
-            <input type="file" accept="application/json" class="sr" onChange={importData} />
+            <input type="file" accept="application/json" class="sr" onChange={readBackup} />
           </label>
         </div>
+        <dialog ref={dialog} class="card" aria-labelledby="importar">
+          <p id="importar">
+            ¿Importar {backup?.logs.length} días y {backup?.symptoms.length} síntomas? Los días con la misma fecha se sustituyen.
+          </p>
+          <form method="dialog" class="tabs-inline">
+            <button class="btn">Cancelar</button>
+            <button class="btn btn--primary" onClick={importData}>Importar</button>
+          </form>
+        </dialog>
         {msg && <p class="status" role="status">{msg}</p>}
       </div>
     </section>
