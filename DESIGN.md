@@ -141,6 +141,10 @@ Todo redondeado, y más cuanto más grande: celda 10px, control 12px, botón 14p
 - **Selectores y escalas:** la opción elegida se rellena de color.
 - **Síntomas:** píldoras; tres puntos marcan la intensidad.
 - **Guardar:** aparece flotando al haber cambios, y el pandito confirma.
+- **Dolor sin anotar:** tirador hueco y neutro, y lo dice con palabras. Un 0 es un dato; «sin anotar», no.
+- **Calendario:** el punto neutro de la esquina superior marca un día anotado sin sangrado ni síntomas. El punto de abajo es solo para síntomas.
+- **Borradores de otros días:** una línea discreta bajo la fecha, con su enlace para abrirlos.
+- **Días futuros:** la estimación y una frase amable, sin formulario.
 - **Vacíos:** un pandito y una frase amable, nunca tarjetas huecas.
 
 ## Do's and Don'ts

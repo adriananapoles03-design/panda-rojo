@@ -82,7 +82,7 @@ export function Calendario({ today, onPick }: Props) {
                 aria-label={[
                   parseISO(iso).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }),
                   flow && `sangrado ${FLOWS.find((f) => f.value === flow)?.label.toLowerCase()}`,
-                  log?.symptoms.length && 'con síntomas',
+                  log?.symptoms.length ? 'con síntomas' : log && !flow && 'anotado, sin sangrado ni síntomas',
                   inPred && 'predicción de periodo',
                   info.fertile && 'ventana fértil estimada',
                 ]
@@ -90,7 +90,7 @@ export function Calendario({ today, onPick }: Props) {
                   .join(', ')}
               >
                 {parseISO(iso).getDate()}
-                {log && log.symptoms.length > 0 && <span class="cell__dot" />}
+                {log && (log.symptoms.length > 0 ? <span class="cell__dot" /> : !flow && <span class="cell__log" />)}
               </button>
             );
           })}
@@ -100,6 +100,7 @@ export function Calendario({ today, onPick }: Props) {
           <li><i class="sw sw--pred" /> Predicción</li>
           <li><i class="sw sw--fertile" /> Ventana fértil</li>
           <li><i class="sw sw--dot" /> Síntomas</li>
+          <li><i class="sw sw--log"><b class="cell__log" /></i> Solo anotado</li>
         </ul>
       </div>
 
