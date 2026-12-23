@@ -1,0 +1,107 @@
+import { useState } from 'preact/hooks';
+import { db } from '../db';
+import { useAsync } from '../hooks';
+import { periodLength, periodStarts, phaseFor, predictNext, type DayLog } from '../lib/cycle';
+import { parseISO, toISO, todayISO } from '../lib/dates';
+
+interface Props {
+  onPick: (date: string) => void;
+}
+
+/** Celdas del mes, con lunes como primer día (formato español). */
+function monthGrid(year: number, month: number): (string | null)[] {
+  const first = new Date(year, month, 1);
+  const offset = (first.getDay() + 6) % 7;
+  const days = new Date(year, month + 1, 0).getDate();
+  const cells: (string | null)[] = Array(offset).fill(null);
+  for (let d = 1; d <= days; d++) cells.push(toISO(new Date(year, month, d)));
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
+
+export function Calendario({ onPick }: Props) {
+  const now = new Date();
+  const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
+  const [logs] = useAsync(() => db.logs.toArray(), [] as DayLog[]);
+
+  const starts = periodStarts(logs);
+  const pred = predictNext(starts);
+  const lastLen = pred ? periodLength(logs, pred.lastStart) : 0;
+  const byDate = new Map(logs.map((l) => [l.date, l]));
+  const today = todayISO();
+  const cells = monthGrid(cursor.y, cursor.m);
+  const title = new Date(cursor.y, cursor.m, 1).toLocaleDateString('es', { month: 'long', year: 'numeric' });
+
+  const move = (delta: number) =>
+    setCursor((c) => {
+      const d = new Date(c.y, c.m + delta, 1);
+      return { y: d.getFullYear(), m: d.getMonth() };
+    });
+
+  const cycleLenText = pred ? `${Math.round(pred.meanLength)} días` : 'sin datos';
+
+  return (
+    <section class="screen">
+      <header class="screen__head">
+        <p class="eyebrow">Calendario</p>
+      </header>
+
+      <div class="card">
+        <div class="cal-nav">
+          <button class="btn btn--ghost" aria-label="Mes anterior" onClick={() => move(-1)}>‹</button>
+          <h2 class="h2 cap">{title}</h2>
+          <button class="btn btn--ghost" aria-label="Mes siguiente" onClick={() => move(1)}>›</button>
+        </div>
+        <div class="grid">
+          {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((w) => (
+            <span class="wk" key={w}>{w}</span>
+          ))}
+          {cells.map((iso, i) => {
+            if (!iso) return <span class="cell cell--empty" key={`e${i}`} />;
+            const log = byDate.get(iso);
+            const flow = log && log.flow !== 'none' ? log.flow : '';
+            const inPred = pred && iso >= pred.from && iso <= pred.to;
+            const info = phaseFor(iso, pred, lastLen);
+            const classes = [
+              'cell',
+              flow && `cell--${flow}`,
+              inPred && 'cell--pred',
+              info.fertile && 'cell--fertile',
+              iso === today && 'cell--today',
+            ]
+              .filter(Boolean)
+              .join(' ');
+            return (
+              <button
+                key={iso}
+                class={classes}
+                onClick={() => onPick(iso)}
+                aria-label={`${parseISO(iso).getDate()} ${flow ? `, sangrado ${flow}` : ''}${inPred ? ', predicción de periodo' : ''}`}
+              >
+                {parseISO(iso).getDate()}
+                {log && log.symptoms.length > 0 && <span class="cell__dot" />}
+              </button>
+            );
+          })}
+        </div>
+        <ul class="legend">
+          <li><i class="sw sw--medium" /> Sangrado</li>
+          <li><i class="sw sw--pred" /> Predicción</li>
+          <li><i class="sw sw--fertile" /> Ventana fértil</li>
+          <li><i class="sw sw--dot" /> Síntomas</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2 class="h2">Resumen</h2>
+        <p class="muted">
+          Ciclos con inicio registrado: <strong>{starts.length}</strong> · Duración media del ciclo:{' '}
+          <strong>{cycleLenText}</strong>
+        </p>
+        <p class="muted small">
+          Estimaciones, no diagnósticos. Cada mes con más registros mejora el rango.
+        </p>
+      </div>
+    </section>
+  );
+}

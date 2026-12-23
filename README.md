@@ -1,0 +1,25 @@
+# Panda Rojo
+
+Registro rigoroso del ciclo menstrual, offline first. PWA con Preact, TypeScript, Vite y Dexie.
+
+## Comandos
+
+- `npm run dev`: desarrollo local.
+- `npm test`: pruebas de la lógica del ciclo, patrones, copia de seguridad, base local y sincronización.
+- `npm run build`: comprueba tipos, construye y genera `dist/sw.js` con la lista de archivos para uso sin conexión.
+- `npx vite preview`: sirve el build para probarlo como PWA.
+
+## Estado
+
+- Fase 0: PWA instalable y uso sin conexión (verificado en Chromium con red cortada).
+- Fase 1: pantalla Hoy con pandito, síntomas configurables, calendario, predicciones con rango y fase estimada.
+- Fase 2: historial de ciclos, gráfico de duraciones, copia de seguridad exportar/importar con validación, informe imprimible.
+- Fase 3: colección de panditas (un pandito por ciclo completo, con accesorios).
+- Fase 4: capa de sincronización offline (cola de pendientes, cursor, gana el cambio más reciente) probada con un servidor en memoria. Decisión: sin servidor por ahora. La app queda solo en el dispositivo, con copias exportables. Conectar un backend real queda para cuando lo decidas.
+- Fase 5: patrones (sueño y dolor, medicación y dolor), registro de medicación e informe imprimible.
+
+## Principios
+
+- Los datos viven en el dispositivo (IndexedDB). Sin analíticas ni terceros.
+- Las predicciones son estimaciones con margen, no diagnósticos.
+- Los patrones son asociaciones observadas, no causas.
