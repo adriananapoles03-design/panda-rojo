@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { useAsync } from '../hooks';
 import { FLOWS } from './Hoy';
-import { periodLength, periodStarts, phaseFor, predictNext, untilToday, type DayLog } from '../lib/cycle';
+import { cycleLengths, mean, periodLength, periodStarts, phaseFor, predictNext, untilToday, type DayLog } from '../lib/cycle';
 import { parseISO, toISO } from '../lib/dates';
 import { moveMonth, type Month } from '../lib/day';
 
@@ -38,7 +38,8 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
 
   const move = (delta: number) => onMonth(moveMonth(month, delta, today));
 
-  const cycleLenText = pred ? `${Math.round(pred.meanLength)} días` : 'sin datos';
+  // Las mismas cuentas que en Ciclos: todos los ciclos completos.
+  const lengths = cycleLengths(starts);
 
   return (
     <section class="screen">
@@ -46,7 +47,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
         <h1 class="title">Calendario</h1>
       </header>
 
-      <div class="card">
+      <div class="card card--cal">
         <div class="cal-nav">
           <button class="btn btn--ghost" aria-label="Mes anterior" onClick={() => move(-1)}>‹</button>
           <h2 class="h2 cap">{title}</h2>
@@ -64,7 +65,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
             const info = phaseFor(iso, pred, lastLen);
             const classes = [
               'cell',
-              flow && `cell--${flow}`,
+              flow && `flow--${flow}`,
               inPred && 'cell--pred',
               info.fertile && 'cell--fertile',
               iso === today && 'cell--today',
@@ -94,7 +95,10 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
           })}
         </div>
         <ul class="legend">
-          <li><i class="sw sw--medium" /> Sangrado</li>
+          <li>
+            <span class="sw-flow">{FLOWS.slice(1).map((f) => <i key={f.value} class={`sw flow--${f.value}`} />)}</span>
+            Sangrado, de menos a más
+          </li>
           <li><i class="sw sw--pred" /> Predicción</li>
           <li><i class="sw sw--fertile" /> Ventana fértil</li>
           <li><i class="sw sw--dot" /> Síntomas</li>
@@ -105,8 +109,8 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
       <div class="card">
         <h2 class="h2">Resumen</h2>
         <p class="muted">
-          Ciclos con inicio registrado: <strong>{starts.length}</strong> · Duración media del ciclo:{' '}
-          <strong>{cycleLenText}</strong>
+          Ciclos completos: <strong>{lengths.length}</strong> · Duración media:{' '}
+          <strong>{lengths.length ? `${Math.round(mean(lengths))} días` : 'sin datos'}</strong>
         </p>
         <p class="muted small">
           Estimaciones, no diagnósticos. Cada mes con más registros mejora el rango.

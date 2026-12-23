@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { db, saveLog, type Symptom } from '../db';
 import { arrowKeys, useAsync } from '../hooks';
-import { Pandito, type Mood } from '../components/Pandito';
+import { Carita, FEELINGS, Pandito, type Mood } from '../components/Pandito';
 import {
   periodLength,
   periodStarts,
@@ -14,6 +14,7 @@ import {
 } from '../lib/cycle';
 import { parseISO, todayISO } from '../lib/dates';
 import { keepDraft, parseDrafts, pendingDrafts, sameDraft, toDraft, withDraft, type Draft } from '../lib/drafts';
+import { clampSleep, stepSleep, toggle } from '../lib/fields';
 import { zeroEdge } from '../lib/slider';
 
 export const FLOWS: { value: Flow; label: string }[] = [
@@ -27,6 +28,8 @@ export const FLOWS: { value: Flow; label: string }[] = [
 /** Ancho del tirador del dolor, en px, y teclas que anotan un 0 cuando aún no hay nada. */
 const THUMB = 28;
 const ZERO_KEYS = ['Home', 'ArrowLeft', 'ArrowDown', 'PageDown', 'Enter', ' '];
+
+const SEVERITY = ['leve', 'moderado', 'intenso'];
 
 const DRAFTS_KEY = 'panda-rojo:borradores';
 
@@ -79,6 +82,8 @@ export function Hoy({ date, today, onDate }: Props) {
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
   const [status, setStatus] = useState<'idle' | 'saved' | 'leaving' | 'error'>('idle');
   const timer = useRef<number | undefined>(undefined);
+  // Lo tecleado en las horas de sueño: «7.» vale 7, pero borrar el punto impediría escribir 7.5.
+  const typed = useRef<string | undefined>(undefined);
   const painBefore = useRef<number | undefined>(undefined);
 
   const current = logs.find((l) => l.date === date);
@@ -190,7 +195,7 @@ export function Hoy({ date, today, onDate }: Props) {
             {info.phase === 'sin estimar' ? 'Fase sin estimar' : `Fase ${info.phase}`}
           </p>
           {info.cycleDay && <p class="muted">Día {info.cycleDay} del ciclo</p>}
-          {info.fertile && <p class="pill">Ventana fértil estimada</p>}
+          {info.fertile && <p class="pill pill--fertile">Ventana fértil estimada</p>}
           {info.late && !future && <p class="pill pill--late">Retraso posible: el periodo no llegó en la fecha estimada</p>}
           {pred ? (
             <p class="muted">
@@ -226,7 +231,7 @@ export function Hoy({ date, today, onDate }: Props) {
               {FLOWS.map((f) => (
                 <button
                   key={f.value}
-                  class={`seg seg--${f.value} ${draft.flow === f.value ? 'is-on' : ''}`}
+                  class={`seg ${draft.flow === f.value ? `is-on flow--${f.value}` : ''}`}
                   role="radio"
                   aria-checked={draft.flow === f.value}
                   tabIndex={draft.flow === f.value ? 0 : -1}
@@ -239,9 +244,24 @@ export function Hoy({ date, today, onDate }: Props) {
           </div>
 
           <div class="card">
-            <label class="field">
-              <span>
-                {draft.pain === undefined ? 'Dolor · sin anotar' : <>Dolor <strong>{draft.pain}</strong>/10</>}
+            <div class="field">
+              <span class="field__head">
+                {draft.pain === undefined ? 'Dolor · sin anotar' : (
+                  <>
+                    <span>Dolor <strong>{draft.pain}</strong>/10</span>
+                    <button
+                      class="link"
+                      aria-label="Quitar el dolor anotado"
+                      onClick={(e) => {
+                        // El botón desaparece: el foco pasa al control.
+                        e.currentTarget.closest('.field')?.querySelector('input')?.focus();
+                        setField('pain', undefined);
+                      }}
+                    >
+                      Quitar
+                    </button>
+                  </>
+                )}
               </span>
               <input
                 type="range"
@@ -267,30 +287,34 @@ export function Hoy({ date, today, onDate }: Props) {
                 }}
                 onInput={(e) => setField('pain', Number((e.target as HTMLInputElement).value))}
               />
-            </label>
-            <Scale label="Energía" value={draft.energy} onPick={(v) => setField('energy', v)} />
-            <Scale label="Ánimo" value={draft.mood} onPick={(v) => setField('mood', v)} />
-            <label class="field">
-              <span>Horas de sueño</span>
+            </div>
+            <Scale label="Energía" value={draft.energy} onPick={(v) => setField('energy', toggle(draft.energy, v))} />
+            <Scale label="Ánimo" faces value={draft.mood} onPick={(v) => setField('mood', toggle(draft.mood, v))} />
+            <div class="field field--row">
+              <label for="sleep">Horas de sueño</label>
+              <button class="step" aria-label="Media hora menos" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, -1))}>−</button>
               <input
+                id="sleep"
                 class="num"
                 type="number"
                 inputMode="decimal"
                 min="0"
                 max="24"
                 step="0.5"
-                value={draft.sleepHours ?? ''}
+                value={Number(typed.current) === draft.sleepHours ? typed.current : (draft.sleepHours ?? '')}
                 onInput={(e) => {
                   const v = (e.target as HTMLInputElement).value;
-                  setField('sleepHours', v === '' ? undefined : Number(v));
+                  typed.current = v || undefined;
+                  setField('sleepHours', v === '' ? undefined : clampSleep(Number(v)));
                 }}
               />
-            </label>
+              <button class="step" aria-label="Media hora más" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, 1))}>+</button>
+            </div>
           </div>
 
           <div class="card">
             <h2 class="h2">Síntomas</h2>
-            <p class="muted small">Toca una vez para añadir (leve), otra para subir la gravedad y otra para quitarlo.</p>
+            <p class="muted small">Un toque es leve; dos, moderado; tres, intenso. Con otro más se quita.</p>
             <div class="chips">
               {symptoms.map((s) => {
                 const entry = draft.symptoms.find((x) => x.id === s.id);
@@ -300,7 +324,7 @@ export function Hoy({ date, today, onDate }: Props) {
                     class={`chip ${entry ? 'is-on' : ''}`}
                     onClick={() => cycleSymptom(s.id)}
                     aria-pressed={!!entry}
-                    aria-label={`${s.name}${entry ? `, gravedad ${entry.severity}` : ''}`}
+                    aria-label={`${s.name}${entry ? `, ${SEVERITY[entry.severity - 1]}` : ''}`}
                   >
                     {s.name}
                     <span class="sev" aria-hidden="true">
@@ -353,25 +377,27 @@ export function Hoy({ date, today, onDate }: Props) {
   );
 }
 
-function Scale({ label, value, onPick }: { label: string; value?: number; onPick: (v: number) => void }) {
+/** Escala de 1 a 5: con números, o con caritas y palabras para el ánimo. */
+function Scale({ label, value, faces, onPick }: { label: string; value?: number; faces?: boolean; onPick: (v: number) => void }) {
   return (
     <div class="field">
-      <span>{label}</span>
+      <span>{label}{faces && value && ` · ${FEELINGS[value - 1]}`}</span>
       <div class="scale" role="radiogroup" aria-label={label} onKeyDown={arrowKeys}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             key={n}
-            class={`dot ${value === n ? 'is-on' : ''}`}
+            class={`dot ${faces ? 'dot--face' : ''} ${value === n ? 'is-on' : ''}`}
             role="radio"
             aria-checked={value === n}
             tabIndex={n === (value ?? 1) ? 0 : -1}
-            aria-label={`${label} ${n}`}
+            aria-label={`${label}: ${faces ? FEELINGS[n - 1] : `${n} de 5`}`}
             onClick={() => onPick(n)}
           >
-            {n}
+            {faces ? <Carita level={n} /> : n}
           </button>
         ))}
       </div>
+      {!faces && <div class="ends" aria-hidden="true"><span>Baja</span><span>Alta</span></div>}
     </div>
   );
 }

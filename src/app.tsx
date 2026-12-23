@@ -11,6 +11,14 @@ const TEXT_FIELD = 'textarea, input:not([type=range])';
 
 type Tab = 'hoy' | 'calendario' | 'ciclos' | 'ajustes';
 
+// Iconos propios de 24px, todos con el mismo trazo.
+const TABS: [Tab, string, string][] = [
+  ['hoy', 'Hoy', 'M5.5 9.5C2.5 5 4 3 8.5 5.5Q12 4.5 15.5 5.5C20 3 21.5 5 18.5 9.5C22 15 18 19.5 12 19.5S2 15 5.5 9.5ZM8.8 12v.6M15.2 12v.6M11 15.5h2'],
+  ['calendario', 'Calendario', 'M6.5 5.5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2ZM4.5 10h15M8.5 3.5v4M15.5 3.5v4'],
+  ['ciclos', 'Ciclos', 'M19.5 12A7.5 7.5 0 1 1 17 6.4L19.5 8.6M19.5 4.5v4.1h-4.1'],
+  ['ajustes', 'Ajustes', 'M4 8h8M17 8h3M4 16h3M12 16h8M12 8a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M7 16a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0'],
+];
+
 export function App() {
   const [tab, setTab] = useState<Tab>('hoy');
   const [view, setView] = useState(() => showDay(todayISO(), todayISO()));
@@ -75,15 +83,9 @@ export function App() {
       </main>
 
       <nav class="tabbar" aria-label="Principal">
-        {(
-          [
-            ['hoy', 'Hoy'],
-            ['calendario', 'Calendario'],
-            ['ciclos', 'Ciclos'],
-            ['ajustes', 'Ajustes'],
-          ] as [Tab, string][]
-        ).map(([key, label]) => (
+        {TABS.map(([key, label, icon]) => (
           <button key={key} class={tab === key ? 'is-active' : ''} aria-current={tab === key ? 'page' : undefined} onClick={() => go(key)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
             {label}
           </button>
         ))}
