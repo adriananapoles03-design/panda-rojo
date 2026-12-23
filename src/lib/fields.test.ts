@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampSleep, stepSleep, toggle } from './fields';
+import { parseSleep, showSleep, stepSleep, toggle } from './fields';
 
 describe('toggle', () => {
   it('elige la opción tocada y, si ya estaba elegida, la quita', () => {
@@ -25,11 +25,33 @@ describe('horas de sueño', () => {
     expect(stepSleep(7.3, -1)).toBe(7);
   });
 
-  it('no sale de 0 a 24, tampoco al escribir', () => {
+  it('los botones no salen de 0 a 24', () => {
     expect(stepSleep(0, -1)).toBe(0);
     expect(stepSleep(24, 1)).toBe(24);
-    expect(clampSleep(30)).toBe(24);
-    expect(clampSleep(-2)).toBe(0);
-    expect(clampSleep(7.25)).toBe(7.25);
+  });
+
+  it('al escribir acepta coma y punto, también a medias', () => {
+    expect(parseSleep('7,5')).toBe(7.5);
+    expect(parseSleep('7.5')).toBe(7.5);
+    expect(parseSleep('7,')).toBe(7);
+    expect(parseSleep('7.')).toBe(7);
+    expect(parseSleep('07')).toBe(7);
+    expect(parseSleep('0')).toBe(0);
+    expect(parseSleep('24')).toBe(24);
+  });
+
+  it('vacío es sin anotar', () => {
+    expect(parseSleep('')).toBeUndefined();
+    expect(parseSleep(' ')).toBeUndefined();
+  });
+
+  it('lo que no es una hora válida se rechaza, no se recorta', () => {
+    for (const text of ['25', '75', '24,5', '-2', ',', 'siete', '7,5,', '1e1', '7,555']) expect(parseSleep(text)).toBeNull();
+  });
+
+  it('se muestra con coma y sin ceros de más', () => {
+    expect(showSleep(parseSleep('07') as number)).toBe('7');
+    expect(showSleep(7.5)).toBe('7,5');
+    expect(showSleep(undefined)).toBe('');
   });
 });

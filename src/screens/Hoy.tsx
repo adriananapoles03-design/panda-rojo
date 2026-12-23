@@ -14,7 +14,7 @@ import {
 } from '../lib/cycle';
 import { parseISO, todayISO } from '../lib/dates';
 import { keepDraft, parseDrafts, pendingDrafts, sameDraft, toDraft, withDraft, type Draft } from '../lib/drafts';
-import { clampSleep, stepSleep, toggle } from '../lib/fields';
+import { parseSleep, showSleep, stepSleep, toggle } from '../lib/fields';
 import { zeroEdge } from '../lib/slider';
 
 export const FLOWS: { value: Flow; label: string }[] = [
@@ -82,8 +82,8 @@ export function Hoy({ date, today, onDate }: Props) {
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
   const [status, setStatus] = useState<'idle' | 'saved' | 'leaving' | 'error'>('idle');
   const timer = useRef<number | undefined>(undefined);
-  // Lo tecleado en las horas de sueño: «7.» vale 7, pero borrar el punto impediría escribir 7.5.
-  const typed = useRef<string | undefined>(undefined);
+  // Lo tecleado en las horas de sueño hasta salir del campo: «7,» vale 7, pero aún se está escribiendo.
+  const [typed, setTyped] = useState<string>();
   const painBefore = useRef<number | undefined>(undefined);
 
   const current = logs.find((l) => l.date === date);
@@ -105,6 +105,7 @@ export function Hoy({ date, today, onDate }: Props) {
   const info = phaseFor(date, pred, lastLen);
   const future = date > today;
   const mood = moodFromEnergy(draft.energy);
+  const sleepText = typed !== undefined && parseSleep(typed) === draft.sleepHours ? typed : showSleep(draft.sleepHours);
   const dirty = !sameDraft(draft, toDraft(current));
 
   const pending = pendingDrafts(drafts, logs, today).filter((d) => d !== date);
@@ -296,17 +297,19 @@ export function Hoy({ date, today, onDate }: Props) {
               <input
                 id="sleep"
                 class="num"
-                type="number"
+                type="text"
                 inputMode="decimal"
-                min="0"
-                max="24"
-                step="0.5"
-                value={Number(typed.current) === draft.sleepHours ? typed.current : (draft.sleepHours ?? '')}
+                autocomplete="off"
+                value={sleepText}
                 onInput={(e) => {
-                  const v = (e.target as HTMLInputElement).value;
-                  typed.current = v || undefined;
-                  setField('sleepHours', v === '' ? undefined : clampSleep(Number(v)));
+                  const text = e.currentTarget.value;
+                  const hours = parseSleep(text);
+                  // Lo que no vale se ignora: queda lo último válido.
+                  if (hours === null) return void (e.currentTarget.value = sleepText);
+                  setTyped(text);
+                  setField('sleepHours', hours);
                 }}
+                onBlur={() => setTyped(undefined)}
               />
               <button class="step" aria-label="Media hora más" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, 1))}>+</button>
             </div>
