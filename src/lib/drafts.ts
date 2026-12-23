@@ -58,6 +58,18 @@ export function parseDrafts(text: string | null): Map<string, Draft> {
   return drafts;
 }
 
+/** Texto que hay que almacenar tras cambiar o quitar un solo día; null si no queda ninguno. */
+export function withDraft(text: string | null, date: string, draft?: Draft): string | null {
+  const drafts = parseDrafts(text);
+  if (draft) drafts.set(date, draft);
+  else drafts.delete(date);
+  return drafts.size ? stringifyDrafts(drafts) : null;
+}
+
+/** Lo que sigue sin guardar de `now` después de guardar `sent` como `log`. */
+export const keepDraft = (now: Draft | undefined, sent: Draft, log: DayLog | undefined): Draft | undefined =>
+  now && now !== sent && !sameDraft(now, toDraft(log)) ? now : undefined;
+
 /** Días con cambios sin guardar que se pueden abrir, del más antiguo al más reciente. */
 export function pendingDrafts(drafts: Map<string, Draft>, logs: DayLog[], today: string): string[] {
   return [...drafts.keys()]

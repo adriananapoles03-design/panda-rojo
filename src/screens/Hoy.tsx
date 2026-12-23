@@ -12,8 +12,9 @@ import {
   type Flow,
   type SymptomEntry,
 } from '../lib/cycle';
-import { parseISO } from '../lib/dates';
-import { parseDrafts, pendingDrafts, sameDraft, stringifyDrafts, toDraft, type Draft } from '../lib/drafts';
+import { parseISO, todayISO } from '../lib/dates';
+import { keepDraft, parseDrafts, pendingDrafts, sameDraft, toDraft, withDraft, type Draft } from '../lib/drafts';
+import { zeroEdge } from '../lib/slider';
 
 export const FLOWS: { value: Flow; label: string }[] = [
   { value: 'none', label: 'Ninguno' },
@@ -44,12 +45,17 @@ function setDraftFor(date: string, draft?: Draft) {
   if (draft) drafts.set(date, draft);
   else drafts.delete(date);
   try {
-    if (drafts.size) localStorage.setItem(DRAFTS_KEY, stringifyDrafts(drafts));
+    // Se relee antes: otra copia abierta de la app puede tener los suyos.
+    const text = withDraft(localStorage.getItem(DRAFTS_KEY), date, draft);
+    if (text) localStorage.setItem(DRAFTS_KEY, text);
     else localStorage.removeItem(DRAFTS_KEY);
   } catch {
     // Sin almacenamiento, el borrador sigue vivo mientras la app esté abierta.
   }
 }
+
+/** Días que se están guardando: hasta terminar no se sabe con qué comparar su borrador. */
+const saving: string[] = [];
 
 export function moodFromEnergy(energy?: number): Mood {
   if (energy === undefined) return 'calm';
@@ -97,10 +103,11 @@ export function Hoy({ date, today, onDate }: Props) {
   const dirty = !sameDraft(draft, toDraft(current));
 
   const pending = pendingDrafts(drafts, logs, today).filter((d) => d !== date);
+  const last = pending[pending.length - 1];
 
   const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     const next = { ...(drafts.get(date) ?? draft), [key]: value };
-    setDraftFor(date, sameDraft(next, toDraft(current)) ? undefined : next);
+    setDraftFor(date, !saving.includes(date) && sameDraft(next, toDraft(current)) ? undefined : next);
     setDraft(next);
     clearTimeout(timer.current);
     setStatus('idle');
@@ -122,8 +129,11 @@ export function Hoy({ date, today, onDate }: Props) {
       .map((m) => m.trim())
       .filter(Boolean);
     clearTimeout(timer.current);
+    // Si algo cambia mientras se guarda, ese cambio sigue pendiente.
+    const settle = (log?: DayLog) => setDraftFor(date, keepDraft(drafts.get(date), draft, log));
+    saving.push(date);
     try {
-      await saveLog({
+      const log = await saveLog({
         date,
         flow: draft.flow,
         pain: draft.pain,
@@ -134,13 +144,16 @@ export function Hoy({ date, today, onDate }: Props) {
         medication: medication.length ? medication : undefined,
         notes: draft.notes.trim() || undefined,
       });
+      settle(log);
+      await reloadLogs().catch(() => undefined);
+      settle(log);
     } catch {
       setStatus('error');
       return;
+    } finally {
+      saving.splice(saving.indexOf(date), 1);
     }
-    // Si cambió algo mientras se guardaba, ese cambio sigue pendiente.
-    if (drafts.get(date) === draft) setDraftFor(date);
-    reloadLogs();
+    if (drafts.has(date)) return setStatus('idle');
     setStatus('saved');
     navigator.vibrate?.(12);
     timer.current = window.setTimeout(() => {
@@ -159,16 +172,16 @@ export function Hoy({ date, today, onDate }: Props) {
       <header class="screen__head">
         <h1 class="title">{dateTitle}</h1>
         {date !== today && (
-          <button class="link" onClick={() => onDate(today)}>Ir a hoy</button>
+          <button class="link" onClick={() => onDate(todayISO())}>Ir a hoy</button>
         )}
       </header>
 
-      {pending.map((d) => (
-        <p key={d} class="pending">
-          Dejaste el {shortDate(d)} sin guardar ·
-          <button class="link" aria-label={`Abrir el ${shortDate(d)}`} onClick={() => onDate(d)}>Abrir</button>
+      {last && (
+        <p class="pending">
+          Dejaste el {shortDate(last)}{pending.length > 1 && ` y ${pending.length - 1} más`} sin guardar ·
+          <button class="link" aria-label={`Abrir el ${shortDate(last)}`} onClick={() => onDate(last)}>Abrir</button>
         </p>
-      ))}
+      )}
 
       <div class="card hero">
         <Pandito mood={mood} size={128} />
@@ -244,10 +257,12 @@ export function Hoy({ date, today, onDate }: Props) {
                 onPointerCancel={() => setField('pain', painBefore.current)}
                 // Sin anotar, el control ya está en el 0: tocarlo ahí no lanza onInput.
                 onPointerUp={(e) => {
-                  if (draft.pain === undefined && e.clientX - e.currentTarget.getBoundingClientRect().left < THUMB)
+                  const { left, width } = e.currentTarget.getBoundingClientRect();
+                  if (draft.pain === undefined && e.clientX - left <= zeroEdge(width, THUMB))
                     setField('pain', Number(e.currentTarget.value));
                 }}
                 onKeyDown={(e) => {
+                  if (e.key === ' ') e.preventDefault(); // no desplaza la página
                   if (draft.pain === undefined && ZERO_KEYS.includes(e.key)) setField('pain', 0);
                 }}
                 onInput={(e) => setField('pain', Number((e.target as HTMLInputElement).value))}

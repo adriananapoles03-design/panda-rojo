@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayLog } from './cycle';
-import { parseDrafts, pendingDrafts, sameDraft, stringifyDrafts, toDraft } from './drafts';
+import { keepDraft, parseDrafts, pendingDrafts, sameDraft, stringifyDrafts, toDraft, withDraft } from './drafts';
 
 const log = (date: string, extra: Partial<DayLog> = {}): DayLog => ({ date, flow: 'none', symptoms: [], updatedAt: 0, ...extra });
 
@@ -25,6 +25,25 @@ describe('borradores', () => {
     const read = parseDrafts(text);
     expect([...read.keys()]).toEqual(['2026-12-22']);
     expect(read.get('2026-12-22')).toEqual({ ...toDraft(undefined), mood: 3, symptoms: [{ id: 's-2', severity: 1 }], notes: 'Sigue aquí' });
+  });
+
+  it('al escribir uno respeta los que guardó otra copia de la app', () => {
+    const a = { ...toDraft(undefined), notes: 'a' };
+    const b = { ...toDraft(undefined), notes: 'b' };
+    const other = stringifyDrafts(new Map([['2026-12-21', a], ['2026-12-22', a]]));
+    expect(parseDrafts(withDraft(other, '2026-12-22', b))).toEqual(new Map([['2026-12-21', a], ['2026-12-22', b]]));
+    expect(parseDrafts(withDraft(other, '2026-12-22'))).toEqual(new Map([['2026-12-21', a]]));
+    expect(withDraft('{mal', '2026-12-22')).toBeNull(); // no queda ninguno
+  });
+
+  it('tras guardar solo queda lo que cambió mientras tanto', () => {
+    const sent = { ...toDraft(undefined), flow: 'medium' as const, medication: 'a,b' };
+    const saved = log('2026-12-22', { flow: 'medium', medication: ['a', 'b'] });
+    const undone = toDraft(undefined); // Medio, Guardar y Ninguno enseguida
+    expect(keepDraft(undone, sent, saved)).toBe(undone);
+    expect(keepDraft(sent, sent, saved)).toBeUndefined();
+    expect(keepDraft(toDraft(saved), sent, saved)).toBeUndefined();
+    expect(keepDraft(undefined, sent, saved)).toBeUndefined();
   });
 
   it('avisa solo de los que cambian algo y se pueden abrir', () => {
