@@ -3,8 +3,10 @@ import { addDays, diffDays, toISO, parseISO } from './dates';
 import {
   cycleLengths,
   periodLength,
+  pastNote,
   periodStarts,
   phaseFor,
+  phaseOn,
   predictNext,
   stdDev,
   untilToday,
@@ -171,5 +173,104 @@ describe('phaseFor', () => {
   it('marca retraso cuando pasa el inicio estimado sin sangrado nuevo', () => {
     expect(phaseFor('2026-04-27', pred, 5).late).toBe(false); // día del inicio estimado
     expect(phaseFor('2026-04-28', pred, 5).late).toBe(true);
+  });
+});
+
+describe('phaseOn', () => {
+  /** Fase de un día con los inicios dados, cada uno con `days` días de sangrado. */
+  const at = (date: string, inicios: string[], days = 5, extra: DayLog[] = []) => {
+    const logs = [...inicios.flatMap((s) => bleed(s, days)), ...extra];
+    const starts = periodStarts(logs);
+    return phaseOn(date, logs, starts, predictNext(starts));
+  };
+  // Ciclos cerrados de 28 y 34 días; el actual empieza el 8 de marzo.
+  const inicios = ['2026-01-05', '2026-02-02', '2026-03-08'];
+
+  it('un día pasado usa el ciclo al que pertenece', () => {
+    expect(at('2026-01-07', inicios)).toMatchObject({ phase: 'menstrual', cycleDay: 3, length: 28 });
+    expect(at('2026-01-12', inicios)).toMatchObject({ phase: 'folicular', cycleDay: 8 });
+    expect(at('2026-01-18', inicios)).toMatchObject({ phase: 'ovulatoria', cycleDay: 14 });
+    expect(at('2026-01-25', inicios)).toMatchObject({ phase: 'lútea', cycleDay: 21 });
+  });
+
+  it('un ciclo cerrado usa su duración real, no la media', () => {
+    // La media es 31; con 34 días la ovulación se estima en el día 20.
+    expect(at('2026-02-18', inicios)).toMatchObject({ phase: 'folicular', cycleDay: 17 });
+    expect(at('2026-02-21', inicios)).toMatchObject({ phase: 'ovulatoria', cycleDay: 20 });
+  });
+
+  it('los bordes entre ciclos no se mezclan', () => {
+    expect(at('2026-02-01', inicios)).toMatchObject({ phase: 'lútea', cycleDay: 28, length: 28 });
+    expect(at('2026-02-02', inicios)).toMatchObject({ phase: 'menstrual', cycleDay: 1, length: 34 });
+    expect(at('2026-03-07', inicios)).toMatchObject({ phase: 'lútea', cycleDay: 34, length: 34 });
+  });
+
+  it('antes del primer inicio no se estima', () => {
+    expect(at('2026-01-04', inicios)).toMatchObject({ phase: 'sin estimar', cycleDay: null });
+  });
+
+  it('en ciclos cerrados no hay retraso ni ventana fértil', () => {
+    for (let i = 0; i < 62; i++) {
+      expect(at(addDays('2026-01-05', i), inicios)).toMatchObject({ late: false, fertile: false });
+    }
+  });
+
+  it('la menstruación dura lo que duró, también con un día suelto sin sangrado', () => {
+    expect(at('2026-01-12', inicios, 8).phase).toBe('menstrual');
+    expect(at('2026-01-13', inicios, 8).phase).toBe('folicular');
+    const extra = bleed('2026-01-11', 1, 'spotting');
+    expect(at('2026-01-10', inicios, 5, extra).phase).toBe('menstrual');
+    expect(at('2026-01-11', inicios, 5, extra).phase).toBe('menstrual');
+    expect(at('2026-01-12', inicios, 5, extra).phase).toBe('folicular');
+  });
+
+  it('fuera de 21 a 35 días solo se sabe la menstruación', () => {
+    for (const length of [12, 20, 36, 90]) {
+      const starts = ['2026-01-05', addDays('2026-01-05', length)];
+      expect(at('2026-01-06', starts)).toMatchObject({ phase: 'menstrual', cycleDay: 2 });
+      expect(at('2026-01-14', starts)).toMatchObject({ phase: 'sin estimar', cycleDay: 10, length });
+    }
+    for (const length of [21, 35]) {
+      const starts = ['2026-01-05', addDays('2026-01-05', length)];
+      expect(at(addDays('2026-01-05', length - 15), starts).phase).toBe('ovulatoria');
+      expect(at(addDays('2026-01-05', length - 1), starts).phase).toBe('lútea');
+    }
+  });
+
+  it('el ciclo actual se estima igual que antes', () => {
+    const logs = inicios.flatMap((s) => bleed(s, 5));
+    const pred = predictNext(inicios)!;
+    for (let i = 0; i < 80; i++) {
+      const date = addDays('2026-03-08', i);
+      expect(phaseOn(date, logs, inicios, pred)).toEqual(phaseFor(date, pred, 5));
+    }
+  });
+
+  it('con un solo inicio, o ninguno, no se estima', () => {
+    expect(at('2026-01-06', ['2026-01-05']).phase).toBe('sin estimar');
+    expect(at('2026-01-06', []).phase).toBe('sin estimar');
+  });
+
+  it('los cambios de hora no mueven el día del ciclo', () => {
+    // Europa cambia el 29 de marzo y el 25 de octubre de 2026; Chile, el 5 de abril y el 6 de septiembre.
+    expect(at('2026-04-10', ['2026-03-16', '2026-04-13'])).toMatchObject({ cycleDay: 26, length: 28 });
+    expect(at('2026-11-08', ['2026-10-12', '2026-11-09'])).toMatchObject({ cycleDay: 28, length: 28 });
+    expect(at('2026-09-07', ['2026-08-24', '2026-09-21'])).toMatchObject({ cycleDay: 15, length: 28 });
+  });
+});
+
+describe('pastNote', () => {
+  const day = { phase: 'lútea', cycleDay: 20, fertile: false, ovulationDay: null, late: false } as const;
+
+  it('cuenta lo que duró un ciclo cerrado y por qué no se estima', () => {
+    expect(pastNote({ ...day, length: 28 })).toBe('Este ciclo duró 28 días.');
+    expect(pastNote({ ...day, phase: 'sin estimar', length: 50 })).toBe(
+      'Este ciclo duró 50 días. Fuera de 21 a 35 prefiero no estimar la ovulación.',
+    );
+  });
+
+  it('antes del primer periodo lo explica, y en el ciclo actual no añade nada', () => {
+    expect(pastNote({ ...day, phase: 'sin estimar', cycleDay: null })).toBe('Es anterior a tu primer periodo anotado.');
+    expect(pastNote(day)).toBeNull();
   });
 });

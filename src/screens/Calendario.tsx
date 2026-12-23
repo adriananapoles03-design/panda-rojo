@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { useAsync } from '../hooks';
 import { FLOWS } from './Hoy';
-import { cycleLengths, mean, periodLength, periodStarts, phaseFor, predictNext, untilToday, type DayLog } from '../lib/cycle';
+import { cycleLengths, mean, periodStarts, phaseOn, predictNext, untilToday, type DayLog } from '../lib/cycle';
 import { parseISO, toISO } from '../lib/dates';
 import { moveMonth, type Month } from '../lib/day';
 
@@ -31,7 +31,6 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
   const past = untilToday(logs, today);
   const starts = periodStarts(past);
   const pred = predictNext(starts);
-  const lastLen = pred ? periodLength(past, pred.lastStart) : 0;
   const byDate = new Map(logs.map((l) => [l.date, l]));
   const cells = monthGrid(cursor.y, cursor.m);
   const title = new Date(cursor.y, cursor.m, 1).toLocaleDateString('es', { month: 'long', year: 'numeric' });
@@ -62,7 +61,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
             const log = byDate.get(iso);
             const flow = log && log.flow !== 'none' ? log.flow : '';
             const inPred = pred && iso >= pred.from && iso <= pred.to;
-            const info = phaseFor(iso, pred, lastLen);
+            const info = phaseOn(iso, past, starts, pred);
             const classes = [
               'cell',
               flow && `flow--${flow}`,

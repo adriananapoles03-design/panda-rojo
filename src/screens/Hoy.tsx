@@ -3,9 +3,9 @@ import { db, saveLog, type Symptom } from '../db';
 import { arrowKeys, useAsync } from '../hooks';
 import { Carita, FEELINGS, Pandito, type Mood } from '../components/Pandito';
 import {
-  periodLength,
+  pastNote,
   periodStarts,
-  phaseFor,
+  phaseOn,
   predictNext,
   untilToday,
   type DayLog,
@@ -101,8 +101,9 @@ export function Hoy({ date, today, onDate }: Props) {
   const past = untilToday(logs, today);
   const starts = periodStarts(past);
   const pred = predictNext(starts);
-  const lastLen = pred ? periodLength(past, pred.lastStart) : 0;
-  const info = phaseFor(date, pred, lastLen);
+  const info = phaseOn(date, past, starts, pred);
+  // En un día pasado la próxima menstruación no viene a cuento.
+  const note = pred && date < today ? pastNote(info) : undefined;
   const future = date > today;
   const mood = moodFromEnergy(draft.energy);
   const sleepText = typed !== undefined && parseSleep(typed) === draft.sleepHours ? typed : showSleep(draft.sleepHours);
@@ -198,7 +199,9 @@ export function Hoy({ date, today, onDate }: Props) {
           {info.cycleDay && <p class="muted">Día {info.cycleDay} del ciclo</p>}
           {info.fertile && <p class="pill pill--fertile">Ventana fértil estimada</p>}
           {info.late && !future && <p class="pill pill--late">Retraso posible: el periodo no llegó en la fecha estimada</p>}
-          {pred ? (
+          {note !== undefined ? (
+            note && <p class="muted">{note}</p>
+          ) : pred ? (
             <p class="muted">
               Próxima menstruación
               <br />

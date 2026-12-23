@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { useAsync } from '../hooks';
 import { ACCESSORIES, Pandito } from '../components/Pandito';
-import { cycleLengths, mean, periodLength, periodStarts, untilToday, variationText, type DayLog } from '../lib/cycle';
+import { cycleLengths, isUsual, mean, periodLength, periodStarts, untilToday, variationText, type DayLog } from '../lib/cycle';
 import { parseISO } from '../lib/dates';
 import { allMedications, medicationPainInsight, sleepPainInsight } from '../lib/insights';
 
@@ -70,13 +70,13 @@ export function Ciclos({ today }: { today: string }) {
                 const h = (len / maxLen) * 110;
                 return (
                   <g key={i}>
-                    <rect class={`bar ${len < 21 || len > 35 ? 'bar--off' : ''}`} x={(i + 0.5) * slot - barW / 2} y={118 - h} width={barW} height={h} rx="4" />
+                    <rect class={`bar ${isUsual(len) ? '' : 'bar--off'}`} x={(i + 0.5) * slot - barW / 2} y={118 - h} width={barW} height={h} rx="4" />
                     <text x={(i + 0.5) * slot} y="136" text-anchor="middle">{len}</text>
                   </g>
                 );
               })}
             </svg>
-            {recent.some((n) => n < 21 || n > 35) && <p class="muted small">Las barras punteadas están fuera del rango habitual de 21 a 35 días.</p>}
+            {!recent.every(isUsual) && <p class="muted small">Las barras punteadas están fuera del rango habitual de 21 a 35 días.</p>}
           </div>
 
           <div class="card">
