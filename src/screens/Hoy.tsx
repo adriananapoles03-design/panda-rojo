@@ -154,26 +154,28 @@ export function Hoy({ date, onDate }: Props) {
   return (
     <section class="screen">
       <header class="screen__head">
-        <p class="eyebrow">{dateTitle}</p>
+        <h1 class="title">{dateTitle}</h1>
         {date !== todayISO() && (
           <button class="link" onClick={() => onDate(todayISO())}>Ir a hoy</button>
         )}
       </header>
 
       <div class="card hero">
-        <Pandito mood={mood} size={156} />
+        <Pandito mood={mood} size={128} />
         <div class="hero__text">
           <p class="phase">
             {info.phase === 'sin estimar' ? 'Fase sin estimar' : `Fase ${info.phase}`}
-            {info.cycleDay ? ` · día ${info.cycleDay}` : ''}
           </p>
+          {info.cycleDay && <p class="muted">Día {info.cycleDay} del ciclo</p>}
           {info.fertile && <p class="pill">Ventana fértil estimada</p>}
           {info.late && <p class="pill pill--late">Retraso posible: el periodo no llegó en la fecha estimada</p>}
           {pred ? (
             <p class="muted">
-              Próxima menstruación: {shortDate(pred.from)} – {shortDate(pred.to)}.
+              Próxima menstruación
               <br />
-              Confianza {pred.confidence} · {pred.cyclesUsed} ciclos
+              <strong class="nowrap">{shortDate(pred.from)} – {shortDate(pred.to)}</strong>
+              <br />
+              Confianza {pred.confidence} · <span class="nowrap">{pred.cyclesUsed} ciclos</span>
             </p>
           ) : (
             <p class="muted">Necesito al menos dos inicios de periodo para estimar. Registra el sangrado.</p>

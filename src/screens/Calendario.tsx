@@ -43,7 +43,7 @@ export function Calendario({ onPick }: Props) {
   return (
     <section class="screen">
       <header class="screen__head">
-        <p class="eyebrow">Calendario</p>
+        <h1 class="title">Calendario</h1>
       </header>
 
       <div class="card">

@@ -69,7 +69,7 @@ export function Ajustes() {
   return (
     <section class="screen">
       <header class="screen__head">
-        <p class="eyebrow">Ajustes</p>
+        <h1 class="title">Ajustes</h1>
       </header>
 
       <div class="card">

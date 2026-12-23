@@ -18,12 +18,13 @@ export function Ciclos() {
   }));
   const recent = lengths.slice(-12);
   const maxLen = Math.max(35, ...recent);
-  const minLen = Math.min(21, ...recent);
+  const slot = 300 / Math.max(recent.length, 4);
+  const barW = Math.min(28, slot * 0.6);
 
   return (
     <section class="screen">
       <header class="screen__head">
-        <p class="eyebrow">Ciclos</p>
+        <h1 class="title">Ciclos</h1>
         <button class="btn btn--ghost no-print" onClick={() => window.print()}>Imprimir informe</button>
       </header>
 
@@ -37,7 +38,7 @@ export function Ciclos() {
           </div>
         </div>
         {lengths.length > 1 && (
-          <p class="muted small">Variabilidad (desviación estándar): {stdDev(lengths).toFixed(1)} días.</p>
+          <p class="muted small">Variabilidad (desviación estándar): {stdDev(lengths).toFixed(1).replace('.', ',')} días.</p>
         )}
       </div>
 
@@ -46,20 +47,20 @@ export function Ciclos() {
         {recent.length === 0 ? (
           <p class="muted">Aún no hay ciclos completos. Hace falta registrar dos inicios de periodo.</p>
         ) : (
-          <svg class="bars" viewBox={`0 0 ${recent.length * 28} 140`} preserveAspectRatio="none" role="img"
+          <svg class="bars" viewBox={`0 0 ${slot * recent.length} 140`} role="img"
             aria-label={`Duración de ${recent.length} ciclos`}>
             {recent.map((len, i) => {
-              const h = ((len - minLen + 2) / (maxLen - minLen + 2)) * 110;
+              const h = (len / maxLen) * 110;
               return (
                 <g key={i}>
-                  <rect class={`bar ${len < 21 || len > 35 ? 'bar--off' : ''}`} x={i * 28 + 6} y={120 - h} width="16" height={h} rx="4" />
-                  <text x={i * 28 + 14} y="134" text-anchor="middle">{len}</text>
+                  <rect class={`bar ${len < 21 || len > 35 ? 'bar--off' : ''}`} x={(i + 0.5) * slot - barW / 2} y={118 - h} width={barW} height={h} rx="4" />
+                  <text x={(i + 0.5) * slot} y="136" text-anchor="middle">{len}</text>
                 </g>
               );
             })}
           </svg>
         )}
-        {recent.length > 0 && <p class="muted small">Las barras en gris están fuera del rango habitual de 21 a 35 días.</p>}
+        {recent.some((n) => n < 21 || n > 35) && <p class="muted small">Las barras punteadas están fuera del rango habitual de 21 a 35 días.</p>}
       </div>
 
       <div class="card">
