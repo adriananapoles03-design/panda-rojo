@@ -18,6 +18,10 @@ PWA offline para registrar el ciclo menstrual. Preact + TypeScript + Vite + Dexi
 
 Para dibujar o tocar cualquier pandito usa el skill `dibujar-panditas`.
 
+## Diseño
+
+Colores, tipografía, formas y sus reglas están en `DESIGN.md`. Léelo antes de tocar la interfaz y actualízalo si cambias un token.
+
 ## Interacción premium
 
 - Toda acción responde al instante: estado `:active` visible y la interfaz no espera a la base de datos.
