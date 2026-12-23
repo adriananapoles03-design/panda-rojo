@@ -2,6 +2,12 @@
 
 Registro rigoroso del ciclo menstrual, offline first. PWA con Preact, TypeScript, Vite y Dexie.
 
+## Demo
+
+Cuando GitHub Pages esté activo: https://adriananapoles03-design.github.io/panda-rojo/
+
+Se publica sola con cada `push` a `main` (ver `.github/workflows/pages.yml`).
+
 ## Comandos
 
 - `npm run dev`: desarrollo local.
@@ -23,3 +29,7 @@ Registro rigoroso del ciclo menstrual, offline first. PWA con Preact, TypeScript
 - Los datos viven en el dispositivo (IndexedDB). Sin analíticas ni terceros.
 - Las predicciones son estimaciones con margen, no diagnósticos.
 - Los patrones son asociaciones observadas, no causas.
+
+## Licencia
+
+MIT. Ver `LICENSE`.

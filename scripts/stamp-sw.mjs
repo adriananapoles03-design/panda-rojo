@@ -3,12 +3,12 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const dir = 'dist';
-const out = ['/'];
+const out = ['./'];
 const walk = (d) => {
   for (const e of readdirSync(d, { withFileTypes: true })) {
     const p = join(d, e.name);
     if (e.isDirectory()) walk(p);
-    else if (e.name !== 'sw.js') out.push('/' + relative(dir, p).split('\\').join('/'));
+    else if (e.name !== 'sw.js') out.push('./' + relative(dir, p).split('\\').join('/'));
   }
 };
 walk(dir);

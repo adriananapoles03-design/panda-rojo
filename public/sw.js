@@ -33,7 +33,7 @@ self.addEventListener('fetch', (event) => {
         event.waitUntil(network.catch(() => undefined));
         return cached;
       }
-      return network.then((res) => res ?? cache.match('/index.html'));
+      return network.then((res) => res ?? cache.match('./index.html'));
     }),
   );
 });
