@@ -178,7 +178,7 @@ export function Hoy({ date, today, onDate }: Props) {
 
       {last && (
         <p class="pending">
-          Dejaste el {shortDate(last)}{pending.length > 1 && ` y ${pending.length - 1} más`} sin guardar ·
+          Dejaste el {shortDate(last)}{pending.length > 1 && ` y ${pending.length - 1} más`} sin guardar
           <button class="link" aria-label={`Abrir el ${shortDate(last)}`} onClick={() => onDate(last)}>Abrir</button>
         </p>
       )}
