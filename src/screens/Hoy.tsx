@@ -12,17 +12,7 @@ import {
   type SymptomEntry,
 } from '../lib/cycle';
 import { parseISO, todayISO } from '../lib/dates';
-
-interface Draft {
-  flow: Flow;
-  pain?: number;
-  energy?: number;
-  mood?: number;
-  sleepHours?: number;
-  symptoms: SymptomEntry[];
-  medication: string;
-  notes: string;
-}
+import { parseDrafts, sameDraft, stringifyDrafts, toDraft, type Draft } from '../lib/drafts';
 
 export const FLOWS: { value: Flow; label: string }[] = [
   { value: 'none', label: 'Ninguno' },
@@ -32,26 +22,29 @@ export const FLOWS: { value: Flow; label: string }[] = [
   { value: 'heavy', label: 'Abundante' },
 ];
 
-const emptyDraft = (): Draft => ({ flow: 'none', symptoms: [], medication: '', notes: '' });
+const DRAFTS_KEY = 'panda-rojo:borradores';
 
-function toDraft(log: DayLog | undefined): Draft {
-  if (!log) return emptyDraft();
-  return {
-    flow: log.flow,
-    pain: log.pain,
-    energy: log.energy,
-    mood: log.mood,
-    sleepHours: log.sleepHours,
-    symptoms: log.symptoms,
-    medication: (log.medication ?? []).join(', '),
-    notes: log.notes ?? '',
-  };
+function readDrafts() {
+  try {
+    return parseDrafts(localStorage.getItem(DRAFTS_KEY));
+  } catch {
+    return parseDrafts(null);
+  }
 }
 
-/** Cambios sin guardar por día: sobreviven al cambiar de pestaña o de fecha. */
-const drafts = new Map<string, Draft>();
+/** Cambios sin guardar por día: sobreviven al cambiar de pestaña o de fecha y al cerrar la app. */
+export const drafts = readDrafts();
 
-const same = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
+function setDraftFor(date: string, draft?: Draft) {
+  if (draft) drafts.set(date, draft);
+  else drafts.delete(date);
+  try {
+    if (drafts.size) localStorage.setItem(DRAFTS_KEY, stringifyDrafts(drafts));
+    else localStorage.removeItem(DRAFTS_KEY);
+  } catch {
+    // Sin almacenamiento, el borrador sigue vivo mientras la app esté abierta.
+  }
+}
 
 export function moodFromEnergy(energy?: number): Mood {
   if (energy === undefined) return 'calm';
@@ -93,12 +86,11 @@ export function Hoy({ date, onDate }: Props) {
   const lastLen = pred ? periodLength(logs, pred.lastStart) : 0;
   const info = phaseFor(date, pred, lastLen);
   const mood = moodFromEnergy(draft.energy);
-  const dirty = !same(draft, toDraft(current));
+  const dirty = !sameDraft(draft, toDraft(current));
 
   const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     const next = { ...(drafts.get(date) ?? draft), [key]: value };
-    if (same(next, toDraft(current))) drafts.delete(date);
-    else drafts.set(date, next);
+    setDraftFor(date, sameDraft(next, toDraft(current)) ? undefined : next);
     setDraft(next);
     clearTimeout(timer.current);
     setStatus('idle');
@@ -136,7 +128,8 @@ export function Hoy({ date, onDate }: Props) {
       setStatus('error');
       return;
     }
-    drafts.delete(date);
+    // Si cambió algo mientras se guardaba, ese cambio sigue pendiente.
+    if (drafts.get(date) === draft) setDraftFor(date);
     reloadLogs();
     setStatus('saved');
     navigator.vibrate?.(12);
