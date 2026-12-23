@@ -22,6 +22,10 @@ export const FLOWS: { value: Flow; label: string }[] = [
   { value: 'heavy', label: 'Abundante' },
 ];
 
+/** Ancho del tirador del dolor, en px, y teclas que anotan un 0 cuando aún no hay nada. */
+const THUMB = 28;
+const ZERO_KEYS = ['Home', 'ArrowLeft', 'ArrowDown', 'PageDown', 'Enter', ' '];
+
 const DRAFTS_KEY = 'panda-rojo:borradores';
 
 function readDrafts() {
@@ -210,9 +214,14 @@ export function Hoy({ date, today, onDate }: Props) {
 
       <div class="card">
         <label class="field">
-          <span>Dolor <strong>{draft.pain ?? 0}</strong>/10</span>
+          <span>
+            {draft.pain === undefined ? 'Dolor · sin anotar' : <>Dolor <strong>{draft.pain}</strong>/10</>}
+          </span>
           <input
             type="range"
+            class={draft.pain === undefined ? 'is-unset' : ''}
+            aria-label="Dolor"
+            aria-valuetext={draft.pain === undefined ? 'sin anotar' : `${draft.pain} de 10`}
             min="0"
             max="10"
             value={draft.pain ?? 0}
@@ -220,6 +229,14 @@ export function Hoy({ date, today, onDate }: Props) {
             // Si el gesto acaba siendo un desplazamiento de la página, el dolor no cambia.
             onPointerDown={() => (painBefore.current = draft.pain)}
             onPointerCancel={() => setField('pain', painBefore.current)}
+            // Sin anotar, el control ya está en el 0: tocarlo ahí no lanza onInput.
+            onPointerUp={(e) => {
+              if (draft.pain === undefined && e.clientX - e.currentTarget.getBoundingClientRect().left < THUMB)
+                setField('pain', Number(e.currentTarget.value));
+            }}
+            onKeyDown={(e) => {
+              if (draft.pain === undefined && ZERO_KEYS.includes(e.key)) setField('pain', 0);
+            }}
             onInput={(e) => setField('pain', Number((e.target as HTMLInputElement).value))}
           />
         </label>
