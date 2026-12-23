@@ -12,11 +12,15 @@ PWA offline para registrar el ciclo menstrual. Preact + TypeScript + Vite + Dexi
 
 - Tope de build: **50 KB gzip de JS y 5 KB de CSS** (partimos de 44,5 y 2,7). Compara el tamaño que imprime el build antes y después.
 - Sin dependencias de ejecución nuevas: primero la plataforma (CSS, SVG, APIs web). Si una parece imprescindible, pregunta antes e indica cuánto pesa.
-- Sin fuentes web, imágenes de mapa de bits ni librerías de iconos o animación.
+- Sin fuentes web, imágenes de mapa de bits (salvo `apple-touch-icon.png`, que iOS exige) ni librerías de iconos o animación.
 
 ## Los panditas son el alma de la app
 
 Para dibujar o tocar cualquier pandito usa el skill `dibujar-panditas`.
+
+## Diseño
+
+Colores, tipografía, formas y sus reglas están en `DESIGN.md`. Léelo antes de tocar la interfaz y actualízalo si cambias un token.
 
 ## Interacción premium
 

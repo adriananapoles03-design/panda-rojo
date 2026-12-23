@@ -1,0 +1,156 @@
+---
+name: Panda Rojo
+description: Un registro del ciclo cálido, ligero y sin culpa, acompañado por un pandito.
+colors:
+  rust: "#b8452a"
+  accent: "#a83c22"
+  ink: "#3b1f17"
+  muted: "#7a5a4f"
+  bg: "#fff8f2"
+  card: "#ffffff"
+  line: "#f0dccd"
+  soft: "#fde3d6"
+  fertile: "#4f9a62"
+  on: "#ffffff"
+  dark-rust: "#f4926c"
+  dark-accent: "#faa685"
+  dark-ink: "#f6eee8"
+  dark-muted: "#aeb4c6"
+  dark-bg: "#0d1122"
+  dark-card: "#191e31"
+  dark-field: "#262c44"
+  dark-line: "#373e58"
+  dark-soft: "#2b355d"
+  dark-fertile: "#85decd"
+  dark-on: "#291007"
+  dark-flow-1: "#6a3637"
+  dark-flow-2: "#983b39"
+  dark-flow-3: "#c6463a"
+  dark-flow-4: "#ff896e"
+typography:
+  title:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "21px"
+    fontWeight: 700
+    lineHeight: 1.2
+    letterSpacing: "-0.2px"
+  phase:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "18px"
+    fontWeight: 650
+  heading:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "16px"
+    fontWeight: 700
+  body:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.45
+  label:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+  caption:
+    fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "12px"
+    fontWeight: 400
+rounded:
+  cell: "10px"
+  control: "12px"
+  button: "14px"
+  card: "18px"
+  pill: "999px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+components:
+  button-primary:
+    backgroundColor: "{colors.rust}"
+    textColor: "{colors.on}"
+    rounded: "{rounded.button}"
+    padding: "11px 16px"
+  button-primary-dark:
+    backgroundColor: "{colors.dark-rust}"
+    textColor: "{colors.dark-on}"
+    rounded: "{rounded.button}"
+  card:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.lg}"
+  card-dark:
+    backgroundColor: "{colors.dark-card}"
+    textColor: "{colors.dark-ink}"
+    rounded: "{rounded.card}"
+  control-dark:
+    backgroundColor: "{colors.dark-field}"
+    textColor: "{colors.dark-ink}"
+    rounded: "{rounded.control}"
+---
+
+# Sistema de diseño: Panda Rojo
+
+> Borrador extraído del código. Falta que lo valide la dueña de la app.
+> Los valores viven en `src/style.css`; si cambian allí, cambian aquí.
+
+## Overview
+
+Un rincón tranquilo donde apuntar cómo ha ido el día. El pandito acompaña; la interfaz se aparta. Se usa con una mano, a menudo en la cama, con dolor o con sueño, así que todo es grande, cálido y perdona errores.
+
+- El pandito es lo más vivo de la pantalla. Nada compite con él.
+- Un solo color de acción: óxido de día, coral de noche.
+- Calidez sin infantilizar y sin estética clínica.
+
+## Colors
+
+**De día** es crema y papel con óxido. **De noche** es «Noche de luna»: azul noche, complementario del naranja del pandito, que resalta sin brillo alrededor.
+
+- **rust:** acción principal y selección. **accent:** el mismo tono, legible como texto.
+- **soft:** pestaña activa, etiquetas elegidas y fondo del pandito.
+- **fertile:** solo la ventana fértil.
+- **on:** texto sobre rust; blanco de día, oscuro de noche.
+
+**Regla de la luz.** En oscuro, lo que está más cerca es más claro: fondo, tarjeta, control. Un botón nunca es más oscuro que su tarjeta.
+
+**Regla del sangrado.** Más abundante, más llamativo. De día se oscurece y de noche se ilumina (`flow-1` a `flow-4`). «Ninguno» es un estado neutro de noche, no una alerta.
+
+**Regla del pandito.** Sus colores son fijos y no cambian con el tema.
+
+## Typography
+
+Solo la fuente del sistema: carga al instante y se siente nativa. La jerarquía sale del peso y de cinco tamaños: 12, 14, 16, 18 y 21px; no se añaden intermedios. Los campos de texto nunca bajan de 16px, para que el iPhone no haga zoom.
+
+## Layout
+
+Una columna de 520px como máximo. 12px entre tarjetas y 16px dentro. Zonas táctiles de 44px o más. La navegación y Guardar quedan al alcance del pulgar.
+
+## Elevation & Depth
+
+De día, una sombra suave y cálida bajo las tarjetas. De noche no hay sombras: la profundidad es el escalón de luz entre superficies. Solo flota la barra de guardar.
+
+## Shapes
+
+Todo redondeado, y más cuanto más grande: celda 10px, control 12px, botón 14px, tarjeta 18px. Bordes de 1px. El trazo discontinuo significa «estimado» o «fuera de lo habitual».
+
+## Components
+
+- **Botones:** se hunden al instante (escala 0,94; el principal 0,97) y vuelven con un rebote de 280ms.
+- **Selectores y escalas:** la opción elegida se rellena de color.
+- **Síntomas:** píldoras; tres puntos marcan la intensidad.
+- **Guardar:** aparece flotando al haber cambios, y el pandito confirma.
+- **Vacíos:** un pandito y una frase amable, nunca tarjetas huecas.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** comprobar cada cambio en claro y en oscuro, con contraste de 4,5:1 en el texto.
+- **Do** usar los tokens de `style.css` en lugar de colores sueltos.
+- **Do** acompañar el color con texto, forma o posición.
+
+### Don't:
+- **Don't** añadir fuentes web, librerías de iconos ni imágenes de mapa de bits. Única excepción: `apple-touch-icon.png`, porque iOS no admite SVG.
+- **Don't** usar rojo de alarma ni textos que culpen.
+- **Don't** usar brillos, degradados en texto ni cristal esmerilado.
