@@ -149,7 +149,7 @@ Todo redondeado, y más cuanto más grande: celda 10px, control 12px, botón 14p
 - **Quitar:** en tono `muted`; solo destaca al pedir confirmación.
 - **Confirmar:** lo que cambia muchos datos pregunta en un `<dialog>` al pie de la pantalla, con «Cancelar» a la izquierda.
 - **Barra inferior:** iconos propios de 24px, trazo de 1,8 y puntas redondas, sobre el texto de 12px.
-- **Síntomas:** píldoras; tres puntos marcan la intensidad.
+- **Síntomas:** píldoras; tres puntos marcan la intensidad. Quitar uno lo oculta: deja de ofrecerse, pero se ve y se puede cambiar en los días que lo tienen. Si su nombre se perdió con una versión anterior, es «Síntoma quitado».
 - **Guardar:** aparece flotando al haber cambios, y el pandito confirma.
 - **Dolor sin anotar:** tirador hueco y neutro, y lo dice con palabras. Un 0 es un dato; «sin anotar», no.
 - **Calendario:** el punto neutro y tenue de la esquina superior marca un día anotado sin sangrado ni síntomas. El punto de abajo es solo para síntomas.

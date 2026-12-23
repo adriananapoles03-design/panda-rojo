@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { db, saveLog, type Symptom } from '../db';
+import { db, saveLog } from '../db';
 import { arrowKeys, useAsync } from '../hooks';
 import { Carita, FEELINGS, Pandito, type Mood } from '../components/Pandito';
 import {
@@ -16,6 +16,7 @@ import { parseISO, todayISO } from '../lib/dates';
 import { keepDraft, parseDrafts, pendingDrafts, sameDraft, toDraft, withDraft, type Draft } from '../lib/drafts';
 import { parseSleep, showSleep, stepSleep, toggle } from '../lib/fields';
 import { zeroEdge } from '../lib/slider';
+import { symptomsFor, type Symptom } from '../lib/symptoms';
 
 export const FLOWS: { value: Flow; label: string }[] = [
   { value: 'none', label: 'Ninguno' },
@@ -107,6 +108,8 @@ export function Hoy({ date, today, onDate }: Props) {
   const future = date > today;
   const mood = moodFromEnergy(draft.energy);
   const sleepText = typed !== undefined && parseSleep(typed) === draft.sleepHours ? typed : showSleep(draft.sleepHours);
+  // También los ya guardados: uno quitado de la lista no desaparece de golpe al desmarcarlo.
+  const chips = symptomsFor(symptoms, [...new Set([...(current?.symptoms ?? []), ...draft.symptoms].map((s) => s.id))]);
   const dirty = !sameDraft(draft, toDraft(current));
 
   const pending = pendingDrafts(drafts, logs, today).filter((d) => d !== date);
@@ -320,9 +323,13 @@ export function Hoy({ date, today, onDate }: Props) {
 
           <div class="card">
             <h2 class="h2">Síntomas</h2>
-            <p class="muted small">Un toque es leve; dos, moderado; tres, intenso. Con otro más se quita.</p>
+            <p class="muted small">
+              {chips.length
+                ? 'Un toque es leve; dos, moderado; tres, intenso. Con otro más se quita.'
+                : 'Tu lista está vacía. Puedes añadir síntomas en Ajustes.'}
+            </p>
             <div class="chips">
-              {symptoms.map((s) => {
+              {chips.map((s) => {
                 const entry = draft.symptoms.find((x) => x.id === s.id);
                 return (
                   <button

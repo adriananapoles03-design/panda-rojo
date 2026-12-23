@@ -1,6 +1,6 @@
 // Copia de seguridad: validación estricta antes de importar nada.
 import type { DayLog, Flow, Severity, SymptomEntry } from './cycle';
-import type { Symptom } from '../db';
+import type { Symptom } from './symptoms';
 
 export const BACKUP_VERSION = 1;
 
@@ -42,7 +42,14 @@ function validLog(x: unknown): x is DayLog {
 
 function validSymptom(x: unknown): x is Symptom {
   const s = x as Symptom;
-  return !!s && typeof s.id === 'string' && typeof s.name === 'string' && s.name.length <= 40 && typeof s.order === 'number';
+  return (
+    !!s &&
+    typeof s.id === 'string' &&
+    typeof s.name === 'string' &&
+    s.name.length <= 40 &&
+    typeof s.order === 'number' &&
+    (s.hidden === undefined || typeof s.hidden === 'boolean')
+  );
 }
 
 /** Devuelve la copia validada o lanza un error con el motivo. Nunca importa a medias. */
