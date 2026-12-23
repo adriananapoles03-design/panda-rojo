@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { drafts, Hoy } from './screens/Hoy';
-import { Calendario, type Month } from './screens/Calendario';
+import { Calendario } from './screens/Calendario';
 import { Ajustes } from './screens/Ajustes';
 import { Ciclos } from './screens/Ciclos';
 import { useOnline } from './hooks';
 import { todayISO } from './lib/dates';
-import { checkDay, showDay } from './lib/day';
+import { checkDay, showDay, type Month } from './lib/day';
 
 const TEXT_FIELD = 'textarea, input:not([type=range])';
 

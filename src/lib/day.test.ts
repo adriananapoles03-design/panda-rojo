@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkDay, showDay } from './day';
+import { checkDay, moveMonth, showDay } from './day';
 
 describe('cambio de día', () => {
   const hoy = showDay('2026-12-22', '2026-12-22');
@@ -24,5 +24,17 @@ describe('cambio de día', () => {
   it('un día elegido a mano no se mueve', () => {
     const v = checkDay(showDay('2026-12-10', '2026-12-22'), '2026-12-23', { returning: true, editing: false });
     expect(v).toMatchObject({ today: '2026-12-23', date: '2026-12-10' });
+  });
+});
+
+describe('mes del calendario', () => {
+  it('avanza y retrocede, también entre años', () => {
+    expect(moveMonth(null, -1, '2026-12-31')).toEqual({ y: 2026, m: 10 });
+    expect(moveMonth(null, 1, '2026-12-31')).toEqual({ y: 2027, m: 0 });
+  });
+
+  it('al volver al mes actual deja de estar elegido a mano', () => {
+    expect(moveMonth({ y: 2026, m: 10 }, 1, '2026-12-31')).toBeNull();
+    expect(moveMonth({ y: 2027, m: 0 }, -1, '2026-12-31')).toBeNull();
   });
 });
