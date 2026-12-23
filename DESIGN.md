@@ -29,10 +29,10 @@ colors:
   dark-fertile: "#85decd"
   dark-fertile-soft: "#1f3f48"
   dark-on: "#291007"
-  dark-flow-1: "#6a3637"
-  dark-flow-2: "#983b39"
-  dark-flow-3: "#c6463a"
-  dark-flow-4: "#ff896e"
+  dark-flow-1: "#763a3b"
+  dark-flow-2: "#ad4541"
+  dark-flow-3: "#e85f4b"
+  dark-flow-4: "#ff9f86"
 typography:
   title:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
@@ -121,7 +121,7 @@ Un rincón tranquilo donde apuntar cómo ha ido el día. El pandito acompaña; l
 
 **Regla de la luz.** En oscuro, lo que está más cerca es más claro: fondo, tarjeta, control. Un botón nunca es más oscuro que su tarjeta.
 
-**Regla del sangrado.** Más abundante, más llamativo. De día se oscurece y de noche se ilumina. Una sola escala, `flow-1` a `flow-4`, para botones, calendario y leyenda en los dos temas. El texto encima es `ink` en 1 y 2, blanco en 3 y `on` en 4. «Ninguno» elegido es neutro (`line` con borde `muted`), no una alerta.
+**Regla del sangrado.** Más abundante, más llamativo. De día se oscurece y de noche se ilumina. Una sola escala, `flow-1` a `flow-4`, para botones, calendario y leyenda en los dos temas. Entre niveles vecinos hay 1,5:1 o más. El texto encima es `ink` en 1 y 2, y `on` en 3 y 4. «Ninguno» elegido es neutro (`line` con borde `muted`), no una alerta.
 
 **Regla del pandito.** Sus colores son fijos y no cambian con el tema.
 
@@ -145,7 +145,7 @@ Todo redondeado, y más cuanto más grande: celda 10px, control 12px, botón 14p
 
 - **Botones:** se hunden al instante (escala 0,94; el principal 0,97) y vuelven con un rebote de 280ms.
 - **Selectores y escalas:** la opción elegida se rellena de color. En Energía y Ánimo, tocarla otra vez la quita.
-- **Ánimo:** cinco caritas del pandito, sin animación y con el trazo más grueso para leerse a 34px. La elegida crece, gana un borde doble y se nombra junto al título.
+- **Ánimo:** cinco caritas del pandito, sin animación y con el trazo más grueso para leerse a 34px. La elegida crece, gana un fondo suave y un borde de 2px, y se nombra junto al título.
 - **Quitar:** en tono `muted`; solo destaca al pedir confirmación.
 - **Confirmar:** lo que cambia muchos datos pregunta en un `<dialog>` al pie de la pantalla, con «Cancelar» a la izquierda.
 - **Barra inferior:** iconos propios de 24px, trazo de 1,8 y puntas redondas, sobre el texto de 12px.
