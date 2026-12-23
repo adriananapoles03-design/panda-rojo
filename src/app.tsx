@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { drafts, Hoy } from './screens/Hoy';
-import { Calendario } from './screens/Calendario';
+import { Calendario, type Month } from './screens/Calendario';
 import { Ajustes } from './screens/Ajustes';
 import { Ciclos } from './screens/Ciclos';
 import { useOnline } from './hooks';
@@ -16,6 +16,8 @@ export function App() {
   const [view, setView] = useState(() => showDay(todayISO(), todayISO()));
   const { date, today } = view;
   const setDate = (d: string) => setView(showDay(d, todayISO()));
+  // El calendario recuerda el mes al volver de un día.
+  const [month, setMonth] = useState<Month>(null);
   const online = useOnline();
 
   // El día puede cambiar con la app abierta o en segundo plano.
@@ -46,7 +48,10 @@ export function App() {
   }, [tab, date]);
   const go = (next: Tab) => {
     if (next === 'hoy') setDate(todayISO());
-    if (next === tab) window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (next === tab) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (tab === 'calendario') setMonth(null);
+    }
     setTab(next);
   };
 
@@ -64,7 +69,7 @@ export function App() {
 
       <main class="main">
         {tab === 'hoy' && <Hoy date={date} today={today} onDate={setDate} />}
-        {tab === 'calendario' && <Calendario today={today} onPick={openDay} />}
+        {tab === 'calendario' && <Calendario month={month} onMonth={setMonth} today={today} onPick={openDay} />}
         {tab === 'ciclos' && <Ciclos today={today} />}
         {tab === 'ajustes' && <Ajustes />}
       </main>

@@ -1,11 +1,15 @@
-import { useState } from 'preact/hooks';
 import { db } from '../db';
 import { useAsync } from '../hooks';
 import { FLOWS } from './Hoy';
 import { periodLength, periodStarts, phaseFor, predictNext, untilToday, type DayLog } from '../lib/cycle';
 import { parseISO, toISO } from '../lib/dates';
 
+/** Mes en pantalla; null es el mes actual. */
+export type Month = { y: number; m: number } | null;
+
 interface Props {
+  month: Month;
+  onMonth: (m: Month) => void;
   today: string;
   onPick: (date: string) => void;
 }
@@ -21,9 +25,9 @@ function monthGrid(year: number, month: number): (string | null)[] {
   return cells;
 }
 
-export function Calendario({ today, onPick }: Props) {
-  const now = new Date();
-  const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
+export function Calendario({ month, onMonth, today, onPick }: Props) {
+  const now = parseISO(today);
+  const cursor = month ?? { y: now.getFullYear(), m: now.getMonth() };
   const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
 
   const past = untilToday(logs, today);
@@ -34,11 +38,10 @@ export function Calendario({ today, onPick }: Props) {
   const cells = monthGrid(cursor.y, cursor.m);
   const title = new Date(cursor.y, cursor.m, 1).toLocaleDateString('es', { month: 'long', year: 'numeric' });
 
-  const move = (delta: number) =>
-    setCursor((c) => {
-      const d = new Date(c.y, c.m + delta, 1);
-      return { y: d.getFullYear(), m: d.getMonth() };
-    });
+  const move = (delta: number) => {
+    const d = new Date(cursor.y, cursor.m + delta, 1);
+    onMonth({ y: d.getFullYear(), m: d.getMonth() });
+  };
 
   const cycleLenText = pred ? `${Math.round(pred.meanLength)} días` : 'sin datos';
 
