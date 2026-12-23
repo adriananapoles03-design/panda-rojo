@@ -34,8 +34,8 @@ describe('medicationPainInsight', () => {
       ...[4, 5, 6].map((i) => mk(`2026-03-0${i}`, { pain: 6 })),
     ];
     const ins = medicationPainInsight(logs, 'ibuprofeno')!;
-    expect(ins.text).toContain('2.0');
-    expect(ins.text).toContain('6.0');
+    expect(ins.text).toContain('2,0');
+    expect(ins.text).toContain('6,0');
   });
   it('no informa con grupos pequeños', () => {
     expect(medicationPainInsight([mk('2026-03-01', { pain: 2, medication: ['x'] })], 'x')).toBeNull();

@@ -11,7 +11,7 @@ describe('parseBackup', () => {
   });
 
   it('rechaza JSON roto', () => {
-    expect(() => parseBackup('{nope')).toThrow('JSON');
+    expect(() => parseBackup('{nope')).toThrow('No pude leer');
   });
 
   it('rechaza archivos de otra app', () => {

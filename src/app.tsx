@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import { Hoy } from './screens/Hoy';
 import { Calendario } from './screens/Calendario';
 import { Ajustes } from './screens/Ajustes';
@@ -12,6 +12,14 @@ export function App() {
   const [tab, setTab] = useState<Tab>('hoy');
   const [date, setDate] = useState(todayISO());
   const online = useOnline();
+
+  // Cada pestaña empieza arriba; tocar la activa vuelve al inicio.
+  useLayoutEffect(() => window.scrollTo(0, 0), [tab, date]);
+  const go = (next: Tab) => {
+    if (next === 'hoy') setDate(todayISO());
+    if (next === tab) window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTab(next);
+  };
 
   const openDay = (d: string) => {
     setDate(d);
@@ -41,7 +49,7 @@ export function App() {
             ['ajustes', 'Ajustes'],
           ] as [Tab, string][]
         ).map(([key, label]) => (
-          <button key={key} class={tab === key ? 'is-active' : ''} aria-current={tab === key} onClick={() => setTab(key)}>
+          <button key={key} class={tab === key ? 'is-active' : ''} aria-current={tab === key ? 'page' : undefined} onClick={() => go(key)}>
             {label}
           </button>
         ))}

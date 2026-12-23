@@ -1,12 +1,22 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 
-/** Carga datos asíncronos y permite recargarlos tras guardar. */
-export function useAsync<T>(load: () => Promise<T>, initial: T): [T, () => void] {
-  const [value, setValue] = useState<T>(initial);
+const cache = new Map<string, unknown>();
+
+/** Deja datos listos antes de pintar, para que nada aparezca vacío y luego salte. */
+export function prime(key: string, value: unknown) {
+  cache.set(key, value);
+}
+
+/** Carga datos asíncronos partiendo de lo último que se vio, y permite recargarlos tras guardar. */
+export function useAsync<T>(key: string, load: () => Promise<T>, initial: T): [T, () => void] {
+  const [value, setValue] = useState<T>(() => (cache.has(key) ? (cache.get(key) as T) : initial));
   const [version, setVersion] = useState(0);
   useEffect(() => {
     let alive = true;
-    load().then((v) => alive && setValue(v));
+    load().then((v) => {
+      cache.set(key, v);
+      if (alive) setValue(v);
+    });
     return () => {
       alive = false;
     };
@@ -14,6 +24,17 @@ export function useAsync<T>(load: () => Promise<T>, initial: T): [T, () => void]
   }, [version]);
   const reload = useCallback(() => setVersion((n) => n + 1), []);
   return [value, reload];
+}
+
+/** Flechas en un grupo de opciones: mueven el foco y la selección, como en un control nativo. */
+export function arrowKeys(e: KeyboardEvent) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const all = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role=radio]')];
+  const next = all[(all.indexOf(e.target as HTMLElement) + step + all.length) % all.length];
+  next.focus();
+  next.click();
 }
 
 /** true si el navegador tiene conexión. La app funciona igual sin ella. */
