@@ -18,6 +18,8 @@ export function pearson(xs: number[], ys: number[]): number | null {
   return num / Math.sqrt(dx * dy);
 }
 
+const decimal = (n: number, digits: number) => n.toFixed(digits).replace('.', ',');
+
 export interface Insight {
   kind: 'sueño-dolor' | 'medicación-dolor';
   text: string;
@@ -33,12 +35,15 @@ export function sleepPainInsight(logs: DayLog[]): Insight | null {
   if (pairs.length < MIN_PAIRS) return null;
   const r = pearson(pairs.map((l) => l.sleepHours!), pairs.map((l) => l.pain!));
   if (r === null) return null;
-  const strength = Math.abs(r) < 0.3 ? 'débil o nula' : Math.abs(r) < 0.6 ? 'moderada' : 'fuerte';
+  const strength = Math.abs(r) < 0.6 ? 'moderada' : 'fuerte';
   const dir = r < 0 ? 'menos dolor con más horas de sueño' : 'más dolor con más horas de sueño';
   return {
     kind: 'sueño-dolor',
     n: pairs.length,
-    text: `Relación ${strength} (r = ${r.toFixed(2)}): ${dir}. Basado en ${pairs.length} días.`,
+    text:
+      Math.abs(r) < 0.3
+        ? `Sin relación clara entre el sueño y el dolor (r = ${decimal(r, 2)}). Basado en ${pairs.length} días.`
+        : `Relación ${strength} (r = ${decimal(r, 2)}): ${dir}. Basado en ${pairs.length} días.`,
   };
 }
 
@@ -54,7 +59,7 @@ export function medicationPainInsight(logs: DayLog[], medication: string): Insig
   return {
     kind: 'medicación-dolor',
     n: yes.length + no.length,
-    text: `${medication}: dolor medio ${a.toFixed(1)} los días que lo tomaste y ${b.toFixed(1)} los que no (${yes.length} y ${no.length} días).`,
+    text: `${medication}: dolor medio ${decimal(a, 1)} los días que lo tomaste y ${decimal(b, 1)} los que no (${yes.length} y ${no.length} días).`,
   };
 }
 

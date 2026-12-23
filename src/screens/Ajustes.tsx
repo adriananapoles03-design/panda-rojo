@@ -1,14 +1,20 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { db, DEFAULT_SYMPTOMS, type Symptom } from '../db';
 import { useAsync } from '../hooks';
 import { makeBackup, parseBackup } from '../lib/backup';
 import type { DayLog } from '../lib/cycle';
-import { useOnlineStatusText } from './syncStatus';
 
 export function Ajustes() {
-  const [symptoms, reload] = useAsync(() => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
+  const [symptoms, reload] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
   const [name, setName] = useState('');
   const [msg, setMsg] = useState('');
+  // Acción pendiente de confirmar: un síntoma o 'restaurar'. Se olvida sola a los 3 s.
+  const [asking, setAsking] = useState('');
+  useEffect(() => {
+    if (!asking) return;
+    const t = setTimeout(() => setAsking(''), 3000);
+    return () => clearTimeout(t);
+  }, [asking]);
 
   const add = async (e: Event) => {
     e.preventDefault();
@@ -21,6 +27,8 @@ export function Ajustes() {
   };
 
   const remove = async (id: string) => {
+    if (asking !== id) return setAsking(id);
+    setAsking('');
     await db.symptoms.delete(id);
     reload();
   };
@@ -44,7 +52,7 @@ export function Ajustes() {
     if (!file) return;
     try {
       const backup = parseBackup(await file.text());
-      if (!confirm(`Importar ${backup.logs.length} días y ${backup.symptoms.length} síntomas? Los días con la misma fecha se sustituyen.`)) return;
+      if (!confirm(`¿Importar ${backup.logs.length} días y ${backup.symptoms.length} síntomas? Los días con la misma fecha se sustituyen.`)) return;
       await db.transaction('rw', db.logs, db.symptoms, async () => {
         await db.logs.bulkPut(backup.logs as DayLog[]);
         if (backup.symptoms.length) {
@@ -60,7 +68,8 @@ export function Ajustes() {
   };
 
   const restoreDefaults = async () => {
-    if (!confirm('¿Restaurar la lista de síntomas por defecto? Tus síntomas propios se quitarán.')) return;
+    if (asking !== 'restaurar') return setAsking('restaurar');
+    setAsking('');
     await db.symptoms.clear();
     await db.symptoms.bulkAdd(DEFAULT_SYMPTOMS);
     reload();
@@ -78,7 +87,13 @@ export function Ajustes() {
           {symptoms.map((s) => (
             <li key={s.id}>
               <span>{s.name}</span>
-              <button class="btn btn--ghost" aria-label={`Quitar ${s.name}`} onClick={() => remove(s.id)}>Quitar</button>
+              <button
+                class={`btn btn--ghost ${asking === s.id ? 'is-asking' : ''}`}
+                aria-label={asking === s.id ? `Confirmar: quitar ${s.name}` : `Quitar ${s.name}`}
+                onClick={() => remove(s.id)}
+              >
+                {asking === s.id ? '¿Quitar?' : 'Quitar'}
+              </button>
             </li>
           ))}
         </ul>
@@ -92,12 +107,9 @@ export function Ajustes() {
           />
           <button class="btn btn--primary" type="submit">Añadir</button>
         </form>
-        <button class="btn btn--ghost" onClick={restoreDefaults}>Restaurar lista por defecto</button>
-      </div>
-
-      <div class="card">
-        <h2 class="h2">Sincronización</h2>
-        <p class="muted small">{useOnlineStatusText()}</p>
+        <button class={`btn btn--ghost ${asking === 'restaurar' ? 'is-asking' : ''}`} onClick={restoreDefaults}>
+          {asking === 'restaurar' ? 'Se quitarán los tuyos. ¿Restaurar?' : 'Restaurar lista por defecto'}
+        </button>
       </div>
 
       <div class="card">
@@ -107,7 +119,7 @@ export function Ajustes() {
           <button class="btn btn--primary" onClick={exportData}>Exportar copia</button>
           <label class="btn">
             Importar copia
-            <input type="file" accept="application/json" hidden onChange={importData} />
+            <input type="file" accept="application/json" class="sr" onChange={importData} />
           </label>
         </div>
         {msg && <p class="status" role="status">{msg}</p>}

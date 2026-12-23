@@ -8,7 +8,7 @@ import { allMedications, medicationPainInsight, sleepPainInsight } from '../lib/
 const fmt = (iso: string) => parseISO(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function Ciclos() {
-  const [logs] = useAsync(() => db.logs.toArray(), [] as DayLog[]);
+  const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const starts = periodStarts(logs);
   const lengths = cycleLengths(starts);
   const rows = starts.slice(0, -1).map((start, i) => ({
@@ -21,83 +21,92 @@ export function Ciclos() {
   const slot = 300 / Math.max(recent.length, 4);
   const barW = Math.min(28, slot * 0.6);
 
+  const insights = [sleepPainInsight(logs), ...allMedications(logs).map((m) => medicationPainInsight(logs, m))].filter(
+    (x) => x !== null,
+  );
+
   return (
     <section class="screen">
       <header class="screen__head">
         <h1 class="title">Ciclos</h1>
-        <button class="btn btn--ghost no-print" onClick={() => window.print()}>Imprimir informe</button>
+        {lengths.length > 0 && (
+          <button class="btn btn--ghost no-print" onClick={() => window.print()}>Imprimir informe</button>
+        )}
       </header>
 
-      <div class="card">
-        <div class="stats">
-          <div><strong>{lengths.length}</strong><span>ciclos completos</span></div>
-          <div><strong>{lengths.length ? Math.round(mean(lengths)) : '–'}</strong><span>días de media</span></div>
-          <div>
-            <strong>{lengths.length ? `${Math.min(...lengths)}–${Math.max(...lengths)}` : '–'}</strong>
-            <span>rango (días)</span>
-          </div>
+      {lengths.length === 0 && (
+        <div class="card empty">
+          <Pandito size={132} />
+          <h2 class="h2">Tu primer pandito está en camino</h2>
+          <p class="muted">
+            {starts.length
+              ? 'Ya tienes un periodo anotado. Cuando empiece el siguiente, aquí verás tu ciclo, su duración y tu primer pandito.'
+              : 'Anota tus periodos en Hoy. Al completar un ciclo, aquí verás su duración, tu historial y un pandito nuevo.'}
+          </p>
         </div>
-        {lengths.length > 1 && (
-          <p class="muted small">Variabilidad (desviación estándar): {stdDev(lengths).toFixed(1).replace('.', ',')} días.</p>
-        )}
-      </div>
+      )}
 
-      <div class="card">
-        <h2 class="h2">Duración de los últimos ciclos</h2>
-        {recent.length === 0 ? (
-          <p class="muted">Aún no hay ciclos completos. Hace falta registrar dos inicios de periodo.</p>
-        ) : (
-          <svg class="bars" viewBox={`0 0 ${slot * recent.length} 140`} role="img"
-            aria-label={`Duración de ${recent.length} ciclos`}>
-            {recent.map((len, i) => {
-              const h = (len / maxLen) * 110;
-              return (
-                <g key={i}>
-                  <rect class={`bar ${len < 21 || len > 35 ? 'bar--off' : ''}`} x={(i + 0.5) * slot - barW / 2} y={118 - h} width={barW} height={h} rx="4" />
-                  <text x={(i + 0.5) * slot} y="136" text-anchor="middle">{len}</text>
-                </g>
-              );
-            })}
-          </svg>
-        )}
-        {recent.some((n) => n < 21 || n > 35) && <p class="muted small">Las barras punteadas están fuera del rango habitual de 21 a 35 días.</p>}
-      </div>
-
-      <div class="card">
-        <h2 class="h2">Colección de panditas</h2>
-        <p class="muted small">Cada ciclo completo suma un pandito nuevo.</p>
-        {lengths.length === 0 ? (
-          <p class="muted">Tu primer pandito llega al completar tu primer ciclo.</p>
-        ) : (
-          <div class="collection">
-            {lengths.map((_, i) => (
-              <Pandito key={i} mood="happy" size={58} accessory={ACCESSORIES[i % ACCESSORIES.length]}
-                label={`Pandito del ciclo ${i + 1}`} />
-            ))}
+      {lengths.length > 0 && (
+        <>
+          <div class="card">
+            <div class="stats">
+              <div><strong>{lengths.length}</strong><span>ciclos completos</span></div>
+              <div><strong>{lengths.length ? Math.round(mean(lengths)) : '–'}</strong><span>días de media</span></div>
+              <div>
+                <strong>{lengths.length ? `${Math.min(...lengths)}–${Math.max(...lengths)}` : '–'}</strong>
+                <span>rango (días)</span>
+              </div>
+            </div>
+            {lengths.length > 1 && (
+              <p class="muted small">Variabilidad (desviación estándar): {stdDev(lengths).toFixed(1).replace('.', ',')} días.</p>
+            )}
           </div>
-        )}
-      </div>
 
-      <div class="card">
-        <h2 class="h2">Patrones</h2>
-        <p class="muted small">Asociaciones observadas en tus registros, no causas. Necesitan datos suficientes para aparecer.</p>
-        <ul class="list">
-          {[sleepPainInsight(logs), ...allMedications(logs).map((m) => medicationPainInsight(logs, m))]
-            .filter((x): x is NonNullable<typeof x> => x !== null)
-            .map((ins) => (
+          <div class="card">
+            <h2 class="h2">Duración de los últimos ciclos</h2>
+            <svg class="bars" viewBox={`0 0 ${slot * recent.length} 140`} role="img"
+              aria-label={`Duración de ${recent.length} ciclos`}>
+              {recent.map((len, i) => {
+                const h = (len / maxLen) * 110;
+                return (
+                  <g key={i}>
+                    <rect class={`bar ${len < 21 || len > 35 ? 'bar--off' : ''}`} x={(i + 0.5) * slot - barW / 2} y={118 - h} width={barW} height={h} rx="4" />
+                    <text x={(i + 0.5) * slot} y="136" text-anchor="middle">{len}</text>
+                  </g>
+                );
+              })}
+            </svg>
+            {recent.some((n) => n < 21 || n > 35) && <p class="muted small">Las barras punteadas están fuera del rango habitual de 21 a 35 días.</p>}
+          </div>
+
+          <div class="card">
+            <h2 class="h2">Colección de panditas</h2>
+            <p class="muted small">Cada ciclo completo suma un pandito nuevo.</p>
+            <div class="collection">
+              {lengths.map((_, i) => (
+                <Pandito key={i} mood="happy" size={58} accessory={ACCESSORIES[i % ACCESSORIES.length]}
+                  label={`Pandito del ciclo ${i + 1}`} />
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+
+      {insights.length > 0 && (
+        <div class="card">
+          <h2 class="h2">Patrones</h2>
+          <p class="muted small">Asociaciones observadas en tus registros, no causas.</p>
+          <ul class="list">
+            {insights.map((ins) => (
               <li key={ins.kind + ins.text}><span>{ins.text}</span></li>
             ))}
-        </ul>
-        {sleepPainInsight(logs) === null && allMedications(logs).length === 0 && (
-          <p class="muted">Todavía no hay suficientes días para mostrar patrones.</p>
-        )}
-      </div>
+          </ul>
+        </div>
+      )}
 
-      <div class="card">
-        <h2 class="h2">Historial</h2>
-        {rows.length === 0 ? (
-          <p class="muted">Sin ciclos completos todavía.</p>
-        ) : (
+      {rows.length > 0 && (
+        <div class="card">
+          <h2 class="h2">Historial</h2>
           <table class="table">
             <thead>
               <tr><th>Inicio</th><th>Ciclo</th><th>Sangrado</th></tr>
@@ -112,8 +121,8 @@ export function Ciclos() {
               ))}
             </tbody>
           </table>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { db, saveLog, type Symptom } from '../db';
-import { useAsync } from '../hooks';
+import { arrowKeys, useAsync } from '../hooks';
 import { Pandito, type Mood } from '../components/Pandito';
 import {
   periodLength,
@@ -24,7 +24,7 @@ interface Draft {
   notes: string;
 }
 
-const FLOWS: { value: Flow; label: string }[] = [
+export const FLOWS: { value: Flow; label: string }[] = [
   { value: 'none', label: 'Ninguno' },
   { value: 'spotting', label: 'Manchado' },
   { value: 'light', label: 'Leve' },
@@ -70,15 +70,15 @@ interface Props {
 }
 
 export function Hoy({ date, onDate }: Props) {
-  const [logs, reloadLogs] = useAsync(() => db.logs.toArray(), [] as DayLog[]);
-  const [symptoms] = useAsync(() => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
-  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [logs, reloadLogs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
+  const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
   const [status, setStatus] = useState<'idle' | 'saved' | 'leaving' | 'error'>('idle');
   const timer = useRef<number | undefined>(undefined);
   const painBefore = useRef<number | undefined>(undefined);
 
   const current = logs.find((l) => l.date === date);
-  useEffect(() => {
+  const [draft, setDraft] = useState<Draft>(() => drafts.get(date) ?? toDraft(current));
+  useLayoutEffect(() => {
     setDraft(drafts.get(date) ?? toDraft(current));
     // Se rehace solo al cambiar de día o al recargar los registros.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -178,20 +178,25 @@ export function Hoy({ date, onDate }: Props) {
               Confianza {pred.confidence} · <span class="nowrap">{pred.cyclesUsed} ciclos</span>
             </p>
           ) : (
-            <p class="muted">Necesito al menos dos inicios de periodo para estimar. Registra el sangrado.</p>
+            <p class="muted">
+              {starts.length
+                ? 'Primer periodo anotado. Con el siguiente podré estimar fechas.'
+                : 'Anota el sangrado de cada día. Con dos periodos podré estimar el siguiente.'}
+            </p>
           )}
         </div>
       </div>
 
       <div class="card">
         <h2 class="h2">Sangrado</h2>
-        <div class="segmented" role="radiogroup" aria-label="Sangrado">
+        <div class="segmented" role="radiogroup" aria-label="Sangrado" onKeyDown={arrowKeys}>
           {FLOWS.map((f) => (
             <button
               key={f.value}
               class={`seg seg--${f.value} ${draft.flow === f.value ? 'is-on' : ''}`}
               role="radio"
               aria-checked={draft.flow === f.value}
+              tabIndex={draft.flow === f.value ? 0 : -1}
               onClick={() => setField('flow', f.value)}
             >
               {f.label}
@@ -222,6 +227,7 @@ export function Hoy({ date, onDate }: Props) {
           <input
             class="num"
             type="number"
+            inputMode="decimal"
             min="0"
             max="24"
             step="0.5"
@@ -245,6 +251,7 @@ export function Hoy({ date, onDate }: Props) {
                 key={s.id}
                 class={`chip ${entry ? 'is-on' : ''}`}
                 onClick={() => cycleSymptom(s.id)}
+                aria-pressed={!!entry}
                 aria-label={`${s.name}${entry ? `, gravedad ${entry.severity}` : ''}`}
               >
                 {s.name}
@@ -300,13 +307,14 @@ function Scale({ label, value, onPick }: { label: string; value?: number; onPick
   return (
     <div class="field">
       <span>{label}</span>
-      <div class="scale" role="radiogroup" aria-label={label}>
+      <div class="scale" role="radiogroup" aria-label={label} onKeyDown={arrowKeys}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             key={n}
             class={`dot ${value === n ? 'is-on' : ''}`}
             role="radio"
             aria-checked={value === n}
+            tabIndex={n === (value ?? 1) ? 0 : -1}
             aria-label={`${label} ${n}`}
             onClick={() => onPick(n)}
           >

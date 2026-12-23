@@ -49,7 +49,7 @@ export function App() {
             ['ajustes', 'Ajustes'],
           ] as [Tab, string][]
         ).map(([key, label]) => (
-          <button key={key} class={tab === key ? 'is-active' : ''} aria-current={tab === key} onClick={() => go(key)}>
+          <button key={key} class={tab === key ? 'is-active' : ''} aria-current={tab === key ? 'page' : undefined} onClick={() => go(key)}>
             {label}
           </button>
         ))}

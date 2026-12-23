@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { db } from '../db';
 import { useAsync } from '../hooks';
+import { FLOWS } from './Hoy';
 import { periodLength, periodStarts, phaseFor, predictNext, type DayLog } from '../lib/cycle';
 import { parseISO, toISO, todayISO } from '../lib/dates';
 
@@ -22,7 +23,7 @@ function monthGrid(year: number, month: number): (string | null)[] {
 export function Calendario({ onPick }: Props) {
   const now = new Date();
   const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
-  const [logs] = useAsync(() => db.logs.toArray(), [] as DayLog[]);
+  const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
 
   const starts = periodStarts(logs);
   const pred = predictNext(starts);
@@ -52,7 +53,7 @@ export function Calendario({ onPick }: Props) {
           <h2 class="h2 cap">{title}</h2>
           <button class="btn btn--ghost" aria-label="Mes siguiente" onClick={() => move(1)}>›</button>
         </div>
-        <div class="grid">
+        <div class="grid" key={title}>
           {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((w) => (
             <span class="wk" key={w}>{w}</span>
           ))}
@@ -76,7 +77,16 @@ export function Calendario({ onPick }: Props) {
                 key={iso}
                 class={classes}
                 onClick={() => onPick(iso)}
-                aria-label={`${parseISO(iso).getDate()} ${flow ? `, sangrado ${flow}` : ''}${inPred ? ', predicción de periodo' : ''}`}
+                aria-current={iso === today ? 'date' : undefined}
+                aria-label={[
+                  parseISO(iso).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }),
+                  flow && `sangrado ${FLOWS.find((f) => f.value === flow)?.label.toLowerCase()}`,
+                  log?.symptoms.length && 'con síntomas',
+                  inPred && 'predicción de periodo',
+                  info.fertile && 'ventana fértil estimada',
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
               >
                 {parseISO(iso).getDate()}
                 {log && log.symptoms.length > 0 && <span class="cell__dot" />}

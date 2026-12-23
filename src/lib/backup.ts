@@ -51,7 +51,7 @@ export function parseBackup(text: string): Backup {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('El archivo no es JSON válido.');
+    throw new Error('No pude leer este archivo. Elige una copia exportada desde Panda Rojo.');
   }
   const b = data as Backup;
   if (!b || b.app !== 'Panda Rojo') throw new Error('Este archivo no es una copia de Panda Rojo.');
