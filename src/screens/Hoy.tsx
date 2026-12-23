@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, saveLog, type Symptom } from '../db';
 import { useAsync } from '../hooks';
 import { Pandito, type Mood } from '../components/Pandito';
@@ -48,6 +48,11 @@ function toDraft(log: DayLog | undefined): Draft {
   };
 }
 
+/** Cambios sin guardar por día: sobreviven al cambiar de pestaña o de fecha. */
+const drafts = new Map<string, Draft>();
+
+const same = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
+
 export function moodFromEnergy(energy?: number): Mood {
   if (energy === undefined) return 'calm';
   if (energy >= 4) return 'happy';
@@ -68,24 +73,36 @@ export function Hoy({ date, onDate }: Props) {
   const [logs, reloadLogs] = useAsync(() => db.logs.toArray(), [] as DayLog[]);
   const [symptoms] = useAsync(() => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const [saved, setSaved] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'saved' | 'leaving' | 'error'>('idle');
+  const timer = useRef<number | undefined>(undefined);
+  const painBefore = useRef<number | undefined>(undefined);
 
   const current = logs.find((l) => l.date === date);
   useEffect(() => {
-    setDraft(toDraft(current));
-    setSaved(false);
+    setDraft(drafts.get(date) ?? toDraft(current));
     // Se rehace solo al cambiar de día o al recargar los registros.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, logs]);
+  useEffect(() => {
+    setStatus('idle');
+    return () => clearTimeout(timer.current);
+  }, [date]);
 
   const starts = periodStarts(logs);
   const pred = predictNext(starts);
   const lastLen = pred ? periodLength(logs, pred.lastStart) : 0;
   const info = phaseFor(date, pred, lastLen);
   const mood = moodFromEnergy(draft.energy);
+  const dirty = !same(draft, toDraft(current));
 
-  const setField = <K extends keyof Draft>(key: K, value: Draft[K]) =>
-    setDraft((d) => ({ ...d, [key]: value }));
+  const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => {
+    const next = { ...(drafts.get(date) ?? draft), [key]: value };
+    if (same(next, toDraft(current))) drafts.delete(date);
+    else drafts.set(date, next);
+    setDraft(next);
+    clearTimeout(timer.current);
+    setStatus('idle');
+  };
 
   const cycleSymptom = (id: string) => {
     const found = draft.symptoms.find((s) => s.id === id);
@@ -102,19 +119,34 @@ export function Hoy({ date, onDate }: Props) {
       .split(',')
       .map((m) => m.trim())
       .filter(Boolean);
-    await saveLog({
-      date,
-      flow: draft.flow,
-      pain: draft.pain,
-      energy: draft.energy,
-      mood: draft.mood,
-      sleepHours: draft.sleepHours,
-      symptoms: draft.symptoms,
-      medication: medication.length ? medication : undefined,
-      notes: draft.notes.trim() || undefined,
-    });
+    clearTimeout(timer.current);
+    try {
+      await saveLog({
+        date,
+        flow: draft.flow,
+        pain: draft.pain,
+        energy: draft.energy,
+        mood: draft.mood,
+        sleepHours: draft.sleepHours,
+        symptoms: draft.symptoms,
+        medication: medication.length ? medication : undefined,
+        notes: draft.notes.trim() || undefined,
+      });
+    } catch {
+      setStatus('error');
+      return;
+    }
+    drafts.delete(date);
     reloadLogs();
-    setSaved(true);
+    setStatus('saved');
+    navigator.vibrate?.(12);
+    timer.current = window.setTimeout(() => {
+      // Al final de la página la barra ya está en su sitio: no hace falta retirarla.
+      const atEnd = innerHeight + scrollY > document.documentElement.scrollHeight - 80;
+      if (atEnd) return setStatus('idle');
+      setStatus('leaving');
+      timer.current = window.setTimeout(() => setStatus('idle'), 200);
+    }, 1800);
   };
 
   const dateTitle = parseISO(date).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -174,6 +206,10 @@ export function Hoy({ date, onDate }: Props) {
             min="0"
             max="10"
             value={draft.pain ?? 0}
+            style={`--v:${(draft.pain ?? 0) * 10}%`}
+            // Si el gesto acaba siendo un desplazamiento de la página, el dolor no cambia.
+            onPointerDown={() => (painBefore.current = draft.pain)}
+            onPointerCancel={() => setField('pain', painBefore.current)}
             onInput={(e) => setField('pain', Number((e.target as HTMLInputElement).value))}
           />
         </label>
@@ -210,7 +246,11 @@ export function Hoy({ date, onDate }: Props) {
                 aria-label={`${s.name}${entry ? `, gravedad ${entry.severity}` : ''}`}
               >
                 {s.name}
-                {entry && <span class="sev">{'·'.repeat(entry.severity)}</span>}
+                <span class="sev" aria-hidden="true">
+                  {[1, 2, 3].map((n) => (
+                    <i key={n} class={entry && n <= entry.severity ? 'is-on' : ''} />
+                  ))}
+                </span>
               </button>
             );
           })}
@@ -237,10 +277,18 @@ export function Hoy({ date, onDate }: Props) {
             onInput={(e) => setField('notes', (e.target as HTMLTextAreaElement).value)}
           />
         </label>
-        <div class="savebar">
+      </div>
+
+      <div class={`savebar ${dirty || status !== 'idle' ? 'is-floating' : ''} ${status === 'leaving' ? 'is-leaving' : ''}`}>
+        {status === 'error' && <p class="savebar__error" role="alert">No se pudo guardar. Tus cambios siguen aquí: prueba otra vez.</p>}
+        {status === 'saved' || status === 'leaving' ? (
+          <div class="btn savebar__done" role="status">
+            <Pandito mood="happy" size={38} label="" />
+            Guardado
+          </div>
+        ) : (
           <button class="btn btn--primary" onClick={save}>Guardar día</button>
-          <span class="status" role="status">{saved ? 'Guardado en este dispositivo' : ''}</span>
-        </div>
+        )}
       </div>
     </section>
   );
