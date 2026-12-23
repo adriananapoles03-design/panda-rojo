@@ -59,34 +59,21 @@ button, input, textarea { font: inherit; color: inherit; }
 
 .link { background: none; border: 0; color: var(--rust); padding: 0; cursor: pointer; font-size: 14px; }
 
-/* Pandito */
-.pandito { overflow: visible; flex-shrink: 0; }
-.pandito__head { fill: var(--head); }
-.pandito__ear, .pandito__body { fill: var(--rust); }
-.pandito__ear-in { fill: var(--cream); }
-.pandito__mask { fill: var(--cream); }
-.pandito__nose { fill: var(--ink); }
-.pandito__blush { fill: var(--blush); opacity: 0.55; }
-.pandito__shadow { fill: var(--ink); opacity: 0.12; }
-.pandito__line, .pandito__mouth { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
-.pandito__mouth { fill: var(--rust); stroke-width: 3; }
-.pandito__eye { fill: var(--ink); }
-.pandito__shine { fill: #fff; }
-.pandito__spark { fill: #f6b93b; }
-.pandito__zzz { fill: var(--muted); font: 700 16px system-ui; }
-.pandito__zzz--2 { font-size: 12px; }
-.pandito .pandito__head, .pandito__head { fill: var(--head); }
-.pandito__face { transform-origin: 100px 110px; }
-.pandito--happy .pandito__spark { animation: twinkle 2.4s ease-in-out infinite; transform-origin: 170px 51px; }
-.pandito--tired .pandito__zzz { animation: float 3s ease-in-out infinite; }
-.pandito--tired .pandito__zzz--2 { animation-delay: 1.2s; }
-.pandito { animation: bob 3.2s ease-in-out infinite; transform-origin: 100px 180px; }
+/* Pandito: los colores van en el SVG; aquí solo el movimiento. */
+.pandito { overflow: visible; flex-shrink: 0; animation: bob 3.2s ease-in-out infinite; transform-origin: 50% 90%; }
+.pandito__tail { animation: sway 4s ease-in-out infinite; transform-origin: 122px 169px; }
+.pandito__eyes { animation: blink 5s infinite; transform-origin: 100px 94px; }
+.pandito__spark { animation: twinkle 2.4s ease-in-out infinite; transform-origin: 187px 16px; }
+.pandito__zzz { fill: var(--muted); font: 700 16px system-ui; animation: float 3s ease-in-out infinite; }
+.pandito__zzz--2 { font-size: 12px; animation-delay: 1.2s; }
 
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes sway { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(3deg); } }
+@keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(0.1); } }
 @keyframes twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
 @keyframes float { 0% { opacity: 0; transform: translateY(4px); } 50% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) {
-  .pandito, .pandito *, .pandito__zzz { animation: none !important; }
+  .pandito, .pandito * { animation: none !important; }
 }
 
 /* Sangrado */
@@ -160,13 +147,6 @@ textarea { resize: vertical; }
 
 :focus-visible { outline: 2px solid var(--rust); outline-offset: 2px; }
 
-/* Accesorios de los panditas */
-.pandito__petal { fill: #ff9fb0; }
-.pandito__center { fill: #f6b93b; }
-.pandito__scarf { fill: #3b7d6b; }
-.pandito__hat { fill: #5a3b8c; }
-.pandito__pom { fill: #fff; }
-
 /* Ciclos: historial, colección e informe */
 .tabs-inline { display: flex; gap: 8px; flex-wrap: wrap; }
 .bars { width: 100%; height: 140px; }
@@ -176,7 +156,7 @@ textarea { resize: vertical; }
 .table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .table th, .table td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); }
 .table th { color: var(--muted); font-weight: 600; font-size: 12px; }
-.collection { display: flex; flex-wrap: wrap; gap: 6px; }
+.collection { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .collection .pandito { background: var(--soft); border-radius: 14px; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
 .stats strong { display: block; font-size: 20px; }
@@ -187,5 +167,5 @@ textarea { resize: vertical; }
   body, .app { background: #fff; color: #000; }
   .card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
   .app { padding: 0; max-width: none; }
-  .pandito { animation: none; }
+  .pandito, .pandito * { animation: none; }
 }

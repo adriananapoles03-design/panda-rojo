@@ -4,6 +4,16 @@ export type Accessory = 'none' | 'flor' | 'bufanda' | 'gorro';
 
 export const ACCESSORIES: Accessory[] = ['flor', 'bufanda', 'gorro'];
 
+// Colores fijos: el personaje es el mismo en claro y en oscuro.
+const FUR = '#d9562f';
+const RUST = '#b8452a';
+const CREAM = '#fff3e4';
+const PAW = '#5c2a1d';
+const INK = '#3b1f17';
+const BLUSH = '#ff8a7a';
+const GOLD = '#f6b93b';
+const TAIL = 'M122 169C160 174 184 156 176 118';
+
 interface Props {
   mood?: Mood;
   size?: number;
@@ -21,64 +31,110 @@ export function Pandito({ mood = 'calm', size = 180, accessory = 'none', label }
       role="img"
       aria-label={label ?? `Pandito ${moodText(mood)}`}
     >
-      <ellipse class="pandito__shadow" cx="100" cy="186" rx="52" ry="9" />
-      <ellipse class="pandito__body" cx="100" cy="172" rx="52" ry="24" />
-      <circle class="pandito__ear" cx="52" cy="56" r="22" />
-      <circle class="pandito__ear" cx="148" cy="56" r="22" />
-      <circle class="pandito__ear-in" cx="52" cy="58" r="10" />
-      <circle class="pandito__ear-in" cx="148" cy="58" r="10" />
-      <ellipse class="pandito__head" cx="100" cy="106" rx="70" ry="62" />
-      <ellipse class="pandito__mask" cx="100" cy="124" rx="46" ry="34" />
-      <circle class="pandito__blush" cx="68" cy="126" r="8" />
-      <circle class="pandito__blush" cx="132" cy="126" r="8" />
-      <ellipse class="pandito__nose" cx="100" cy="116" rx="8" ry="6" />
-
-      {mood === 'calm' && (
-        <g class="pandito__face">
-          <path class="pandito__line" d="M66 102 Q76 110 86 102" />
-          <path class="pandito__line" d="M114 102 Q124 110 134 102" />
-          <path class="pandito__line" d="M92 130 Q100 136 108 130" />
+      <ellipse cx="104" cy="187" rx="64" ry="6" fill={INK} opacity=".12" />
+      <g class="pandito__tail" fill="none" stroke-width="32">
+        <path d={TAIL} stroke={FUR} stroke-linecap="round" />
+        <path d={TAIL} stroke="#ffd9b8" stroke-dasharray="8 12" stroke-dashoffset="-25" />
+        <path d="M176.2 119L176 118" stroke={PAW} stroke-linecap="round" />
+      </g>
+      <path d="M70 122C56 142 54 184 76 186H124C146 184 144 142 130 122Z" fill={FUR} />
+      <path d="M78 126C68 146 72 178 100 178S132 146 122 126Z" fill="#7a3a28" />
+      <g fill={PAW}>
+        <ellipse cx="75" cy="179" rx="18" ry="11" />
+        <ellipse cx="125" cy="179" rx="18" ry="11" />
+        <path d="M68 130C56 144 62 164 76 163S88 146 84 132ZM132 130C144 144 138 164 124 163S112 146 116 132Z" />
+      </g>
+      <g fill={BLUSH} opacity=".7">
+        <ellipse cx="75" cy="180" rx="7" ry="4.5" />
+        <ellipse cx="125" cy="180" rx="7" ry="4.5" />
+      </g>
+      {accessory === 'bufanda' && (
+        <g fill="#3b7d6b">
+          <path d="M112 146L130 142L136 170Q127 175 118 173Z" />
+          <path d="M60 126Q100 146 140 126L143 143Q100 166 57 143Z" />
+          <path d="M117 164L134.5 161M118 169L135.5 166" stroke={CREAM} stroke-width="2" />
         </g>
       )}
+      <path
+        d="M34 72C18 44 22 22 40 21C58 20 74 32 82 44ZM166 72C182 44 178 22 160 21C142 20 126 32 118 44Z"
+        fill={RUST}
+      />
+      <path
+        d="M41 62C30 44 33 32 43 32C54 32 64 38 70 46ZM159 62C170 44 167 32 157 32C146 32 136 38 130 46Z"
+        fill={CREAM}
+      />
+      <path d="M100 32C144 32 174 56 174 92C174 123 140 137 100 137S26 123 26 92C26 56 56 32 100 32Z" fill={FUR} />
+      <path
+        d="M62 92C58 108 66 128 84 135L92 106ZM138 92C142 108 134 128 116 135L108 106Z"
+        fill={RUST}
+      />
+      <g fill={CREAM}>
+        <path d="M26 96C34 84 56 88 62 104C66 116 64 125 60 129C40 123 27 112 26 96ZM174 96C166 84 144 88 138 104C134 116 136 125 140 129C160 123 173 112 174 96Z" />
+        <ellipse cx="67" cy="67" rx="11" ry="7" transform="rotate(-18 67 67)" />
+        <ellipse cx="133" cy="67" rx="11" ry="7" transform="rotate(18 133 67)" />
+        <ellipse cx="100" cy="116" rx="25" ry="18" />
+      </g>
+      <g fill={BLUSH} opacity=".6">
+        <ellipse cx="48" cy="110" rx="8" ry="6" />
+        <ellipse cx="152" cy="110" rx="8" ry="6" />
+      </g>
+      <path d="M92 105Q100 101 108 105Q107 113 100 114Q93 113 92 105Z" fill={INK} />
+
+      <g fill="none" stroke={INK} stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        {mood === 'calm' && (
+          <>
+            <g class="pandito__eyes" fill={INK} stroke="none">
+              <circle cx="72" cy="94" r="10.5" />
+              <circle cx="128" cy="94" r="10.5" />
+              <g fill="#fff">
+                <circle cx="75.5" cy="90" r="3.8" />
+                <circle cx="131.5" cy="90" r="3.8" />
+                <circle cx="68.5" cy="98.5" r="1.8" />
+                <circle cx="124.5" cy="98.5" r="1.8" />
+              </g>
+            </g>
+            <path d="M91 119Q95.5 124 100 119Q104.5 124 109 119" />
+          </>
+        )}
+        {mood === 'happy' && (
+          <>
+            <path d="M62 97Q72 85 82 97M118 97Q128 85 138 97" stroke-width="4" />
+            <path d="M91 119Q100 136 109 119Z" fill="#8f2a18" />
+          </>
+        )}
+        {mood === 'tired' && (
+          <>
+            <path d="M62 94Q72 103 82 94M118 94Q128 103 138 94" stroke-width="4" />
+            <path d="M95 121Q100 124 105 121" />
+          </>
+        )}
+      </g>
+
       {mood === 'happy' && (
-        <g class="pandito__face">
-          <circle class="pandito__eye" cx="76" cy="100" r="8" />
-          <circle class="pandito__eye" cx="124" cy="100" r="8" />
-          <circle class="pandito__shine" cx="79" cy="97" r="2.5" />
-          <circle class="pandito__shine" cx="127" cy="97" r="2.5" />
-          <path class="pandito__mouth" d="M86 128 Q100 148 114 128 Z" />
-          <path class="pandito__spark" d="M170 40 L173 48 L181 51 L173 54 L170 62 L167 54 L159 51 L167 48 Z" />
-        </g>
+        <path class="pandito__spark" d="M187 5L190 13L198 16L190 19L187 27L184 19L176 16L184 13Z" fill={GOLD} />
       )}
       {mood === 'tired' && (
-        <g class="pandito__face">
-          <path class="pandito__line" d="M66 104 Q76 96 86 104" />
-          <path class="pandito__line" d="M114 104 Q124 96 134 104" />
-          <path class="pandito__line" d="M92 134 H108" />
-          <text class="pandito__zzz" x="150" y="48">z</text>
-          <text class="pandito__zzz pandito__zzz--2" x="162" y="34">z</text>
-        </g>
+        <>
+          <text class="pandito__zzz" x="179" y="26">z</text>
+          <text class="pandito__zzz pandito__zzz--2" x="190" y="13">z</text>
+        </>
       )}
 
       {accessory === 'flor' && (
-        <g class="pandito__acc">
-          <circle class="pandito__petal" cx="40" cy="40" r="8" />
-          <circle class="pandito__petal" cx="32" cy="48" r="8" />
-          <circle class="pandito__petal" cx="48" cy="48" r="8" />
-          <circle class="pandito__petal" cx="40" cy="56" r="8" />
-          <circle class="pandito__center" cx="40" cy="48" r="4" />
-        </g>
-      )}
-      {accessory === 'bufanda' && (
-        <g class="pandito__acc">
-          <path class="pandito__scarf" d="M48 158 Q100 176 152 158 L154 170 Q100 188 46 170 Z" />
-          <path class="pandito__scarf" d="M130 168 L138 190 L124 190 L120 170 Z" />
+        <g fill="#ff9fb0">
+          <circle cx="50" cy="35" r="7.5" />
+          <circle cx="59.5" cy="42" r="7.5" />
+          <circle cx="56" cy="53" r="7.5" />
+          <circle cx="44" cy="53" r="7.5" />
+          <circle cx="40.5" cy="42" r="7.5" />
+          <circle cx="50" cy="45" r="5.5" fill={GOLD} />
         </g>
       )}
       {accessory === 'gorro' && (
-        <g class="pandito__acc">
-          <path class="pandito__hat" d="M40 72 Q100 6 160 72 Z" />
-          <circle class="pandito__pom" cx="100" cy="12" r="9" />
+        <g fill="#5a3b8c">
+          <path d="M60 46C62 6 138 6 140 46Q100 30 60 46Z" />
+          <path d="M60 46Q100 31 140 46" fill="none" stroke="#7d5fb0" stroke-width="12" stroke-linecap="round" />
+          <circle cx="100" cy="12" r="10" fill="#ff9fb0" />
         </g>
       )}
     </svg>
