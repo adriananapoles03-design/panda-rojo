@@ -3,7 +3,7 @@ import { useAsync } from '../hooks';
 import { ACCESSORIES, Pandito } from '../components/Pandito';
 import { counted, cycleLengths, isUsual, mean, missedText, periodLength, periodStarts, plural, untilToday, variationText, type DayLog } from '../lib/cycle';
 import { parseISO } from '../lib/dates';
-import { allMedications, medicationPainInsight, sleepPainInsight } from '../lib/insights';
+import { allMedications, medicationFact, sleepPainInsight } from '../lib/insights';
 
 const fmt = (iso: string) => parseISO(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -26,7 +26,7 @@ export function Ciclos({ today }: { today: string }) {
   const slot = 300 / Math.max(recent.length, 4);
   const barW = Math.min(28, slot * 0.6);
 
-  const insights = [sleepPainInsight(logs), ...allMedications(logs).map((m) => medicationPainInsight(logs, m))].filter(
+  const insights = [sleepPainInsight(logs), ...allMedications(logs).map((m) => medicationFact(logs, m))].filter(
     (x) => x !== null,
   );
 
@@ -99,7 +99,7 @@ export function Ciclos({ today }: { today: string }) {
       {insights.length > 0 && (
         <div class="card">
           <h2 class="h2">Patrones</h2>
-          <p class="muted small">Asociaciones observadas en tus registros, no causas.</p>
+          <p class="muted small">Salen de lo que anotas. Dos cosas pueden coincidir sin que una cause la otra.</p>
           <ul class="list">
             {insights.map((ins) => (
               <li key={ins.text}><span>{ins.text}</span></li>
