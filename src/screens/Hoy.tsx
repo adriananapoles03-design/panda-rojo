@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
 import { getCare, makeCopy, protect, updateCare } from '../device';
 import { arrowKeys, refresh, useAsync, useConfirm } from '../hooks';
+import { whenSeen } from '../visto';
 import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
 import { Carita, FEELINGS, Pandito } from '../components/Pandito';
@@ -132,7 +133,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
   const fix = future ? null : fixNote(current, view);
   // La estimación caducó: también al mirar un día futuro.
   const late = pred && info.late && today > pred.to;
-  const due = dueUntil(pred, today);
+  const due = dueUntil(pred, today, date);
   // El día del ciclo va debajo cuando no es ya el titular.
   const dayBelow = !!info.cycleDay && (!!late || info.phase !== 'sin estimar');
   const painLabel = `El peor dolor ${date === today ? 'de hoy' : 'del día'}`;
@@ -144,6 +145,11 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
   // Si ese ciclo ya no está, porque se corrigió o se borró en otra ventana, la franja vuelve a su estado normal.
   const lost = !!done?.won && done.won > count;
   const won = done?.won && !lost ? outfit(done.won) : undefined;
+  // Hasta que no se ve, sigue pendiente: si la app se cierra con la pantalla apagada, sale en otro guardado.
+  const prize = won && done?.won;
+  useEffect(() => {
+    if (prize) return whenSeen(today, () => updateCare((care) => collected(care, prize)));
+  }, [prize, today]);
   // Un aviso toma la franja: lo que hubiera antes no vuelve, y «Ver» no aparece donde estaba «Deshacer».
   useEffect(() => {
     if (lost || notice) hush();
@@ -192,18 +198,25 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
   useEffect(() => {
     if (!remind || !reminder.current || !bar.current) return;
     const covered = Math.ceil(innerHeight - bar.current.getBoundingClientRect().top);
-    const seen = new IntersectionObserver(([e]) => e.isIntersecting && updateCare((care) => shown(care, today)), {
-      threshold: 0.5,
-      rootMargin: `0px 0px -${covered}px`,
-    });
+    let stop: (() => void) | undefined;
+    const seen = new IntersectionObserver(
+      ([e]) => {
+        stop?.();
+        stop = e.isIntersecting ? whenSeen(today, () => updateCare((care) => shown(care, today))) : undefined;
+      },
+      { threshold: 0.5, rootMargin: `0px 0px -${covered}px` },
+    );
     seen.observe(reminder.current);
-    return () => seen.disconnect();
+    return () => {
+      seen.disconnect();
+      stop?.();
+    };
   }, [remind, today]);
   // Quien solo anota el sangrado no baja hasta él: también se ofrece en la franja, después de decir «Guardado» y si no
   // hay nada más que decir allí.
   const offer = offering && remind && !copyMsg && !dirty && !notice;
   useEffect(() => {
-    if (offer) updateCare((care) => shown(care, today));
+    if (offer) return whenSeen(today, () => updateCare((care) => shown(care, today)));
   }, [offer, today]);
 
   /** El dedo se apoyó en un botón y, al levantarlo, hay otro en su sitio: ese toque no cuenta. */
@@ -320,12 +333,12 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
     if (drafts.has(date)) return setDone(undefined);
     // Guardar ya ha desaparecido: si tenía el foco, sigue en la barra, salvo que ya esté en otra parte.
     if (held && (document.activeElement === document.body || bar.current?.contains(document.activeElement))) focusBar();
-    const prize = award(count, after, date, known, !!notice);
-    updateCare((care) => collected(care, prize.known));
-    setDone({ was: info, won: prize.won });
+    const { known: met, won } = award(count, after, date, known, !!notice);
+    if (!won) updateCare((care) => collected(care, met));
+    setDone({ was: info, won });
     navigator.vibrate?.(12);
     // Lo que lleva un botón no se va solo: nada cambia bajo el dedo.
-    if (prize.won) return;
+    if (won) return;
     timer.current = window.setTimeout(() => {
       setDone(undefined);
       setOffering(copyDue);

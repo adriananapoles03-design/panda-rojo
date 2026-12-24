@@ -1094,5 +1094,6 @@ describe('dueUntil', () => {
     expect(dueUntil(pred, addDays(pred.from, -1))).toBeNull();
     expect(dueUntil(pred, addDays(pred.to, 1))).toBeNull();
     expect(dueUntil(null, pred.from)).toBeNull();
+    expect(dueUntil(pred, pred.from, pred.to)).toBeNull(); // al mirar otro día, las fechas de siempre
   });
 });

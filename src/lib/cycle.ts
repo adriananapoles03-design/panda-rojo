@@ -455,9 +455,9 @@ export function basisText({ cyclesUsed, recent, skipped }: Prediction): string {
   return recent === 1 ? 'Según tu último ciclo' : `Según tus últimos ${recent} ciclos`;
 }
 
-/** Ya dentro de las fechas esperadas, hasta cuándo puede llegar; si no, nada. */
-export const dueUntil = (pred: Prediction | null, today: string) =>
-  pred && today >= pred.from && today <= pred.to ? `hasta el ${shortDate(pred.to)}` : null;
+/** Hoy, ya dentro de las fechas esperadas, hasta cuándo puede llegar; si no, o al mirar otro día, nada. */
+export const dueUntil = (pred: Prediction | null, today: string, date = today) =>
+  pred && date === today && today >= pred.from && today <= pred.to ? `hasta el ${shortDate(pred.to)}` : null;
 
 /** Una prueba negativa muy pronto no es definitiva: por eso no se promete que sea fiable ya. */
 export const TEST_ADVICE =
