@@ -29,3 +29,16 @@ Parte de una evaluación de diseño de 31/40. Tres PR: el pandito te escucha, m�
 21. **Al recargar otro día, la app abre en Hoy.** Matiza la 14: seguir en el día de ayer invitaba a anotar en la fecha equivocada. El borrador de ese día se conserva y se anuncia en la cabecera.
 22. **El informe se imprime cuando el historial ya ha retrocedido.** Son milisegundos, así que el toque sigue valiendo para los navegadores que lo exigen. Si el retroceso no llega, se imprime al segundo.
 23. **El motivo de la pausa va plegado.** Cambiarlo pide un toque más, pero es opcional y se usa muy de vez en cuando.
+24. **«Regla, sin detallar» se guarda como «Leve» con una marca** (`flowSome`), igual que «sin anotar». La versión publicada la lee como un día de regla; si allí se vuelve a guardar ese día, se queda en «Leve». Los borradores llevan la misma marca.
+25. **La pregunta por la última regla va en la tarjeta del pandito, no en una pantalla de bienvenida.** No añade nada que cerrar ni baja el sangrado. Sale solo en hoy, sin reglas y sin pausa.
+26. **«No me acuerdo» se apunta junto a los avisos de copia**, fuera del diario y de la copia: es de este dispositivo. En otro se vuelve a preguntar una vez.
+27. **Un calendario y del 1 al 10, sin nada elegido.** Un «5 días» ya puesto sería una respuesta que ella no ha dado. «No lo sé» anota solo el primer día, que es lo que mueve las cuentas; el historial dirá «1 día» hasta que se complete.
+28. **Diez días como mucho de una vez.** Una regla más larga existe, pero es rara: se completa a mano y así un toque de más no llena medio mes.
+29. **Si la regla nueva se cruza con otra, solo vale si es la misma**, es decir, si el inicio que había cae dentro. En lo demás no se guarda nada y se dice con cuál choca.
+30. **«Ninguno» se respeta aunque caiga el primer día.** Entonces la regla empieza al siguiente, y se avisa antes de guardar. Ella puede cambiar ese día.
+31. **Un hueco de más de 45 días hasta la regla de al lado se avisa, no se impide.** Puede ser real: un embarazo, un método hormonal o ciclos largos.
+32. **Las reglas añadidas del pasado no anuncian su pandito**, y tampoco hacen que se pierda uno que estuviera pendiente. Deshacer devuelve la cuenta.
+33. **Deshacer va día a día.** Los que cambiaron después se quedan, y se dice cuáles; los demás vuelven a estar exactamente como estaban.
+34. **Las flechas no pasan de hoy.** A un día futuro se sigue llegando desde el calendario. Si el día se abrió allí, «Atrás» vuelve al calendario aunque se llegue a hoy con las flechas.
+35. **La cabecera de Hoy va en dos líneas**, con el día de la semana en pequeño, para que quepan las flechas a 360 px sin bajar el sangrado.
+36. **La salida «Ahora no estimar» va dentro de la hoja, no en Hoy.** Es para pocas y en la tarjeta serían tres opciones a la vez.
