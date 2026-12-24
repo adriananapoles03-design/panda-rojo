@@ -18,3 +18,10 @@ Parte de una evaluación de diseño de 31/40. Tres PR: el pandito te escucha, m�
 10. **El pandito nuevo no se celebra si el ciclo que empieza o el que termina toca una pausa**, aunque ya haya acabado: tras un embarazo, un sangrado puede ser una mala noticia. Está igualmente en Ciclos. Si solo hay duda de que sea una regla, espera a que se resuelva.
 11. **Cada pandito se enseña una vez en cada dispositivo.** Se apunta cuántos se conocen junto a los avisos de copia, fuera del diario y de la copia. Borrar y deshacer no bajan esa cuenta; corregir sí, para que la regla de verdad anuncie el suyo. Uno pendiente, por una duda o por un aviso en la franja, sale en el siguiente guardado.
 12. **Con retraso, el titular es «Aún no ha llegado».** El día del ciclo va debajo y se deja de contar en el 45, como sin predicción.
+13. **La copia se ofrece en la franja al guardar, no al abrir.** Sale cuando se retira «Guardado», una vez al día y solo si ese día no se ha visto ya la tarjeta del final.
+14. **«Atrás» tiene como mucho tres pasos:** Hoy, pestaña, día y hoja. Pasar de una pestaña a otra no apila. Al recargar se sigue en el mismo sitio, sin la hoja que hubiera abierta: lo corregido ya estaba aplicado y lo anotado está en su borrador.
+15. **«Patrones» ya no habla de la medicación.** «Dolor medio esos días» no ayudaba a decidir. Los días con cada medicamento siguen en el informe.
+16. **Los síntomas de Ajustes son píldoras, no una lista plegada.** Plegarla ocupaba menos, pero quitar uno pedía un toque más.
+17. **Se da por sabido cómo se marcan los síntomas tras 3 días con alguno moderado o intenso.** Sale del propio diario, así que no se guarda nada nuevo. Quien solo marca leve sigue viendo la explicación.
+18. **Círculos y casillas dibujados con CSS.** Siguen siendo controles nativos; `accent-color` solo cambia los marcados y en oscuro los demás salían grises.
+19. **Ánimo «flojo» es solo otra palabra:** el valor guardado no cambia.
