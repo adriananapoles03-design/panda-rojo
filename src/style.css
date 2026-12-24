@@ -88,20 +88,20 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .card.muted { margin: 0; }
 .small { font-size: 0.875rem; }
 
-.hero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: linear-gradient(160deg, var(--soft), var(--card) 70%); }
-@media (max-width: 379px) { .hero .pandito { width: 116px; height: 116px; } .hero__side { margin-inline: -6px; } }
+.hero { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: linear-gradient(160deg, var(--soft), var(--card) 70%); }
 .hero__text { flex: 1 1 9rem; min-width: 0; }
 .hero .muted { font-size: 0.875rem; }
-.hero__late strong { display: block; margin-bottom: 4px; text-wrap: balance; }
-.hero__late { flex-basis: 100%; margin: 0; padding: 12px; border-radius: 12px; background: var(--soft); font-size: 0.875rem; line-height: 1.45; }
+.hero__late { margin: 8px 0 0; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.advice { margin: 0; font-size: 0.875rem; line-height: 1.45; }
 /* Lo que hay que leer sí o sí junto a la ventana fértil: en tinta, no atenuado. */
 .warn { margin: 6px 0 0; font-size: 0.875rem; line-height: 1.4; }
 .card--cal .warn, .card--cal .small { margin: 12px 10px 0; }
-/* Los enlaces van bajo el pandito o, con retraso, a su lado: donde sobra sitio, para que el sangrado baje lo mínimo. */
-.hero__text .link { display: block; }
-.hero__side { order: -1; display: grid; justify-items: center; margin-bottom: -12px; }
+.hero__row { flex-basis: 100%; }
+.hero__row .warn { margin: 0; }
+/* Al pie, en una línea: 44px de zona táctil que se apoyan en el relleno de la tarjeta para que el sangrado no baje. */
+.hero__links { display: flex; flex-wrap: wrap; gap: 0 20px; margin: -10px 0 -12px; }
 .hero strong { color: var(--ink); font-size: 1rem; }
-.hero .pill { margin: 8px 0 2px; }
+.hero .pill { margin: 0 0 4px; }
 .phase + .muted { margin-top: 2px; }
 .phase { margin: 0; font-weight: 650; font-size: 1.125rem; }
 .pill { display: inline-block; margin: 0 0 6px; padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; }
@@ -137,6 +137,16 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .segmented { display: flex; flex-wrap: wrap; gap: 8px; }
 .seg { flex: 1 0 30%; border: 1px solid var(--line); background: var(--field); border-radius: 12px; padding: 10px 2px; font-size: 0.875rem; cursor: pointer; }
 .seg.is-on { border-color: var(--rust); font-weight: 600; }
+
+/* En los móviles pequeños, que el sangrado se vea entero al abrir. */
+@media (max-width: 379px) {
+  .topbar { padding-top: calc(8px + env(safe-area-inset-top)); }
+  .main { padding-top: 2px; }
+  .screen { gap: 8px; }
+  .hero { padding: 14px 16px; }
+  .segmented { margin-top: -4px; }
+  .hero .pandito { width: 96px; height: 96px; }
+}
 
 /* Duda o corrección del día, bajo su sangrado. */
 .fix { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin: 8px 0 -10px; font-size: 0.875rem; }
@@ -313,6 +323,7 @@ dialog .btn { flex: 1; }
 .guia h4 { margin: 0 0 8px; font-size: 1rem; }
 .guia p { margin: 0 0 10px; }
 .guia dl { margin: 0 0 12px; }
+.guia dl + h4 { margin-top: 24px; }
 .guia dl div { padding: 8px 0; }
 .guia dt { font-weight: 600; }
 .guia dd { margin: 0; }
@@ -369,7 +380,7 @@ dialog .btn { flex: 1; }
 @page { size: A4; margin: 15mm; }
 @media print {
   :root { color-scheme: light; --bg: #fff; font-size: 11pt; }
-  .tabbar, .topbar, .aviso, dialog, .has-report > :not(.report) { display: none !important; }
+  .tabbar, .topbar, .aviso, .btn, dialog, .has-report > :not(.report) { display: none !important; }
   html, body, .app { background: #fff; color: #000; }
   .app { padding: 0; max-width: none; }
   .main { padding: 0; }
