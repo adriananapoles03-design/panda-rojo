@@ -66,7 +66,7 @@ const Facts = ({ items }: { items: string[][] }) => (
   </dl>
 );
 
-export function Guia({ onClose }: { onClose: () => void }) {
+export function Guia({ onPause, onClose }: { onPause: () => void; onClose: () => void }) {
   const visit = useRef<HTMLHeadingElement>(null);
   return (
     <Hoja title="Guía" class="guia" onClose={onClose}>
@@ -90,7 +90,8 @@ export function Guia({ onClose }: { onClose: () => void }) {
 
       <h3>Cuándo es mejor no estimar</h3>
       <p>Con anticoncepción hormonal, embarazo, posparto, lactancia o perimenopausia mis cuentas pueden no valer. Con la píldora combinada, por ejemplo, hay sangrados que parecen una regla.</p>
-      <p>En Ajustes puedes elegir «Ahora no estimar». Tu diario y tu historial siguen igual.</p>
+      <p>Puedes pedirme que no estime. Tu diario y tu historial siguen igual.</p>
+      <button class="btn" onClick={(e) => { e.currentTarget.closest('dialog')!.close(); onPause(); }}>Ir a «Ahora no estimar»</button>
 
       <h3>Ventana fértil</h3>
       <p><strong>No sirve para evitar un embarazo.</strong> Es una estimación por calendario: puedes ser fértil fuera de estos días.</p>

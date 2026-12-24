@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { addSymptom, changePauses, db, hideSymptom, importBackup, loadPauses, restoreSymptom, restoreSymptoms } from '../db';
 import { getCare, isProtected, makeCopy, updateCare } from '../device';
-import { avisar, retirarAviso } from '../components/Aviso';
-import { Opciones } from '../components/Hoja';
+import { avisar, focusOn, retirarAviso } from '../components/Aviso';
+import { Hoja, Opciones } from '../components/Hoja';
 import { refresh, useAsync, useConfirm } from '../hooks';
 import { parseBackup, type Backup } from '../lib/backup';
 import { collected, copyAge, imported } from '../lib/care';
 import { countCycles } from '../lib/cycle';
 import { shortDate, todayISO } from '../lib/dates';
 import { activePause, changePause, endPause, FIRST_DAY, REASONS, restorePause, startPause, type Pause, type Reason } from '../lib/pause';
-import { symptomsFor, type Symptom } from '../lib/symptoms';
+import { isDefaultList, symptomsFor, type Symptom } from '../lib/symptoms';
 
-/** `aim`: se llega desde Hoy para pausar las estimaciones o volver a ellas. */
-export function Ajustes({ aim, onGuide }: { aim: boolean; onGuide: () => void }) {
+/** `aim`: las veces que se ha pedido, desde Hoy o la guía, pausar las estimaciones o volver a ellas. */
+export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) {
   const [symptoms, reload] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
   const [name, setName] = useState('');
   const [added, setAdded] = useState('');
@@ -23,16 +23,21 @@ export function Ajustes({ aim, onGuide }: { aim: boolean; onGuide: () => void })
 
   // Copia ya leída y validada, a la espera de confirmar.
   const [backup, setBackup] = useState<Backup>();
-  const dialog = useRef<HTMLDialogElement>(null);
 
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [pauseMsg, setPauseMsg] = useState('');
   const pause = activePause(pauses);
   const first = pauses.reduce((a, p) => (p.to && p.to > a ? p.to : a), FIRST_DAY); // sin pisar una pausa anterior
   const toggle = useRef<HTMLInputElement>(null);
+  const [lit, setLit] = useState(false);
   useEffect(() => {
-    if (aim) toggle.current?.focus();
-  }, []);
+    if (!aim) return;
+    toggle.current!.focus({ preventScroll: true });
+    toggle.current!.closest('.opt')!.scrollIntoView({ block: 'center' });
+    setLit(true);
+    const t = setTimeout(() => setLit(false), 2000);
+    return () => clearTimeout(t);
+  }, [aim]);
 
   const setPauses = async (change: (all: Pause[]) => Pause[]) => {
     let saved = true;
@@ -85,7 +90,7 @@ export function Ajustes({ aim, onGuide }: { aim: boolean; onGuide: () => void })
       }),
       // El mismo si vuelve; si no, el que ocupa su sitio o el último.
       back: () => {
-        const rows = document.querySelectorAll<HTMLElement>('.list--symptoms .btn');
+        const rows = document.querySelectorAll<HTMLElement>('.chip--quit');
         return rows[Math.min(i, rows.length - 1)];
       },
     });
@@ -100,7 +105,6 @@ export function Ajustes({ aim, onGuide }: { aim: boolean; onGuide: () => void })
       // Si no se puede ni abrir, vale el mismo mensaje que para un archivo ilegible.
       setBackup(parseBackup(await file.text().catch(() => '')));
       setMsg('');
-      dialog.current?.showModal();
     } catch (err) {
       setMsg((err as Error).message);
     }
@@ -126,7 +130,8 @@ export function Ajustes({ aim, onGuide }: { aim: boolean; onGuide: () => void })
     await restoreSymptoms();
     retirarAviso('síntoma');
     setAdded('');
-    reload();
+    await reload();
+    focusOn(); // el botón ya no está
   };
 
   return (
@@ -135,9 +140,44 @@ export function Ajustes({ aim, onGuide }: { aim: boolean; onGuide: () => void })
         <h1 class="title">Ajustes</h1>
       </header>
 
+      <button class="guia__jump" onClick={onGuide}>
+        <strong>Guía y cuándo consultar</strong> Tu ciclo y cómo lo calculo
+      </button>
+
+      <div class="card">
+        <h2 class="h2">Mis datos</h2>
+        <p class="muted small">
+          {safe
+            ? 'Todo se guarda solo en este dispositivo. El navegador ha aceptado no borrarlo para hacer sitio, pero se perdería al borrar sus datos o perder el móvil.'
+            : 'Todo se guarda solo en este dispositivo, y el navegador podría borrarlo si se queda sin sitio. Una copia guardada fuera lo evita.'}
+        </p>
+        <p class="copyage">Última copia: <strong>{copyAge(getCare().last, todayISO())}</strong></p>
+        <p class="muted small">La copia lleva datos de salud sin cifrar: guárdala donde solo tú la veas.</p>
+        <div class="tabs-inline">
+          <button class="btn btn--primary" onClick={async () => { const said = await makeCopy(); if (said) setMsg(said); }}>Hacer copia</button>
+          <label class="btn">
+            Importar copia
+            <input type="file" accept="application/json" class="sr" onChange={readBackup} />
+          </label>
+        </div>
+        {backup && (
+          <Hoja title="Importar copia" onClose={() => setBackup(undefined)}>
+            <p>
+              ¿Importar {backup.logs.length} días y {backup.symptoms.length} síntomas? Los días con la misma fecha se sustituyen.
+              {activePause(backup.pauses) && ' La copia trae las estimaciones en pausa.'}
+            </p>
+            <form method="dialog" class="tabs-inline">
+              <button class="btn">Cancelar</button>
+              <button class="btn btn--primary" onClick={importData}>Importar</button>
+            </form>
+          </Hoja>
+        )}
+        {msg && <p class="status" role="status">{msg}</p>}
+      </div>
+
       <div class="card">
         <h2 class="h2">Estimaciones</h2>
-        <label class="opt opt--switch">
+        <label class={`opt opt--switch ${lit ? 'is-lit' : ''}`}>
           <span>Ahora no estimar<small>Con anticoncepción hormonal, embarazo o posparto, por ejemplo, las fechas pueden no valer. Tu diario y tu historial siguen igual.</small></span>
           <input
             ref={toggle}
@@ -204,26 +244,24 @@ export function Ajustes({ aim, onGuide }: { aim: boolean; onGuide: () => void })
           </>
         )}
         {pauseMsg && <p class="status" role="alert">{pauseMsg}</p>}
-        <button class="btn btn--ghost" onClick={onGuide}>Guía y cuándo consultar</button>
       </div>
 
       <div class="card">
         <h2 class="h2">Mis síntomas</h2>
-        <p class="muted small">Si quitas uno, sigue en los días en que lo anotaste.</p>
-        <ul class="list list--symptoms">
+        <p class="muted small">Toca uno para quitarlo de la lista. Sigue en los días en que lo anotaste.</p>
+        <div class="chips">
           {symptomsFor(symptoms, []).map((s, i) => (
-            <li key={s.id}>
-              <span>{s.name}</span>
-              <button
-                class={`btn btn--ghost ${asking === s.id ? 'is-asking' : ''}`}
-                aria-label={asking === s.id ? `Confirmar: quitar ${s.name} de la lista` : `Quitar ${s.name}`}
-                onClick={() => remove(s, i)}
-              >
-                {asking === s.id ? '¿Quitar?' : 'Quitar'}
-              </button>
-            </li>
+            <button
+              key={s.id}
+              class={`chip chip--quit ${asking === s.id ? 'is-asking' : ''}`}
+              aria-label={asking === s.id ? `Confirmar: quitar ${s.name} de la lista` : `Quitar ${s.name}`}
+              onClick={() => remove(s, i)}
+            >
+              <span>{s.name}&nbsp;×</span>
+              {asking === s.id && <b>¿Quitar?</b>}
+            </button>
           ))}
-        </ul>
+        </div>
         <form class="addrow" onSubmit={add}>
           <input
             type="text"
@@ -238,38 +276,11 @@ export function Ajustes({ aim, onGuide }: { aim: boolean; onGuide: () => void })
           <button class="btn btn--primary" type="submit">Añadir</button>
         </form>
         {added && <p class="status" role="status">{added}</p>}
-        <button class={`btn btn--ghost ${asking === 'restaurar' ? 'is-asking' : ''}`} onClick={restoreDefaults}>
-          {asking === 'restaurar' ? 'Se ocultarán los tuyos. ¿Restaurar?' : 'Restaurar lista por defecto'}
-        </button>
-      </div>
-
-      <div class="card">
-        <h2 class="h2">Mis datos</h2>
-        <p class="muted small">
-          {safe
-            ? 'Todo se guarda solo en este dispositivo. El navegador ha aceptado no borrarlo para hacer sitio, pero se perdería al borrar sus datos o perder el móvil.'
-            : 'Todo se guarda solo en este dispositivo, y el navegador podría borrarlo si se queda sin sitio. Una copia guardada fuera lo evita.'}
-        </p>
-        <p class="copyage">Última copia: <strong>{copyAge(getCare().last, todayISO())}</strong></p>
-        <p class="muted small">La copia lleva datos de salud sin cifrar: guárdala donde solo tú la veas.</p>
-        <div class="tabs-inline">
-          <button class="btn btn--primary" onClick={async () => { const said = await makeCopy(); if (said) setMsg(said); }}>Exportar copia</button>
-          <label class="btn">
-            Importar copia
-            <input type="file" accept="application/json" class="sr" onChange={readBackup} />
-          </label>
-        </div>
-        <dialog ref={dialog} class="card" aria-labelledby="importar">
-          <p id="importar">
-            ¿Importar {backup?.logs.length} días y {backup?.symptoms.length} síntomas? Los días con la misma fecha se sustituyen.
-            {activePause(backup?.pauses ?? []) && ' La copia trae las estimaciones en pausa.'}
-          </p>
-          <form method="dialog" class="tabs-inline">
-            <button class="btn">Cancelar</button>
-            <button class="btn btn--primary" onClick={importData}>Importar</button>
-          </form>
-        </dialog>
-        {msg && <p class="status" role="status">{msg}</p>}
+        {!isDefaultList(symptoms) && (
+          <button class={`btn btn--ghost ${asking === 'restaurar' ? 'is-asking' : ''}`} onClick={restoreDefaults}>
+            {asking === 'restaurar' ? 'Se ocultarán los tuyos. ¿Restaurar?' : 'Restaurar lista por defecto'}
+          </button>
+        )}
       </div>
     </section>
   );
