@@ -121,7 +121,7 @@ Un rincón tranquilo donde apuntar cómo ha ido el día. El pandito acompaña; l
 
 **Regla de la luz.** En oscuro, lo que está más cerca es más claro: fondo, tarjeta, control. Un botón nunca es más oscuro que su tarjeta.
 
-**Regla del sangrado.** Más abundante, más llamativo. De día se oscurece y de noche se ilumina. Una sola escala, `flow-1` a `flow-4`, para botones, calendario y leyenda en los dos temas. Entre niveles vecinos hay 1,5:1 o más. El texto encima es `ink` en 1 y 2, y `on` en 3 y 4. «Ninguno» elegido es neutro (`line` con borde `muted`), no una alerta. Una regla sin detallar no es ningún escalón: va a rayas de `flow-1` y `flow-2`, con texto `ink`, y con palabras.
+**Regla del sangrado.** Más abundante, más llamativo. De día se oscurece y de noche se ilumina. Una sola escala, `flow-1` a `flow-4`, para botones, calendario y leyenda en los dos temas. Entre niveles vecinos hay 1,5:1 o más. El texto encima es `ink` en 1 y 2, y `on` en 3 y 4. El elegido lleva un borde `ink` de 2px, para que «Medio» no se confunda con Guardar. «Ninguno» elegido es neutro (`line` con borde `muted`), no una alerta. Una regla sin detallar no es ningún escalón: va a rayas de `flow-1` y `flow-2`, con texto `ink`, y con palabras.
 
 **Regla del pandito.** Sus colores son fijos y no cambian con el tema.
 

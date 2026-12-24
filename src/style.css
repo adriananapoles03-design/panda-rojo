@@ -150,7 +150,8 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 /* Tres y dos; con la letra grande, los que quepan. */
 .segmented { display: flex; flex-wrap: wrap; gap: 8px; }
 .seg { flex: 1 0 30%; border: 1px solid var(--line); background: var(--field); border-radius: 12px; padding: 10px 2px; font-size: 0.875rem; cursor: pointer; }
-.seg.is-on { border-color: var(--rust); font-weight: 600; }
+/* Borde de tinta: «Medio» y Guardar casi comparten color. */
+.seg.is-on { border: 2px solid var(--ink); font-weight: 600; }
 
 /* En los móviles pequeños, que el sangrado se vea entero al abrir. */
 @media (max-width: 379px) {
