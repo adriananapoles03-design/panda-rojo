@@ -10,6 +10,7 @@ import { Corregir } from '../components/Corregir';
 import { Espera } from '../components/Espera';
 import { Carita, FEELINGS, Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
+import type { Part } from './Guia';
 import {
   adviceSeen,
   askNote,
@@ -61,7 +62,7 @@ interface Props {
   today: string;
   onDate: (d: string) => void;
   onStep: (d: string) => void;
-  onGuide: () => void;
+  onGuide: (at: Part) => void;
   onPause: () => void;
   onCollection: () => void;
   onCycles: () => void;
@@ -380,7 +381,10 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const advice = told && (
     <div class="card advice">
       {told.settled && <Pandito mood="comfort" size={64} label="" />}
-      <p>{told.text}</p>
+      <div>
+        <p>{told.text}</p>
+        <button class="link" onClick={() => onGuide('visit')}>Cuándo consultar</button>
+      </div>
     </div>
   );
 
@@ -454,7 +458,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           </div>
         ) : (view.rest !== 'paused' || date === today) && (
           <div class="hero__row hero__links">
-            {view.rest !== 'paused' && <button class="link" onClick={onGuide}>¿Cómo lo calculo?</button>}
+            {view.rest !== 'paused' && <button class="link" onClick={() => onGuide('why')}>¿Cómo lo calculo?</button>}
             {date === today && (adviceText || view.rest === 'paused') && (
               <button class="link" onClick={onPause}>{adviceText ? 'Ahora no estimar' : 'Cambiar en Ajustes'}</button>
             )}

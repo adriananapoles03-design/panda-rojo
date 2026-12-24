@@ -72,12 +72,15 @@ function jump(title: HTMLElement) {
   title.focus({ preventScroll: true });
 }
 
-/** `why`: se abre en el apartado que cuenta cómo se calcula. */
-export function Guia({ why, onPause, onClose }: { why: boolean; onPause: () => void; onClose: () => void }) {
+/** Apartados en los que se puede abrir: cómo se calcula y cuándo consultar. */
+export type Part = 'why' | 'visit';
+
+/** `at`: el apartado en que se abre; si no, por el principio. */
+export function Guia({ at, onPause, onClose }: { at?: Part; onPause: () => void; onClose: () => void }) {
   const visit = useRef<HTMLHeadingElement>(null);
   const reason = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (why) jump(reason.current!);
+    if (at) jump((at === 'why' ? reason : visit).current!);
   }, []);
   return (
     <Hoja title="Guía" class="guia" onClose={onClose}>
