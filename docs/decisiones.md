@@ -66,3 +66,7 @@ La evaluación siguiente da 32/40, sin fallos graves y con uno importante: en pl
 53. **En la tarjeta manda la fecha esperada, salvo cuando lo importante es otra cosa.** Con retraso, durante la regla, si quizá sigue y en días pasados sigue mandando el titular.
 54. **Al guardar se conserva la posición, no el espacio justo.** Puede quedar un hueco en una tarjeta hasta la próxima visita: es preferible a que el formulario suba bajo el dedo. El consejo del retraso no desaparece ni aparece al guardar; si ya no hace falta, lo dice.
 55. **La respuesta sobre un ciclo vuelve si el ciclo se vuelve a unir.** Un sangrado suelto en medio ya no la borra: se guarda aparte con la regla que cerraba el ciclo (`whole`, un campo opcional) y solo vuelve a ese mismo ciclo y si no hay otra más nueva.
+56. **El consejo sale en cuanto hace falta.** Corrige la 54: solo se retrasa que desaparezca. Aunque empuje lo de debajo, callar un consejo de salud hasta la próxima visita es peor.
+57. **Tras un sangrado nuevo, el consejo no dice que ya no haga falta.** Dice «Has anotado sangrado. Si algo te preocupa, coméntalo en una consulta», con un pandito de consuelo que llena su hueco. Desde 90 días se queda el consejo original hasta la próxima visita.
+58. **Con un margen que no orienta, la fecha no manda.** Matiza la 53: sería dar por firme lo que la misma tarjeta dice que no se puede afinar.
+59. **La duda bajo el sangrado sigue bajando lo que tiene debajo.** Reservarle sitio dejaría un hueco casi todos los días, y en la franja o en el título no cabe con la letra grande.

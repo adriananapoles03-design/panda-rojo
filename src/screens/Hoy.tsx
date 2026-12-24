@@ -11,6 +11,7 @@ import { Espera } from '../components/Espera';
 import { Carita, FEELINGS, Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
 import {
+  adviceSeen,
   basisText,
   countCycles,
   cycleOf,
@@ -22,6 +23,7 @@ import {
   overview,
   pastNote,
   savedText,
+  type Advice,
   type DayLog,
   type DayPhase,
   type Flow,
@@ -139,8 +141,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const dayBelow = !!info.cycleDay && (!!late || info.phase !== 'sin estimar');
   // Si no, ese renglón pregunta por el sangrado de hoy: al anotarlo, nada cambia de alto.
   const asks = info.open && date === today;
-  // Lo que más se consulta es la fecha; con retraso, en plena regla o si quizá sigue, manda el titular.
-  const dateFirst = pred && !late && note === undefined && info.phase !== 'menstrual' && !info.open;
+  // Lo que más se consulta es la fecha; con retraso, en plena regla, si quizá sigue o si no se puede afinar, manda el titular.
+  const dateFirst = pred && !pred.wide && !late && note === undefined && info.phase !== 'menstrual' && !info.open;
   const painLabel = `El peor dolor ${date === today ? 'de hoy' : 'del día'}`;
   const mood = panditoMood(draft);
   // Con dolor o mal ánimo, ni al confirmar está contento.
@@ -364,9 +366,16 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     });
 
   const adviceText = lateAdvice(view, today, date);
-  // Se decide al abrir el día: ni aparece ni desaparece al guardar, que movería todo lo de debajo.
-  const advised = useMemo(() => !!adviceText, [date]);
-  const advice = advised && <p class="card advice">{adviceText ?? 'Con lo que has anotado, este consejo ya no hace falta.'}</p>;
+  // Sale en cuanto hace falta, pero no se va hasta la próxima visita al día: movería todo lo de debajo.
+  const seen = useRef<{ date: string; advice?: Advice }>({ date });
+  seen.current = { date, advice: adviceSeen(view, adviceText, seen.current.date === date ? seen.current.advice : undefined) };
+  const told = seen.current.advice;
+  const advice = told && (
+    <div class="card advice">
+      {told.settled && <Pandito mood="comfort" size={64} label="" />}
+      <p>{told.text}</p>
+    </div>
+  );
 
   const inWords = (options: Intl.DateTimeFormatOptions) => parseISO(date).toLocaleDateString('es', options);
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, diffDays, toISO, parseISO } from './dates';
 import {
+  adviceSeen,
   applyFix,
   carryFix,
   basisText,
@@ -1232,6 +1233,39 @@ describe('solo ciclos tan largos que quizá falte una regla', () => {
     const logs = [...bleed('2026-01-05', 4), ...bleed('2026-06-05', 4)];
     expect(unsureCycles(overview(logs, [{ from: '2026-12-01' }], '2026-12-24'))).toEqual([]);
     expect(unsureCycles(overview(logs, [{ from: '2026-02-01', to: '2026-04-01' }], '2026-12-24'))).toEqual([]);
+  });
+});
+
+describe('consejo durante una visita', () => {
+  const TODAY = '2026-12-24';
+  const view = (...days: number[]) => overview(days.flatMap((n) => bleed(addDays(TODAY, -n), 4)), [], TODAY);
+  const text = (v: ReturnType<typeof view>) => lateAdvice(v, TODAY);
+
+  it('sale en cuanto hace falta y, si deja de hacer falta, no deja un hueco ni juzga', () => {
+    const late = view(68, 40);
+    const seen = adviceSeen(late, text(late))!;
+    expect(seen.text).toBe(text(late));
+    expect(adviceSeen(view(), null)).toBeUndefined();
+    // Sin consejo al abrir y con él después: el de ahora.
+    expect(adviceSeen(late, text(late), undefined)?.text).toMatch(/^Es frecuente/);
+    const bled = adviceSeen(view(68, 40, 0), null, seen)!;
+    expect(bled.text).toBe('Has anotado sangrado. Si algo te preocupa, coméntalo en una consulta.');
+    expect(bled.settled).toBe(true);
+    // Y si vuelve a hacer falta, vuelve.
+    expect(adviceSeen(late, text(late), bled)?.text).toBe(text(late));
+  });
+
+  it('desde 90 días el de consultar se queda hasta la próxima visita', () => {
+    const long = view(128, 100);
+    const seen = adviceSeen(long, text(long))!;
+    expect(adviceSeen(view(128, 100, 0), null, seen)).toEqual(seen);
+    expect(seen.text).toContain('conviene comentarlo en una consulta');
+  });
+
+  it('si calla sin un sangrado nuevo, no dice que lo haya', () => {
+    const late = view(68, 40);
+    const seen = adviceSeen(late, text(late))!;
+    expect(adviceSeen(view(68), null, seen)).toEqual(seen);
   });
 });
 

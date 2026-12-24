@@ -98,7 +98,8 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .hero__text { flex: 1 1 9rem; min-width: 0; }
 .hero .muted { font-size: 0.875rem; }
 .hero__late { margin: 8px 0 0; font-weight: 600; line-height: 1.35; text-wrap: balance; }
-.advice { display: grid; align-items: center; margin: 0; font-size: 0.875rem; line-height: 1.45; }
+.advice { display: flex; align-items: center; gap: 12px; font-size: 0.875rem; line-height: 1.45; }
+.advice p { margin: 0; }
 /* Lo que hay que leer sí o sí junto a la ventana fértil: en tinta, no atenuado. */
 .warn { margin: 6px 0 0; font-size: 0.875rem; line-height: 1.4; }
 .card--cal .warn, .card--cal .small { margin: 12px 10px 0; }
