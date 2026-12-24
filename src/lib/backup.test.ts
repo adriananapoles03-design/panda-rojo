@@ -117,3 +117,24 @@ describe('correcciones y pausas en la copia', () => {
     }
   });
 });
+
+describe('regla sin detallar en la copia', () => {
+  const some = { date: '2026-01-06', flow: 'some' as const, symptoms: [], updatedAt: 2 };
+
+  it('la versión publicada la lee como sangrado de regla: «leve» y una marca que no conoce', () => {
+    const { version, logs } = JSON.parse(JSON.stringify(makeBackup([some], [])));
+    expect(version).toBe(1);
+    expect(logs).toEqual([{ ...some, flow: 'light', flowSome: true }]);
+  });
+
+  it('va y vuelve sin confundirse con «Leve»', () => {
+    const light = { ...some, date: '2026-01-07', flow: 'light' as const };
+    const { logs } = parseBackup(JSON.stringify(makeBackup([some, light], [])));
+    expect(logs).toEqual([some, light]);
+    expect('flowSome' in logs[0]).toBe(false);
+  });
+
+  it('si después se detalló, manda lo detallado', () => {
+    expect(readLog({ ...some, flow: 'heavy', flowSome: true })).toEqual({ ...some, flow: 'heavy' });
+  });
+});

@@ -1,5 +1,5 @@
 // Informe para la consulta: solo hechos anotados, sin interpretar. Los ciclos salen de `overview`, como en la app.
-import { cycleOf, hasUnnoted, isBleeding, mean, meanLength, untilToday, type DayLog, type Flow, type Overview } from './cycle';
+import { cycleOf, hasUnnoted, isBleeding, mean, meanLength, untilToday, vagueDays, type DayLog, type Flow, type Overview } from './cycle';
 import { addDays, diffDays, parseISO, toISO } from './dates';
 import { countMedications } from './medication';
 
@@ -8,6 +8,7 @@ export interface ReportCycle {
   length?: number; // sin valor, en curso
   days: number;
   heavy: number;
+  vague?: number; // días de regla sin detallar, si los hay: no se sabe si alguno fue abundante
   pain?: number;
   other: number;
   counts: boolean;
@@ -62,6 +63,7 @@ export function buildReport(all: DayLog[], view: Overview, today: string, months
         length,
         days,
         heavy: own(past).filter((l) => l.flow === 'heavy').length,
+        vague: vagueDays(past, { start, days }) || undefined,
         pain: pains.length ? Math.max(...pains) : undefined,
         other: own(other).length,
         counts,

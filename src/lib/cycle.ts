@@ -3,7 +3,8 @@
 import { addDays, diffDays, shortDate } from './dates';
 import { activePause, touches, type Pause } from './pause';
 
-export type Flow = 'none' | 'spotting' | 'light' | 'medium' | 'heavy';
+/** 'some': hubo regla, sin decir cuánta. No es «leve» ni ninguna otra intensidad. */
+export type Flow = 'none' | 'spotting' | 'some' | 'light' | 'medium' | 'heavy';
 export type Severity = 1 | 2 | 3;
 
 export interface SymptomEntry {
@@ -46,7 +47,7 @@ export const MAX_CYCLE_DAY = 45;
 export const isUsual = (length: number) => length >= 21 && length <= 35;
 
 /** Sangrado de regla. El manchado se guarda y se ve, pero no abre ni alarga la menstruación. */
-export const isPeriodDay = (log: DayLog) => log.flow === 'light' || log.flow === 'medium' || log.flow === 'heavy';
+export const isPeriodDay = ({ flow }: DayLog) => !!flow && flow !== 'none' && flow !== 'spotting';
 
 /** Cualquier sangrado anotado, también el manchado: es lo que se puede corregir. */
 export const isBleeding = (log?: DayLog) => !!log?.flow && log.flow !== 'none';
@@ -313,6 +314,9 @@ export function hasUnnoted(logs: DayLog[], start: string): boolean {
   const noted = new Set(logs.filter((l) => l.flow).map((l) => l.date));
   return Array.from({ length: periodLength(logs, start) }, (_, i) => addDays(start, i)).some((d) => !noted.has(d));
 }
+
+/** Días de esa menstruación en los que no se dijo cuánto se sangró. */
+export const vagueDays = (logs: DayLog[], p: Period): number => logs.filter((l) => l.flow === 'some' && within(l.date, p)).length;
 
 /** Duraciones de ciclo en días entre inicios consecutivos. */
 export function cycleLengths(starts: string[]): number[] {

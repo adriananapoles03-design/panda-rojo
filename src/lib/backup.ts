@@ -20,15 +20,18 @@ export const FLOWS: Flow[] = ['none', 'spotting', 'light', 'medium', 'heavy'];
 /**
  * En la base y en la copia, un sangrado sin anotar va como 'none' con esta marca. La versión publicada antes de
  * existir «sin anotar» toma un hueco por sangrado y rechaza su copia, pero ignora los campos que no conoce.
+ * Por lo mismo, una regla sin detallar ('some') va como 'light' con la suya: allí se lee como un día de regla.
  */
-export type StoredLog = DayLog & { flowUnset?: boolean };
+export type StoredLog = DayLog & { flowUnset?: boolean; flowSome?: boolean };
 
-export const writeLog = (log: DayLog): StoredLog => (log.flow ? log : { ...log, flow: 'none', flowUnset: true });
+export const writeLog = (log: DayLog): StoredLog =>
+  log.flow === 'some' ? { ...log, flow: 'light', flowSome: true } : log.flow ? log : { ...log, flow: 'none', flowUnset: true };
 
-/** Deja el registro como lo entiende la app: con la marca, sin anotar. */
+/** Deja el registro como lo entiende la app: con su marca, sin anotar o sin detallar. */
 export function readLog(log: StoredLog): DayLog {
-  if (!log.flowUnset) return log;
-  const { flowUnset, flow, ...rest } = log;
+  if (!log.flowUnset && !log.flowSome) return log;
+  const { flowUnset, flowSome, flow, ...rest } = log;
+  if (flowSome) return { ...rest, flow: flow === 'light' ? 'some' : flow };
   return flow && flow !== 'none' ? { ...rest, flow } : rest;
 }
 

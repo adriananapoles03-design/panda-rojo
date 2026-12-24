@@ -117,3 +117,13 @@ describe('borradores', () => {
     expect(pendingDrafts(drafts, logs, '2026-12-23')).toEqual(['2026-12-20', '2026-12-22', '2026-12-25']);
   });
 });
+
+describe('borrador de una regla sin detallar', () => {
+  const some = { ...toDraft(undefined), flow: 'some' as const, notes: 'x' };
+
+  it('va y vuelve, y la versión publicada lee «Leve» en vez de perder el sangrado', () => {
+    const text = stringifyDrafts(new Map([['2026-12-22', some]]));
+    expect(parseDrafts(text).get('2026-12-22')).toEqual(some);
+    expect(JSON.parse(text)['2026-12-22']).toMatchObject({ flow: 'light', notes: 'x' });
+  });
+});

@@ -4,7 +4,7 @@ import { plural, type Flow } from '../lib/cycle';
 import type { Report } from '../lib/report';
 import type { Symptom } from '../lib/symptoms';
 
-const FLOW: Record<Flow, string> = { none: 'ninguno', spotting: 'manchado', light: 'leve', medium: 'medio', heavy: 'abundante' };
+const FLOW: Record<Flow, string> = { none: 'ninguno', spotting: 'manchado', some: 'sin detallar', light: 'leve', medium: 'medio', heavy: 'abundante' };
 const LEVELS = ['leve', 'moderado', 'intenso'];
 const day = (iso: string) => shortDate(iso, true);
 
@@ -39,7 +39,7 @@ export function Informe({ report: r, symptoms, notes, paused }: { report: Report
                   <td>{day(c.start)}{c.fixed && ' †'}</td>
                   <td class="nowrap">{c.length ? plural(c.length, 'día') : 'en curso'}{!c.counts && ' ‡'}</td>
                   <td class="nowrap">{c.days}{c.unnoted && ' *'}</td>
-                  <td>{c.heavy}</td>
+                  <td>{c.vague && !c.heavy ? 'sin detallar' : c.heavy}{c.vague && ' §'}</td>
                   <td>{c.pain ?? 'sin anotar'}</td>
                   <td>{c.other}</td>
                 </tr>
@@ -48,6 +48,7 @@ export function Informe({ report: r, symptoms, notes, paused }: { report: Report
           </table>
           {some((c) => c.unnoted) && <p class="small">* Con algún día sin anotar entre medias.</p>}
           {some((c) => c.fixed) && <p class="small">† Inicio indicado a mano.</p>}
+          {some((c) => !!c.vague) && <p class="small">§ Hay días de regla anotados sin decir cuánto sangrado hubo.</p>}
           {some((c) => !c.counts) && <p class="small">‡ No entra en la duración ni en la media de arriba.</p>}
         </>
       ) : (
