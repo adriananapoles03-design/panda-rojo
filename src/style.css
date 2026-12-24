@@ -29,7 +29,8 @@
 }
 
 /* Oscuro «Noche de luna»: azul noche, complementario del naranja del pandito. Ver DESIGN.md. */
-@media (prefers-color-scheme: dark) {
+/* Solo en pantalla: el informe se imprime siempre en claro. */
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --bg: #0d1122;
     --card: #191e31;
@@ -303,7 +304,8 @@ dialog .btn { flex: 1; }
 .stats span { font-size: 0.75rem; color: var(--muted); }
 
 @media print {
-  .tabbar, .topbar, .btn, .no-print { display: none !important; }
+  :root { color-scheme: light; --bg: #fff; }
+  .tabbar, .topbar, .btn, .aviso, .no-print { display: none !important; }
   body, .app { background: #fff; color: #000; }
   .card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
   .app { padding: 0; max-width: none; }
