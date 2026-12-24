@@ -1,5 +1,5 @@
 // Lo que depende del navegador: protección del historial y salida de la copia. Las reglas están en lib/care.ts.
-import { db } from './db';
+import { db, loadPauses } from './db';
 import { refresh } from './hooks';
 import { makeBackup } from './lib/backup';
 import { copied, parseCare, shouldAsk, type Care } from './lib/care';
@@ -83,7 +83,7 @@ export async function makeCopy(): Promise<string | undefined> {
   const mine = (copying = performance.now());
   const say = (text: string) => (copying === mine ? text : undefined); // una abandonada ya no opina
   try {
-    const backup = makeBackup(await db.logs.toArray(), await db.symptoms.toArray());
+    const backup = makeBackup(await db.logs.toArray(), await db.symptoms.toArray(), await loadPauses());
     const today = todayISO();
     const file = new File([JSON.stringify(backup, null, 2)], `panda-rojo-${today}.json`, { type: 'application/json' });
     if (!(await send(file))) return say('No se ha hecho ninguna copia. Puedes hacerla cuando quieras.');

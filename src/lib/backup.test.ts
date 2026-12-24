@@ -79,3 +79,30 @@ describe('sangrado sin anotar en la copia', () => {
     expect(parseBackup(JSON.stringify({ app: 'Panda Rojo', version: 1, logs: [unset], symptoms: [] })).logs).toEqual([unset]);
   });
 });
+
+describe('correcciones y pausas en la copia', () => {
+  const fixed = { ...log, period: false, counts: true };
+  const pauses = [{ from: '2026-01-01', to: '2026-02-01', reason: 'embarazo' as const }];
+
+  it('van y vuelven', () => {
+    const back = parseBackup(JSON.stringify(makeBackup([fixed as never], [], pauses)));
+    expect(back.logs).toEqual([fixed]);
+    expect(back.pauses).toEqual(pauses);
+  });
+
+  it('una copia sin ellas, como las de la versión publicada, sigue valiendo', () => {
+    expect(parseBackup(JSON.stringify({ app: 'Panda Rojo', version: 1, logs: [log], symptoms: [] })).pauses).toEqual([]);
+  });
+
+  it('la versión publicada la importa: misma versión, registros completos y los campos de siempre', () => {
+    const copy = JSON.parse(JSON.stringify(makeBackup([fixed as never], [sym], pauses)));
+    expect(copy).toMatchObject({ app: 'Panda Rojo', version: 1, logs: [log], symptoms: [sym] });
+  });
+
+  it('rechaza una corrección o una pausa que no se entiende', () => {
+    const copy = { app: 'Panda Rojo', version: 1, logs: [log], symptoms: [] };
+    for (const bad of [{ logs: [{ ...log, period: 'no' }] }, { logs: [{ ...log, counts: 1 }] }, { pauses: {} }, { pauses: [{ from: 'ayer' }] }, { pauses: [{ from: '2026-01-01', reason: 'x' }] }, { pauses: [{ from: '2026-01-01' }, { from: '2026-02-01' }] }]) {
+      expect(() => parseBackup(JSON.stringify({ ...copy, ...bad }))).toThrow(DAMAGED);
+    }
+  });
+});

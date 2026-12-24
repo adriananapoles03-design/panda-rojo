@@ -19,7 +19,7 @@ export interface SyncResult {
 const CURSOR_KEY = 'pulled-until';
 
 export async function getCursor(database: PandaDB): Promise<number> {
-  return (await database.meta.get(CURSOR_KEY))?.value ?? 0;
+  return ((await database.meta.get(CURSOR_KEY))?.value as number) ?? 0;
 }
 
 export async function syncOnce(database: PandaDB, remote: Remote): Promise<SyncResult> {

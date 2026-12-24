@@ -1,6 +1,5 @@
 // Cuidado del historial: cuándo se hizo la última copia, cuándo recordarla y cuándo pedir protección al navegador.
-import { isISODate } from './backup';
-import { addDays, diffDays, toISO } from './dates';
+import { addDays, diffDays, isISODate, toISO } from './dates';
 
 /** Días sin copia a partir de los que se recuerda, y silencio tras «Ahora no». Decisión nuestra. */
 const COPY_DAYS = 30;

@@ -1,5 +1,7 @@
 // Copia de seguridad: validación estricta antes de importar nada.
 import type { DayLog, Flow, Severity, SymptomEntry } from './cycle';
+import { isISODate } from './dates';
+import { validPause, type Pause } from './pause';
 import type { Symptom } from './symptoms';
 
 export const BACKUP_VERSION = 1;
@@ -10,6 +12,7 @@ export interface Backup {
   exportedAt: string;
   logs: DayLog[];
   symptoms: Symptom[];
+  pauses: Pause[]; // no viene en copias anteriores; la versión publicada antes de existir lo ignora
 }
 
 export const FLOWS: Flow[] = ['none', 'spotting', 'light', 'medium', 'heavy'];
@@ -29,9 +32,9 @@ export function readLog(log: StoredLog): DayLog {
   return flow && flow !== 'none' ? { ...rest, flow } : rest;
 }
 
-export const isISODate = (s: unknown): s is string =>
-  typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 export const inRange = (v: unknown, min: number, max: number) => typeof v === 'number' && v >= min && v <= max;
+
+const optionalBoolean = (v: unknown) => v === undefined || typeof v === 'boolean';
 
 export function validSymptomEntry(x: unknown): x is SymptomEntry {
   const e = x as SymptomEntry;
@@ -52,6 +55,8 @@ function validLog(x: unknown): x is DayLog {
     l.symptoms.every(validSymptomEntry) &&
     (l.medication === undefined || (Array.isArray(l.medication) && l.medication.every((m) => typeof m === 'string'))) &&
     (l.notes === undefined || typeof l.notes === 'string') &&
+    optionalBoolean(l.period) &&
+    optionalBoolean(l.counts) &&
     typeof l.updatedAt === 'number'
   );
 }
@@ -64,7 +69,7 @@ function validSymptom(x: unknown): x is Symptom {
     typeof s.name === 'string' &&
     s.name.length <= 40 &&
     typeof s.order === 'number' &&
-    (s.hidden === undefined || typeof s.hidden === 'boolean')
+    optionalBoolean(s.hidden)
   );
 }
 
@@ -81,16 +86,20 @@ export function parseBackup(text: string): Backup {
   const b = data as Backup;
   if (!b || b.app !== 'Panda Rojo') throw new Error('Este archivo no es una copia de Panda Rojo.');
   if (b.version > BACKUP_VERSION) throw new Error('Esta copia es de una versión más nueva. Actualiza Panda Rojo: ábrela con conexión, ciérrala y prueba otra vez.');
+  const pauses = b.pauses ?? [];
   const ok =
     b.version === BACKUP_VERSION &&
     Array.isArray(b.logs) &&
     Array.isArray(b.symptoms) &&
     b.logs.every(validLog) &&
-    b.symptoms.every(validSymptom);
+    b.symptoms.every(validSymptom) &&
+    Array.isArray(pauses) &&
+    pauses.every(validPause) &&
+    pauses.filter((p) => !p.to).length < 2;
   if (!ok) throw new Error(DAMAGED);
-  return { ...b, logs: b.logs.map(readLog) };
+  return { ...b, logs: b.logs.map(readLog), pauses };
 }
 
-export function makeBackup(logs: DayLog[], symptoms: Symptom[], now = new Date()): Backup {
-  return { app: 'Panda Rojo', version: BACKUP_VERSION, exportedAt: now.toISOString(), logs: logs.map(writeLog), symptoms };
+export function makeBackup(logs: DayLog[], symptoms: Symptom[], pauses: Pause[] = [], now = new Date()): Backup {
+  return { app: 'Panda Rojo', version: BACKUP_VERSION, exportedAt: now.toISOString(), logs: logs.map(writeLog), symptoms, pauses };
 }

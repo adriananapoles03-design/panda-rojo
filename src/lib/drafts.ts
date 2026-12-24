@@ -1,6 +1,7 @@
 // Borradores: cambios de un día que aún no se han guardado.
-import { FLOWS, inRange, isISODate, validSymptomEntry } from './backup';
+import { FLOWS, inRange, validSymptomEntry } from './backup';
 import type { DayLog, Flow, SymptomEntry } from './cycle';
+import { isISODate } from './dates';
 import { hasMedication, splitMedication } from './medication';
 
 export interface Draft {

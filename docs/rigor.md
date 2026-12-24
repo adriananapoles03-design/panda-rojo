@@ -14,6 +14,9 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 | Sangrado que vuelve tras 2 días o más sin regla (`REJOIN_DAYS`) | Hasta el día 7, es la misma menstruación. Del 8 al 10, ni abre ciclo ni la alarga, y tampoco los días que le sigan: se ve en el calendario y Hoy dice «Sangrado fuera de la regla». | Sumarlo todo alargaría reglas de 4 o 5 días hasta 9 o 10; abrir ciclo daría ciclos imposibles. | **El corte en 7 es decisión nuestra.** La definición de [15] cortaría la regla en cuanto hay dos días seguidos sin sangrado. |
 | Duración de la menstruación (`periodLength`) | Del inicio al último sangrado que le pertenece, contando los huecos. Si sangra sin parar, o con días secos sueltos, es la misma. | Es la misma cuenta en fase, tabla y calendario: todo sale de `periods`. | **Decisión nuestra.** |
 | Sangrado sin anotar (`flow` sin valor) | No es «Ninguno», y se guarda, se copia y se ve aparte. En las cuentas vale como un día sin registro: ni abre ciclo ni lo alarga. Si cae dentro de una regla, el historial lo marca con un asterisco (`hasUnnoted`). | Que no se anote no quiere decir que no hubiera. | **Decisión nuestra.** Antes «Ninguno» venía elegido: en los días guardados entonces, y en los borradores que quedaran a medias, no se puede saber si fue una respuesta, así que se respetan. En la base y en la copia va como «Ninguno» con una marca (`flowUnset`): la versión anterior lee «Ninguno» y no un sangrado. |
+| Corregir una regla (`period`, `applyFix`) | «Es mi regla» abre ciclo ese día, también con un manchado o en los días 8 a 10. Si había un inicio a menos de 10 días, ocupa su lugar. «No es una regla» deja fuera ese sangrado y los días que le siguen. Lo anotado no cambia y se puede volver atrás. | La app no distingue una regla de otro sangrado; ella sí. | **Decisión nuestra.** |
+| No contar un ciclo, o contarlo (`counts`) | Se decide ciclo a ciclo y manda sobre la app: uno que se quita no entra en la media, el rango ni la predicción; uno largo que se confirma sí, y ya no se sospecha un olvido. Sigue en el historial, con su etiqueta. | Un ciclo raro con una causa conocida no debe mover las fechas, y uno largo de verdad no debe perderse. | **Decisión nuestra.** |
+| Cuándo se pregunta (`doubtOn`) | En el día de inicio, si deja un ciclo de menos de 21 días en quien no suele tenerlos, o si el ciclo que termina dura más de 1,5 veces la mediana de los 6 anteriores. Calla al contestar o si ya se confirmó uno así. | Hay sangrado fuera de la regla en el 10 % de las fases foliculares y el 7,9 % de las lúteas [13], y las reglas sin anotar inflan los ciclos [16]. | Los 21 días, de [3][5]. El 1,5 y no insistir son **decisión nuestra**. |
 | Ciclo habitual (`isUsual`) | 21 a 35 días, «lo habitual en adultas», nunca «normal» | ACOG y NHS [3][5]. FIGO usa 24 a 38 [1]. | Las fuentes discrepan. |
 
 ## Predicción (`predictNext`)
@@ -25,9 +28,19 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 | Regla quizá sin anotar (`likelyMissed`) | Más de 1,5 veces la mediana de los 6 ciclos de su época. No entra en la media, el rango ni la predicción; sigue en el historial, y Ciclos lo dice. | Las reglas sin anotar inflan los ciclos [16]. | El 1,5 es **decisión nuestra**. |
 | Dos o tres ciclos muy distintos (`meanLength`) | Si uno dura más de 1,5 veces otro, no se da media y Ciclos dice que quizá falta una regla. No se quita ninguno. | Con 28 y 56 días no hay forma de saber cuál es el habitual, y «42 de media» no describe a nadie. | **Decisión nuestra.** |
 | «Aún no puedo afinar» (`WIDE_PAD`) | Más de 7 días a cada lado: sin marcas en el calendario, sin fase tras la menstruación y sin ventana fértil | Un margen de más de dos semanas no orienta, y señalar una ovulación sería falsa precisión. | **Decisión nuestra.** |
-| En qué se basa | «Según tus últimos N ciclos», sin «confianza» | Los tres niveles de confianza acertaban casi igual (simulado): lo que cambia es la anchura del margen. | **Decisión nuestra.** |
+| En qué se basa | «Según tus últimos N ciclos», sin «confianza». Si se pidió no contar alguno o hubo una pausa, «Según N ciclos, sin los que no cuentan»: se miran los 6 últimos que sí cuentan. | Los tres niveles de confianza acertaban casi igual (simulado): lo que cambia es la anchura del margen. | **Decisión nuestra.** |
 | Retraso (`late`) | Solo pasado el final del margen y sin límite. Desde ahí no se estima fase. | El 72 % de 330 usuarias vio alguna vez llegar la regla más tarde de lo previsto, y algunas cuentan ansiedad [18]. En el 62,4 % de 1.051 mujeres los ciclos variaron una semana o más [12]. El texto no promete que una prueba sea fiable ya: el negativo lo es menos, y el NHS aconseja repetirla en unos días y consultar si la regla no llega [6]. | El momento de avisar es **decisión nuestra**. |
 | Retraso largo (`lateNote`) | Desde 90 días tras el último inicio se sugiere consultar | A esas alturas «es frecuente que varíe» ya no sería prudente. | 90 días [7]. Otras fuentes dan otros plazos: 3 faltas seguidas [6], 3 a 6 meses [3], más de 180 días [1]. |
+
+## Ahora no estimar (`src/lib/pause.ts`, `overview`)
+
+| Regla | Valor | Por qué | Respaldo |
+|---|---|---|---|
+| Qué oculta | Fases, día del ciclo, ventana fértil, predicción, retraso y dudas, en todas las pantallas y en todos los días. El diario, el historial y la media siguen. | Con la píldora combinada hay sangrados que parecen una regla y otros métodos la cambian o la quitan [8]; la lactancia y la perimenopausia alteran la ovulación [7] y en la perimenopausia los ciclos varían y se saltan [26]. | Ocultarlo todo es **decisión nuestra**. |
+| Al volver | No se estima hasta la próxima regla. Los ciclos que comparten algún día con la pausa se ven, pero no entran en las cuentas ni se les nombra fase, salvo que se pida contarlos. Los de antes de la pausa sí cuentan. | Mezclarlos daría fechas basadas en ciclos que no eran los suyos. | **Decisión nuestra.** No hemos buscado cuánto tardan los ciclos en volver a parecerse a los de antes: las primeras fechas pueden fallar más. |
+| Fechas | Se guarda desde qué día y hasta cuál; el inicio se puede adelantar. Encender y apagar el mismo día no deja nada, y volver a encender el día en que se quitó continúa la misma. | Un toque sin querer no debe dejar fuera un ciclo. | **Decisión nuestra.** |
+| Motivo | Opcional. Se guarda en el dispositivo y va en la copia, y la app lo dice. No cambia ningún cálculo ni sale en el informe. | Es un dato delicado. | **Decisión nuestra.** |
+| Copia | Al importar se suman las pausas. Si dos coinciden en fechas manda la del dispositivo, y si es la misma vale la terminada. | Una copia vieja no debe volver a pausar nada. | **Decisión nuestra.** |
 
 ## Fases y ventana fértil (`phaseAt`, `phaseFor`)
 
@@ -48,6 +61,32 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 | Sueño y dolor: cuándo se afirma | El intervalo del 95 % de r (Fisher) no incluye el 0 y \|r\| ≥ 0,3. Sin «fuerte» ni «moderada». | Una relación mínima, aunque sea estable, no ayuda a nadie. Casi todos los estudios sobre sueño y regla son transversales [22]. | El 0,3 es **decisión nuestra**. |
 | Días seguidos | Valen por menos: `n / (1 + 2·Σ (1 − k/n)·aₖ·bₖ)`, con `k` de 1 a 14 días y `aₖ`, `bₖ` el parecido de cada registro consigo mismo `k` días después | Los datos diarios de una persona se parecen de un día a otro [23]. | Que hay que corregirlo, [23]. La fórmula es estadística general y **no hemos abierto una fuente que la respalde**; está comprobada con simulación. |
 | Medicación | Hechos: días y dolor medio de esos días, con 3 o más anotados. Nunca se compara con los demás días. | Los nombres que solo cambian en mayúsculas, acentos o espacios son el mismo. Se toma porque duele: la comparación haría parecer que empeora el dolor. Los antiinflamatorios alivian más que el placebo [21]. | El mínimo de 3 es **decisión nuestra**. |
+
+## Informe para la consulta (`src/lib/report.ts`)
+
+| Regla | Valor | Por qué | Respaldo |
+|---|---|---|---|
+| Qué lleva | Por ciclo: inicio, duración, días de regla, días de sangrado abundante, peor dolor y días de sangrado fuera de la regla. Además, síntomas por intensidad y días con cada medicamento. Sin fases, patrones ni conclusiones. | ACOG aconseja llevar anotadas fechas, duración y tipo de sangrado [3]. | El resto de la lista es **decisión nuestra**. |
+| Periodo | 3, 6 o 12 meses, o todo. Entran los ciclos que empiezan en él, enteros. | | **Decisión nuestra.** |
+| Duración y media | Solo de los ciclos del periodo que cuentan en la app. Puede no coincidir con la de Ciclos, que mira todo el historial. | | **Decisión nuestra.** |
+| Manchado pegado a la regla | El de justo antes o después va aparte, no como sangrado fuera de la regla. | Contarlo parecería un sangrado entre reglas en casi cada ciclo. | **Decisión nuestra.** |
+
+## Guía (`src/screens/Guia.tsx`)
+
+Los textos salen de la auditoría de diciembre de 2026 y de este archivo; si difieren, manda este. La guía dice cuándo se revisaron las fuentes y que no la ha revisado un profesional sanitario.
+
+| Qué dice | Respaldo |
+|---|---|
+| Fases: la regla dura entre 2 y 7 días; la folicular es la que más cambia; la lútea, unos 12 días, entre 7 y 17 | [5][9] |
+| Los ciclos varían una semana o más a lo largo del año | [12][13] |
+| Ventana fértil: no sirve para evitar un embarazo; si se busca, relaciones cada 2 o 3 días durante todo el ciclo | [10][11] y [6] |
+| Prueba de embarazo: ya, y repetirla en unos días si sale negativa y la regla no llega | [6], igual que `lateNote` |
+| Cuanto antes: sangrado con mareo o pulso acelerado; falta con sangrado raro y dolor de vientre; dolor muy fuerte que no cede | [4]; [6]; [6][27] |
+| Pedir cita por sangrado abundante, dolor, sangrado entre reglas o tras las relaciones, o tras la menopausia | [6]; dolor, [6][27] |
+| Pedir cita sin regla 3 meses, o sin la primera a los 15 años | [4][7] |
+| Pedir cita con ciclos de menos de 21 días o más de 35 (45 en los primeros años) | [2][3][4] |
+
+Los umbrales discrepan. Compresa empapada: cada hora según ACOG [3], cada 1 o 2 según el NHS [6]. Sin regla: 90 días [7], 3 faltas [6], 3 a 6 meses [3] o más de 180 días [1]. La guía usa el más prudente.
 
 ## Lo que se anota
 
@@ -90,11 +129,12 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 
 - **No es un anticonceptivo ni un diagnóstico.**
 - **Adolescencia:** hasta 3 años tras la primera regla, los ciclos de hasta 45 días entran en lo esperable [2][4]. La app no pregunta la edad y usa 21 a 35.
-- **Anticoncepción hormonal, embarazo, posparto, lactancia y perimenopausia:** las estimaciones pueden no valer y la app aún no lo pregunta.
-- **Un sangrado a mitad de ciclo anotado como leve** abre ciclo desde el día 11: la app no puede distinguirlo de una regla.
-- **Si la regla de verdad llega en los días 8 a 10** de un sangrado anterior, queda fuera y ese ciclo sale más largo. La siguiente vuelve a contar tras dos días sin sangrar.
-- **Con pocos ciclos, un olvido puede pasar inadvertido.** Con 28 y 56 días se avisa, pero no se corrige. Si se olvida una de cada dos reglas (28, 56, 28, 56), la media sale 42 y no se avisa.
-- **Una regla de verdad muy larga** entre ciclos (más de 1,5 veces la mediana) se trata como un posible olvido.
+- **Anticoncepción hormonal, embarazo, posparto, lactancia y perimenopausia:** las estimaciones pueden no valer. La app no lo detecta: hay que elegir «Ahora no estimar».
+- **La versión publicada antes de existir las correcciones y las pausas** abre la misma base y la misma copia, pero no las aplica: vuelve a estimar. Si allí se guarda un día corregido, pierde su corrección.
+- **Un sangrado a mitad de ciclo anotado como leve** abre ciclo desde el día 11: la app no puede distinguirlo de una regla. Si deja un ciclo de menos de 21 días lo pregunta, y se puede corregir siempre.
+- **Si la regla de verdad llega en los días 8 a 10** de un sangrado anterior, queda fuera y ese ciclo sale más largo. La siguiente vuelve a contar tras dos días sin sangrar. Se arregla con «Es mi regla».
+- **Con pocos ciclos, un olvido puede pasar inadvertido.** Con 28 y 56 días se avisa y se pregunta, pero no se corrige solo. Si se olvida una de cada dos reglas (28, 56, 28, 56), la media sale 42 y no se avisa.
+- **Una regla de verdad muy larga** entre ciclos (más de 1,5 veces la mediana) se trata como un posible olvido hasta que se confirma.
 - **Repetir la pregunta cada día** aumenta las falsas relaciones entre sueño y dolor por encima de lo simulado, que mira una sola vez.
 - **Las cohortes grandes son de usuarias de apps**, a menudo jóvenes y de países ricos.
 - **Los textos sobre salud** debería leerlos una ginecóloga o matrona.
@@ -110,6 +150,7 @@ Los números son los de la auditoría de diciembre de 2026; faltan los que no us
 - **[5]** NHS. [Periods](https://www.nhs.uk/conditions/periods/) y [Fertility in the menstrual cycle](https://www.nhs.uk/conditions/periods/fertility-in-the-menstrual-cycle/). 2023 (revisión vencida en enero de 2026). W. "The first day of a woman's period is day 1"
 - **[6]** NHS. W: [Heavy periods](https://www.nhs.uk/conditions/heavy-periods/) (2024), [Period pain](https://www.nhs.uk/symptoms/period-pain/) (2026), [Missed or late periods](https://www.nhs.uk/symptoms/missed-or-late-periods/) (2026), [Irregular periods](https://www.nhs.uk/conditions/irregular-periods/) (2026), [Bleeding between periods](https://www.nhs.uk/symptoms/vaginal-bleeding-between-periods-or-after-sex/), [Post-menopausal bleeding](https://www.nhs.uk/symptoms/post-menopausal-bleeding/), [Pregnancy test](https://www.nhs.uk/pregnancy/trying-for-a-baby/doing-a-pregnancy-test/). El consejo de "every 2 or 3 days" está en Irregular periods.
 - **[7]** Office on Women's Health (EE. UU.). [Your menstrual cycle](https://womenshealth.gov/menstrual-cycle/your-menstrual-cycle). W. "if you don't have a period for 90 days… talk to your doctor"
+- **[8]** NHS. [Irregular periods](https://www.nhs.uk/conditions/irregular-periods/) y [Menopause symptoms](https://www.nhs.uk/conditions/menopause/symptoms/). W. "The combined pill causes monthly bleeds like a period"
 - **[9]** Bull et al. *Real-world menstrual cycle characteristics of more than 600,000 menstrual cycles*. 2019. [10.1038/s41746-019-0152-7](https://doi.org/10.1038/s41746-019-0152-7). TC. "mean luteal phase length was 12.4 days (95% CI: 7–17)". Usuarias de una app comercial; solo ciclos con ovulación detectada.
 - **[10]** Wilcox, Dunson, Baird. *The timing of the "fertile window"*. BMJ 2000. [10.1136/bmj.321.7271.1259](https://doi.org/10.1136/bmj.321.7271.1259). TC. 213 mujeres, 696 ciclos. "can be highly unpredictable, even if their cycles are usually regular"
 - **[11]** Johnson, Marriott, Zinaman. *Can apps and calendar methods predict ovulation with accuracy?* 2018. [10.1080/03007995.2018.1475348](https://doi.org/10.1080/03007995.2018.1475348). R. 949 mujeres. "no better than 21% by the apps"
@@ -126,3 +167,5 @@ Los números son los de la auditoría de diciembre de 2026; faltan los que no us
 - **[22]** Jeon, Baek. *Menstrual disturbances and its association with sleep disturbances: a systematic review*. 2023. [10.1186/s12905-023-02629-0](https://doi.org/10.1186/s12905-023-02629-0). TC.
 - **[23]** Tang, Landes. *Some t-tests for N-of-1 trials with serial correlation*. 2020. [10.1371/journal.pone.0228077](https://doi.org/10.1371/journal.pone.0228077). TC. "N-of-1 data exhibit serial correlation"
 - **[24]** Magnay et al. *Pictorial methods to assess heavy menstrual bleeding*. 2020. [10.1186/s12905-020-0887-y](https://doi.org/10.1186/s12905-020-0887-y). TC abierto; las cifras son del resumen.
+- **[26]** Harlow et al. *Stages of Reproductive Aging Workshop + 10*. 2012. [10.3109/13697137.2011.650656](https://doi.org/10.3109/13697137.2011.650656). TC.
+- **[27]** NICE NG73. [Endometriosis: recomendaciones](https://www.nice.org.uk/guidance/ng73/chapter/Recommendations). W. "period-related pain (dysmenorrhoea) affecting daily activities and quality of life"

@@ -1,7 +1,8 @@
 // Base local en IndexedDB (Dexie). Todo se guarda en el dispositivo.
 import Dexie, { type Table } from 'dexie';
 import { readLog, writeLog, type Backup, type StoredLog } from './lib/backup';
-import type { DayLog } from './lib/cycle';
+import { applyFix, isBleeding, type DayLog, type Fix } from './lib/cycle';
+import { mergePauses, readPauses, type Pause } from './lib/pause';
 import { addByName, DEFAULT_SYMPTOMS, mergeSymptoms, restoreList, type Symptom } from './lib/symptoms';
 
 /** Días modificados que aún no se han enviado al servidor. */
@@ -11,7 +12,7 @@ export interface OutboxItem {
 
 export interface Meta {
   key: string;
-  value: number;
+  value: unknown;
 }
 
 export class PandaDB extends Dexie {
@@ -72,20 +73,50 @@ export const restoreSymptoms = (database: PandaDB = db) =>
     await database.symptoms.bulkPut(restoreList(await database.symptoms.toArray()));
   });
 
+/**
+ * Las pausas van en `meta`, que ya existía: así no cambia la versión de la base y la versión publicada, que no las
+ * conoce, sigue pudiendo abrirla.
+ */
+const PAUSES = 'pauses';
+
+export const loadPauses = async (database: PandaDB = db): Promise<Pause[]> => readPauses((await database.meta.get(PAUSES))?.value);
+
+/** Cambia las que haya guardadas en este momento: otra ventana puede haberlas tocado. */
+export const changePauses = (change: (pauses: Pause[]) => Pause[], database: PandaDB = db) =>
+  database.transaction('rw', database.meta, async () => {
+    await database.meta.put({ key: PAUSES, value: change(await loadPauses(database)) });
+  });
+
 export const importBackup = (backup: Backup, database: PandaDB = db) =>
-  database.transaction('rw', database.logs, database.symptoms, async () => {
+  database.transaction('rw', database.logs, database.symptoms, database.meta, async () => {
+    if (backup.pauses.length) await changePauses((pauses) => mergePauses(pauses, backup.pauses), database);
     await database.logs.bulkPut(backup.logs.map(writeLog));
     await database.symptoms.bulkPut(mergeSymptoms(await database.symptoms.toArray(), backup.symptoms));
   });
 
+/** Guarda lo anotado. Lo corregido a mano no viene del formulario: se conserva mientras siga habiendo sangrado. */
 export async function saveLog(log: Omit<DayLog, 'updatedAt'>, database: PandaDB = db): Promise<DayLog> {
   const full: DayLog = { ...log, updatedAt: Date.now() };
   await database.transaction('rw', database.logs, database.outbox, async () => {
+    const before = await database.logs.get(full.date);
+    if (before && isBleeding(full)) {
+      const { period, counts } = before;
+      if (period !== undefined) full.period = period;
+      if (counts !== undefined) full.counts = counts;
+    }
     await database.logs.put(writeLog(full));
     await database.outbox.put({ date: full.date });
   });
   return full;
 }
+
+/** Corrige una regla o un ciclo sobre lo que haya guardado en este momento, sin tocar nada más del día. */
+export const correct = (date: string, change: Fix, database: PandaDB = db) =>
+  database.transaction('rw', database.logs, database.outbox, async () => {
+    const changed = applyFix(await database.logs.toArray(), date, change);
+    await database.logs.bulkPut(changed.map((log) => writeLog({ ...log, updatedAt: Date.now() })));
+    await database.outbox.bulkPut(changed.map((log) => ({ date: log.date })));
+  });
 
 /** Borra un día y devuelve lo que había, para poder deshacerlo. */
 export const deleteLog = (date: string, database: PandaDB = db) =>
