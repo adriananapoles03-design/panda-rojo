@@ -174,7 +174,7 @@ export function moodText(mood: Mood): string {
 }
 
 /** El ánimo con palabras, de 1 a 5. */
-export const FEELINGS = ['mal', 'regular', 'normal', 'bien', 'muy bien'];
+export const FEELINGS = ['mal', 'flojo', 'normal', 'bien', 'muy bien'];
 
 const MOUTHS = ['M93 127Q100 118 107 127', 'M89 125Q100 120 111 125', 'M90 119Q95 126 100 119Q105 126 110 119', 'M85 118Q100 135 115 118', 'M84 118Q100 144 116 118Z'];
 
