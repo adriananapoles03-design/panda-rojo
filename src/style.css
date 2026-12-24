@@ -112,6 +112,8 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .hero__row .warn { margin: 0; }
 /* Al pie, en una línea: 44px de zona táctil que se apoyan en el relleno de la tarjeta para que el sangrado no baje. */
 .hero__links { display: flex; flex-wrap: wrap; gap: 0 20px; margin: -10px 0 -12px; }
+/* En qué se basa la fecha, y a la vez el camino a la explicación: 44px sin separar los renglones. */
+.hero__why { margin: -12px 0; white-space: normal; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .hero__ask { display: flex; flex-wrap: wrap; gap: 4px; }
 .hero strong { display: block; color: var(--ink); font-size: 1rem; line-height: 1.375rem; }
 .hero .pill { margin: 0 0 4px; }

@@ -18,6 +18,7 @@ import {
   countCycles,
   countNoted,
   cycleOf,
+  dayDetail,
   dayTitle,
   dueUntil,
   fixNote,
@@ -145,12 +146,15 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   // La estimación caducó: también al mirar un día futuro.
   const late = pred && info.late && today > pred.to;
   const due = dueUntil(pred, today, date);
-  // El día del ciclo va debajo cuando no es ya el titular.
-  const dayBelow = !!info.cycleDay && (!!late || info.phase !== 'sin estimar');
+  const detail = dayDetail(info, !!late);
   // Si no, ese renglón pregunta por el sangrado de hoy: al anotarlo, nada cambia de alto.
   const asks = info.open && date === today;
+  // En qué se basa la fecha ya lleva a la explicación: no hace falta otra fila.
+  const explained = pred && !pred.wide && !late && note === undefined;
   // Lo que más se consulta es la fecha; con retraso, en plena regla, si quizá sigue o quizá empezó, o si no se puede afinar, manda el titular.
-  const dateFirst = pred && !pred.wide && !late && note === undefined && info.phase !== 'menstrual' && !info.open && !info.doubt;
+  const dateFirst = explained && info.phase !== 'menstrual' && !info.open && !info.doubt;
+  const adviceText = lateAdvice(view, today, date);
+  const pausing = date === today && (adviceText || view.rest === 'paused');
   const painLabel = `Peor dolor ${date === today ? 'de hoy' : 'del día'}`;
   const mood = panditoMood(draft);
   // Con dolor o mal ánimo, ni al confirmar está contento.
@@ -373,7 +377,6 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     });
 
-  const adviceText = lateAdvice(view, today, date);
   // Sale en cuanto hace falta, pero no se va hasta la próxima visita al día: movería todo lo de debajo.
   const seen = useRef<{ date: string; advice?: Advice }>({ date });
   seen.current = { date, advice: adviceSeen(view, adviceText, seen.current.date === date ? seen.current.advice : undefined) };
@@ -411,11 +414,11 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
         <Pandito mood={mood} size={128} live />
         <div class="hero__text">
           <p class="phase">{view.rest === 'paused' ? 'Sin estimaciones por ahora' : ask ? '¿Recuerdas tu última regla?' : view.cycles.length ? dayTitle(info, !!late) : 'Empezamos cuando quieras'}</p>
-          {(dayBelow || info.outside || asks) && (
+          {(detail || info.outside || asks) && (
             <p class="muted">
               {asks && '¿Sigue hoy tu regla?'}
-              {dayBelow && `Día ${info.cycleDay} del ciclo`}
-              {dayBelow && info.outside && <br />}
+              {detail}
+              {detail && info.outside && <br />}
               {info.outside && 'Sangrado fuera de la regla'}
             </p>
           )}
@@ -430,7 +433,9 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             <p class="muted">
               {due ? 'Puede llegar estos días' : 'Próxima regla'}
               <strong>{due ?? <><span class="nowrap">{shortDate(pred.from)} –</span> <span class="nowrap">{shortDate(pred.to)}</span></>}</strong>
-              {pred.wide ? 'Tus ciclos varían mucho; aún no puedo afinar.' : basisText(pred)}
+              {explained
+                ? <button class="link hero__why" aria-label={`${basisText(pred)}. ¿Cómo lo calculo?`} onClick={() => onGuide('why')}>{basisText(pred)}</button>
+                : 'Tus ciclos varían mucho; aún no puedo afinar.'}
             </p>
           ) : (
             <p class="muted">{ask ? 'Con el día en que empezó ya puedo contar tu ciclo.' : <Espera view={view} onCycles={onCycles} />}</p>
@@ -456,10 +461,10 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
               No me acuerdo
             </button>
           </div>
-        ) : (view.rest !== 'paused' || date === today) && (
+        ) : ((view.rest !== 'paused' && !explained) || pausing) && (
           <div class="hero__row hero__links">
-            {view.rest !== 'paused' && <button class="link" onClick={() => onGuide('why')}>¿Cómo lo calculo?</button>}
-            {date === today && (adviceText || view.rest === 'paused') && (
+            {view.rest !== 'paused' && !explained && <button class="link" onClick={() => onGuide('why')}>¿Cómo lo calculo?</button>}
+            {pausing && (
               <button class="link" onClick={onPause}>{adviceText ? 'Ahora no estimar' : 'Cambiar en Ajustes'}</button>
             )}
           </div>

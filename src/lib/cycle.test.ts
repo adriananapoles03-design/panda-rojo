@@ -14,6 +14,7 @@ import {
   counted,
   cycleLengths,
   cycleTags,
+  dayDetail,
   dayTitle,
   doubtOn,
   dueUntil,
@@ -46,6 +47,7 @@ import {
   settle,
   waitText,
   type DayLog,
+  type DayPhase,
   type Overview,
 } from './cycle';
 
@@ -657,13 +659,19 @@ describe('plural', () => {
 describe('sin predicción', () => {
   const logs = bleed('2026-01-05', 4);
 
-  it('el titular es la regla y después el día del ciclo; con fase, la fase', () => {
+  it('el titular es el día del ciclo y debajo va la fase, si se sabe', () => {
+    const says = (day: DayPhase, late?: boolean) => [dayTitle(day, late), dayDetail(day, late)];
     const { day } = overview(logs, [], '2026-01-12');
-    expect(dayTitle(day('2026-01-06'))).toBe('Fase menstrual');
-    expect(dayTitle(day('2026-01-12'))).toBe('Día 8 del ciclo');
-    expect(dayTitle(day('2026-01-01'))).toBe('Fase sin estimar');
+    expect(says(day('2026-01-06'))).toEqual(['Día 2 del ciclo', 'Fase menstrual']);
+    expect(says(day('2026-01-12'))).toEqual(['Día 8 del ciclo', null]);
+    expect(says(day('2026-01-01'))).toEqual(['Fase sin estimar', null]);
     const two = overview([...logs, ...bleed('2026-02-02', 4)], [], '2026-02-10');
-    expect(dayTitle(two.day('2026-02-10'))).toBe('Fase folicular estimada');
+    expect(says(two.day('2026-02-10'))).toEqual(['Día 9 del ciclo', 'Fase folicular estimada']);
+    // Con retraso manda que no ha llegado, y el día va debajo mientras se cuenta.
+    const late = two.day('2026-03-14');
+    expect(says(late)).toEqual(['Aún no ha llegado', 'Día 41 del ciclo']);
+    expect(says(late, false)).toEqual(['Día 41 del ciclo', null]);
+    expect(says(two.day('2026-03-30'))).toEqual(['Aún no ha llegado', null]);
   });
 
   it('dice qué falta para estimar', () => {
@@ -1073,6 +1081,7 @@ describe('un sangrado que llega muy pronto y aún no se sabe si es regla', () =>
       for (let d = START; d <= today; d = addDays(d, 1)) {
         expect(view.day(d)).toEqual({ ...before.day(d), phase: 'sin estimar', doubt: true });
         expect(dayTitle(view.day(d))).toBe('¿Es una regla?');
+        expect(dayDetail(view.day(d))).toBeNull();
       }
       expect(savedText(before.day(START), view.day(START))).toBe('Guardado');
       expect(doubtOn(START, view)).toEqual({ kind: 'short', days: 14 });

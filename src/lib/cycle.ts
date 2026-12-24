@@ -566,11 +566,17 @@ const UNKNOWN: DayPhase = { phase: 'sin estimar', cycleDay: null, fertile: false
 export const phaseName = (phase: CyclePhase) =>
   `Fase ${phase}${phase === 'menstrual' || phase === 'sin estimar' ? '' : ' estimada'}`;
 
-/** Lo primero que se dice de un día: que la regla no ha llegado, su fase o, si no se estima, el día del ciclo. */
+/** Lo primero que se dice de un día: que no se sabe si es una regla, que no ha llegado o el día del ciclo. */
 export const dayTitle = ({ phase, cycleDay, late, doubt }: DayPhase, isLate = late) =>
   doubt ? '¿Es una regla?'
   : isLate ? 'Aún no ha llegado'
-  : phase === 'sin estimar' && cycleDay ? `Día ${cycleDay} del ciclo` : phaseName(phase);
+  : cycleDay ? `Día ${cycleDay} del ciclo` : phaseName(phase);
+
+/** Lo que va debajo: la fase, si se nombra, o el día del ciclo cuando no es el titular. */
+export const dayDetail = ({ phase, cycleDay, late, doubt }: DayPhase, isLate = late) =>
+  doubt || !cycleDay ? null
+  : isLate ? `Día ${cycleDay} del ciclo`
+  : phase === 'sin estimar' ? null : phaseName(phase);
 
 /** Qué decir al guardar un día: lo importante que cambió en él, si algo cambió. */
 export function savedText(before: DayPhase, after: DayPhase): string {
