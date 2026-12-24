@@ -10,6 +10,17 @@ describe('parseBackup', () => {
     expect(parseBackup(text).logs).toHaveLength(1);
   });
 
+  it('conserva los síntomas ocultos y acepta copias antiguas sin ese campo', () => {
+    const hidden = { ...sym, id: 'c-1', hidden: true };
+    const back = parseBackup(JSON.stringify(makeBackup([log as never], [sym, hidden])));
+    expect(back.symptoms).toEqual([sym, hidden]);
+  });
+
+  it('rechaza un campo de oculto que no sea sí o no', () => {
+    const text = JSON.stringify(makeBackup([], [sym, { ...sym, hidden: 'si' as never }]));
+    expect(() => parseBackup(text)).toThrow('Síntoma 2');
+  });
+
   it('rechaza JSON roto', () => {
     expect(() => parseBackup('{nope')).toThrow('No pude leer');
   });

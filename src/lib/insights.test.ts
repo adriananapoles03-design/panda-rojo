@@ -25,6 +25,13 @@ describe('sleepPainInsight', () => {
     expect(ins.n).toBe(12);
     expect(ins.text).toContain('menos dolor con más horas de sueño');
   });
+  it('lo cuenta con palabras, sin coeficientes', () => {
+    const day = (i: number, pain: number) => mk(`2026-02-${String(i + 1).padStart(2, '0')}`, { sleepHours: 4 + i, pain });
+    const clear = Array.from({ length: 12 }, (_, i) => day(i, i / 2));
+    const none = Array.from({ length: 12 }, (_, i) => day(i, i % 2));
+    expect(sleepPainInsight(clear)!.text).toBe('Relación fuerte: más dolor con más horas de sueño. Basado en 12 días.');
+    expect(sleepPainInsight(none)!.text).toBe('Sin relación clara entre el sueño y el dolor. Basado en 12 días.');
+  });
 });
 
 describe('medicationPainInsight', () => {

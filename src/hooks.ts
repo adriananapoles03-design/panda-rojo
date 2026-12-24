@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 
 const cache = new Map<string, unknown>();
 
@@ -8,21 +8,22 @@ export function prime(key: string, value: unknown) {
 }
 
 /** Carga datos asíncronos partiendo de lo último que se vio, y permite recargarlos tras guardar. */
-export function useAsync<T>(key: string, load: () => Promise<T>, initial: T): [T, () => void] {
+export function useAsync<T>(key: string, load: () => Promise<T>, initial: T): [T, () => Promise<void>] {
   const [value, setValue] = useState<T>(() => (cache.has(key) ? (cache.get(key) as T) : initial));
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    load().then((v) => {
-      cache.set(key, v);
-      if (alive) setValue(v);
-    });
-    return () => {
-      alive = false;
-    };
+  const alive = useRef(true);
+  const reload = useCallback(async () => {
+    const v = await load();
+    cache.set(key, v);
+    if (alive.current) setValue(v);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version]);
-  const reload = useCallback(() => setVersion((n) => n + 1), []);
+  }, []);
+  useEffect(() => {
+    alive.current = true;
+    reload();
+    return () => {
+      alive.current = false;
+    };
+  }, [reload]);
   return [value, reload];
 }
 

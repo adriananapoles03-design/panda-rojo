@@ -1,28 +1,23 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { db, saveLog, type Symptom } from '../db';
+import { db, saveLog } from '../db';
 import { arrowKeys, useAsync } from '../hooks';
-import { Pandito, type Mood } from '../components/Pandito';
+import { Carita, FEELINGS, Pandito, type Mood } from '../components/Pandito';
 import {
-  periodLength,
+  pastNote,
   periodStarts,
-  phaseFor,
+  phaseOn,
+  plural,
   predictNext,
+  untilToday,
   type DayLog,
   type Flow,
   type SymptomEntry,
 } from '../lib/cycle';
 import { parseISO, todayISO } from '../lib/dates';
-
-interface Draft {
-  flow: Flow;
-  pain?: number;
-  energy?: number;
-  mood?: number;
-  sleepHours?: number;
-  symptoms: SymptomEntry[];
-  medication: string;
-  notes: string;
-}
+import { keepDraft, parseDrafts, pendingDrafts, sameDraft, toDraft, withDraft, type Draft } from '../lib/drafts';
+import { parseSleep, showSleep, stepSleep, toggle } from '../lib/fields';
+import { zeroEdge } from '../lib/slider';
+import { symptomsFor, type Symptom } from '../lib/symptoms';
 
 export const FLOWS: { value: Flow; label: string }[] = [
   { value: 'none', label: 'Ninguno' },
@@ -32,26 +27,40 @@ export const FLOWS: { value: Flow; label: string }[] = [
   { value: 'heavy', label: 'Abundante' },
 ];
 
-const emptyDraft = (): Draft => ({ flow: 'none', symptoms: [], medication: '', notes: '' });
+/** Ancho del tirador del dolor, en px, y teclas que anotan un 0 cuando aún no hay nada. */
+const THUMB = 28;
+const ZERO_KEYS = ['Home', 'ArrowLeft', 'ArrowDown', 'PageDown', 'Enter', ' '];
 
-function toDraft(log: DayLog | undefined): Draft {
-  if (!log) return emptyDraft();
-  return {
-    flow: log.flow,
-    pain: log.pain,
-    energy: log.energy,
-    mood: log.mood,
-    sleepHours: log.sleepHours,
-    symptoms: log.symptoms,
-    medication: (log.medication ?? []).join(', '),
-    notes: log.notes ?? '',
-  };
+const SEVERITY = ['leve', 'moderado', 'intenso'];
+
+const DRAFTS_KEY = 'panda-rojo:borradores';
+
+function readDrafts() {
+  try {
+    return parseDrafts(localStorage.getItem(DRAFTS_KEY));
+  } catch {
+    return parseDrafts(null);
+  }
 }
 
-/** Cambios sin guardar por día: sobreviven al cambiar de pestaña o de fecha. */
-const drafts = new Map<string, Draft>();
+/** Cambios sin guardar por día: sobreviven al cambiar de pestaña o de fecha y al cerrar la app. */
+export const drafts = readDrafts();
 
-const same = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
+function setDraftFor(date: string, draft?: Draft) {
+  if (draft) drafts.set(date, draft);
+  else drafts.delete(date);
+  try {
+    // Se relee antes: otra copia abierta de la app puede tener los suyos.
+    const text = withDraft(localStorage.getItem(DRAFTS_KEY), date, draft);
+    if (text) localStorage.setItem(DRAFTS_KEY, text);
+    else localStorage.removeItem(DRAFTS_KEY);
+  } catch {
+    // Sin almacenamiento, el borrador sigue vivo mientras la app esté abierta.
+  }
+}
+
+/** Días que se están guardando: hasta terminar no se sabe con qué comparar su borrador. */
+const saving: string[] = [];
 
 export function moodFromEnergy(energy?: number): Mood {
   if (energy === undefined) return 'calm';
@@ -66,14 +75,17 @@ export const shortDate = (iso: string) =>
 
 interface Props {
   date: string;
+  today: string;
   onDate: (d: string) => void;
 }
 
-export function Hoy({ date, onDate }: Props) {
+export function Hoy({ date, today, onDate }: Props) {
   const [logs, reloadLogs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
   const [status, setStatus] = useState<'idle' | 'saved' | 'leaving' | 'error'>('idle');
   const timer = useRef<number | undefined>(undefined);
+  // Lo tecleado en las horas de sueño hasta salir del campo: «7,» vale 7, pero aún se está escribiendo.
+  const [typed, setTyped] = useState<string>();
   const painBefore = useRef<number | undefined>(undefined);
 
   const current = logs.find((l) => l.date === date);
@@ -88,17 +100,25 @@ export function Hoy({ date, onDate }: Props) {
     return () => clearTimeout(timer.current);
   }, [date]);
 
-  const starts = periodStarts(logs);
+  const past = untilToday(logs, today);
+  const starts = periodStarts(past);
   const pred = predictNext(starts);
-  const lastLen = pred ? periodLength(logs, pred.lastStart) : 0;
-  const info = phaseFor(date, pred, lastLen);
+  const info = phaseOn(date, past, starts, pred);
+  // En un día pasado la próxima menstruación no viene a cuento.
+  const note = pred && date < today ? pastNote(info) : undefined;
+  const future = date > today;
   const mood = moodFromEnergy(draft.energy);
-  const dirty = !same(draft, toDraft(current));
+  const sleepText = typed !== undefined && parseSleep(typed) === draft.sleepHours ? typed : showSleep(draft.sleepHours);
+  // También los ya guardados: uno quitado de la lista no desaparece de golpe al desmarcarlo.
+  const chips = symptomsFor(symptoms, [...new Set([...(current?.symptoms ?? []), ...draft.symptoms].map((s) => s.id))]);
+  const dirty = !sameDraft(draft, toDraft(current));
+
+  const pending = pendingDrafts(drafts, logs, today).filter((d) => d !== date);
+  const last = pending[pending.length - 1];
 
   const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     const next = { ...(drafts.get(date) ?? draft), [key]: value };
-    if (same(next, toDraft(current))) drafts.delete(date);
-    else drafts.set(date, next);
+    setDraftFor(date, !saving.includes(date) && sameDraft(next, toDraft(current)) ? undefined : next);
     setDraft(next);
     clearTimeout(timer.current);
     setStatus('idle');
@@ -120,8 +140,11 @@ export function Hoy({ date, onDate }: Props) {
       .map((m) => m.trim())
       .filter(Boolean);
     clearTimeout(timer.current);
+    // Si algo cambia mientras se guarda, ese cambio sigue pendiente.
+    const settle = (log?: DayLog) => setDraftFor(date, keepDraft(drafts.get(date), draft, log));
+    saving.push(date);
     try {
-      await saveLog({
+      const log = await saveLog({
         date,
         flow: draft.flow,
         pain: draft.pain,
@@ -132,12 +155,16 @@ export function Hoy({ date, onDate }: Props) {
         medication: medication.length ? medication : undefined,
         notes: draft.notes.trim() || undefined,
       });
+      settle(log);
+      await reloadLogs().catch(() => undefined);
+      settle(log);
     } catch {
       setStatus('error');
       return;
+    } finally {
+      saving.splice(saving.indexOf(date), 1);
     }
-    drafts.delete(date);
-    reloadLogs();
+    if (drafts.has(date)) return setStatus('idle');
     setStatus('saved');
     navigator.vibrate?.(12);
     timer.current = window.setTimeout(() => {
@@ -155,10 +182,17 @@ export function Hoy({ date, onDate }: Props) {
     <section class="screen">
       <header class="screen__head">
         <h1 class="title">{dateTitle}</h1>
-        {date !== todayISO() && (
+        {date !== today && (
           <button class="link" onClick={() => onDate(todayISO())}>Ir a hoy</button>
         )}
       </header>
+
+      {last && (
+        <p class="pending">
+          Dejaste el {shortDate(last)}{pending.length > 1 && ` y ${pending.length - 1} más`} sin guardar
+          <button class="link" aria-label={`Abrir el ${shortDate(last)}`} onClick={() => onDate(last)}>Abrir</button>
+        </p>
+      )}
 
       <div class="card hero">
         <Pandito mood={mood} size={128} />
@@ -167,15 +201,17 @@ export function Hoy({ date, onDate }: Props) {
             {info.phase === 'sin estimar' ? 'Fase sin estimar' : `Fase ${info.phase}`}
           </p>
           {info.cycleDay && <p class="muted">Día {info.cycleDay} del ciclo</p>}
-          {info.fertile && <p class="pill">Ventana fértil estimada</p>}
-          {info.late && <p class="pill pill--late">Retraso posible: el periodo no llegó en la fecha estimada</p>}
-          {pred ? (
+          {info.fertile && <p class="pill pill--fertile">Ventana fértil estimada</p>}
+          {info.late && !future && <p class="pill pill--late">Retraso posible: el periodo no llegó en la fecha estimada</p>}
+          {note !== undefined ? (
+            note && <p class="muted">{note}</p>
+          ) : pred ? (
             <p class="muted">
               Próxima menstruación
               <br />
               <strong class="nowrap">{shortDate(pred.from)} – {shortDate(pred.to)}</strong>
               <br />
-              Confianza {pred.confidence} · <span class="nowrap">{pred.cyclesUsed} ciclos</span>
+              Confianza {pred.confidence} · <span class="nowrap">{plural(pred.cyclesUsed, 'ciclo')}</span>
             </p>
           ) : (
             <p class="muted">
@@ -187,141 +223,195 @@ export function Hoy({ date, onDate }: Props) {
         </div>
       </div>
 
-      <div class="card">
-        <h2 class="h2">Sangrado</h2>
-        <div class="segmented" role="radiogroup" aria-label="Sangrado" onKeyDown={arrowKeys}>
-          {FLOWS.map((f) => (
-            <button
-              key={f.value}
-              class={`seg seg--${f.value} ${draft.flow === f.value ? 'is-on' : ''}`}
-              role="radio"
-              aria-checked={draft.flow === f.value}
-              tabIndex={draft.flow === f.value ? 0 : -1}
-              onClick={() => setField('flow', f.value)}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      {future && (
+        <p class="card muted">
+          {current
+            ? 'Este día aún no ha llegado, así que no cuenta para las estimaciones. Si quieres, corrige lo que anotaste.'
+            : 'Este día aún no ha llegado. Cuando llegue, aquí podrás anotar cómo te sientes.'}
+        </p>
+      )}
 
-      <div class="card">
-        <label class="field">
-          <span>Dolor <strong>{draft.pain ?? 0}</strong>/10</span>
-          <input
-            type="range"
-            min="0"
-            max="10"
-            value={draft.pain ?? 0}
-            style={`--v:${(draft.pain ?? 0) * 10}%`}
-            // Si el gesto acaba siendo un desplazamiento de la página, el dolor no cambia.
-            onPointerDown={() => (painBefore.current = draft.pain)}
-            onPointerCancel={() => setField('pain', painBefore.current)}
-            onInput={(e) => setField('pain', Number((e.target as HTMLInputElement).value))}
-          />
-        </label>
-        <Scale label="Energía" value={draft.energy} onPick={(v) => setField('energy', v)} />
-        <Scale label="Ánimo" value={draft.mood} onPick={(v) => setField('mood', v)} />
-        <label class="field">
-          <span>Horas de sueño</span>
-          <input
-            class="num"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            max="24"
-            step="0.5"
-            value={draft.sleepHours ?? ''}
-            onInput={(e) => {
-              const v = (e.target as HTMLInputElement).value;
-              setField('sleepHours', v === '' ? undefined : Number(v));
-            }}
-          />
-        </label>
-      </div>
-
-      <div class="card">
-        <h2 class="h2">Síntomas</h2>
-        <p class="muted small">Toca una vez para añadir (leve), otra para subir la gravedad y otra para quitarlo.</p>
-        <div class="chips">
-          {symptoms.map((s) => {
-            const entry = draft.symptoms.find((x) => x.id === s.id);
-            return (
-              <button
-                key={s.id}
-                class={`chip ${entry ? 'is-on' : ''}`}
-                onClick={() => cycleSymptom(s.id)}
-                aria-pressed={!!entry}
-                aria-label={`${s.name}${entry ? `, gravedad ${entry.severity}` : ''}`}
-              >
-                {s.name}
-                <span class="sev" aria-hidden="true">
-                  {[1, 2, 3].map((n) => (
-                    <i key={n} class={entry && n <= entry.severity ? 'is-on' : ''} />
-                  ))}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div class="card">
-        <label class="field">
-          <span>Medicación (separada por comas)</span>
-          <input
-            type="text"
-            value={draft.medication}
-            placeholder="ibuprofeno, anticonceptivo"
-            maxLength={120}
-            onInput={(e) => setField('medication', (e.target as HTMLInputElement).value)}
-          />
-        </label>
-        <label class="field">
-          <span>Nota</span>
-          <textarea
-            rows={3}
-            value={draft.notes}
-            placeholder="Algo que quieras recordar de hoy"
-            onInput={(e) => setField('notes', (e.target as HTMLTextAreaElement).value)}
-          />
-        </label>
-      </div>
-
-      <div class={`savebar ${dirty || status !== 'idle' ? 'is-floating' : ''} ${status === 'leaving' ? 'is-leaving' : ''}`}>
-        {status === 'error' && <p class="savebar__error" role="alert">No se pudo guardar. Tus cambios siguen aquí: prueba otra vez.</p>}
-        {status === 'saved' || status === 'leaving' ? (
-          <div class="btn savebar__done" role="status">
-            <Pandito mood="happy" size={38} label="" />
-            Guardado
+      {(!future || current) && (
+        <>
+          <div class="card">
+            <h2 class="h2">Sangrado</h2>
+            <div class="segmented" role="radiogroup" aria-label="Sangrado" onKeyDown={arrowKeys}>
+              {FLOWS.map((f) => (
+                <button
+                  key={f.value}
+                  class={`seg ${draft.flow === f.value ? `is-on flow--${f.value}` : ''}`}
+                  role="radio"
+                  aria-checked={draft.flow === f.value}
+                  tabIndex={draft.flow === f.value ? 0 : -1}
+                  onClick={() => setField('flow', f.value)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
-        ) : (
-          <button class="btn btn--primary" onClick={save}>Guardar día</button>
-        )}
-      </div>
+
+          <div class="card">
+            <div class="field">
+              <span class="field__head">
+                {draft.pain === undefined ? 'Dolor · sin anotar' : (
+                  <>
+                    <span>Dolor <strong>{draft.pain}</strong>/10</span>
+                    <button
+                      class="link"
+                      aria-label="Quitar el dolor anotado"
+                      onClick={(e) => {
+                        // El botón desaparece: el foco pasa al control.
+                        e.currentTarget.closest('.field')?.querySelector('input')?.focus();
+                        setField('pain', undefined);
+                      }}
+                    >
+                      Quitar
+                    </button>
+                  </>
+                )}
+              </span>
+              <input
+                type="range"
+                class={draft.pain === undefined ? 'is-unset' : ''}
+                aria-label="Dolor"
+                aria-valuetext={draft.pain === undefined ? 'sin anotar' : `${draft.pain} de 10`}
+                min="0"
+                max="10"
+                value={draft.pain ?? 0}
+                style={`--v:${(draft.pain ?? 0) * 10}%`}
+                // Si el gesto acaba siendo un desplazamiento de la página, el dolor no cambia.
+                onPointerDown={() => (painBefore.current = draft.pain)}
+                onPointerCancel={() => setField('pain', painBefore.current)}
+                // Sin anotar, el control ya está en el 0: tocarlo ahí no lanza onInput.
+                onPointerUp={(e) => {
+                  const { left, width } = e.currentTarget.getBoundingClientRect();
+                  if (draft.pain === undefined && e.clientX - left <= zeroEdge(width, THUMB))
+                    setField('pain', Number(e.currentTarget.value));
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === ' ') e.preventDefault(); // no desplaza la página
+                  if (draft.pain === undefined && ZERO_KEYS.includes(e.key)) setField('pain', 0);
+                }}
+                onInput={(e) => setField('pain', Number((e.target as HTMLInputElement).value))}
+              />
+            </div>
+            <Scale label="Energía" value={draft.energy} onPick={(v) => setField('energy', toggle(draft.energy, v))} />
+            <Scale label="Ánimo" faces value={draft.mood} onPick={(v) => setField('mood', toggle(draft.mood, v))} />
+            <div class="field field--row">
+              <label for="sleep">Horas de sueño</label>
+              <button class="step" aria-label="Media hora menos" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, -1))}>−</button>
+              <input
+                id="sleep"
+                class="num"
+                type="text"
+                inputMode="decimal"
+                autocomplete="off"
+                value={sleepText}
+                onInput={(e) => {
+                  const text = e.currentTarget.value;
+                  const hours = parseSleep(text);
+                  // Lo que no vale se ignora: queda lo último válido.
+                  if (hours === null) return void (e.currentTarget.value = sleepText);
+                  setTyped(text);
+                  setField('sleepHours', hours);
+                }}
+                onBlur={() => setTyped(undefined)}
+              />
+              <button class="step" aria-label="Media hora más" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, 1))}>+</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="h2">Síntomas</h2>
+            <p class="muted small">
+              {chips.length
+                ? 'Un toque es leve; dos, moderado; tres, intenso. Con otro más se quita.'
+                : 'Tu lista está vacía. Puedes añadir síntomas en Ajustes.'}
+            </p>
+            <div class="chips">
+              {chips.map((s) => {
+                const entry = draft.symptoms.find((x) => x.id === s.id);
+                return (
+                  <button
+                    key={s.id}
+                    class={`chip ${entry ? 'is-on' : ''}`}
+                    onClick={() => cycleSymptom(s.id)}
+                    aria-pressed={!!entry}
+                    aria-label={`${s.name}${entry ? `, ${SEVERITY[entry.severity - 1]}` : ''}`}
+                  >
+                    {s.name}
+                    <span class="sev" aria-hidden="true">
+                      {[1, 2, 3].map((n) => (
+                        <i key={n} class={entry && n <= entry.severity ? 'is-on' : ''} />
+                      ))}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div class="card">
+            <label class="field">
+              <span>Medicación (separada por comas)</span>
+              <input
+                type="text"
+                value={draft.medication}
+                placeholder="ibuprofeno, anticonceptivo"
+                maxLength={120}
+                onInput={(e) => setField('medication', (e.target as HTMLInputElement).value)}
+              />
+            </label>
+            <label class="field">
+              <span>Nota</span>
+              <textarea
+                rows={3}
+                value={draft.notes}
+                placeholder="Algo que quieras recordar de hoy"
+                onInput={(e) => setField('notes', (e.target as HTMLTextAreaElement).value)}
+              />
+            </label>
+          </div>
+
+          <div class={`savebar ${dirty || status !== 'idle' ? 'is-floating' : ''} ${status === 'leaving' ? 'is-leaving' : ''}`}>
+            {status === 'error' && <p class="savebar__error" role="alert">No se pudo guardar. Tus cambios siguen aquí: prueba otra vez.</p>}
+            {status === 'saved' || status === 'leaving' ? (
+              <div class="btn savebar__done" role="status">
+                <Pandito mood="happy" size={38} label="" />
+                Guardado
+              </div>
+            ) : (
+              <button class="btn btn--primary" onClick={save}>Guardar día</button>
+            )}
+          </div>
+        </>
+      )}
     </section>
   );
 }
 
-function Scale({ label, value, onPick }: { label: string; value?: number; onPick: (v: number) => void }) {
+/** Escala de 1 a 5: con números, o con caritas y palabras para el ánimo. */
+function Scale({ label, value, faces, onPick }: { label: string; value?: number; faces?: boolean; onPick: (v: number) => void }) {
   return (
     <div class="field">
-      <span>{label}</span>
+      <span>{label}{faces && value && ` · ${FEELINGS[value - 1]}`}</span>
       <div class="scale" role="radiogroup" aria-label={label} onKeyDown={arrowKeys}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             key={n}
-            class={`dot ${value === n ? 'is-on' : ''}`}
+            class={`dot ${faces ? 'dot--face' : ''} ${value === n ? 'is-on' : ''}`}
             role="radio"
             aria-checked={value === n}
             tabIndex={n === (value ?? 1) ? 0 : -1}
-            aria-label={`${label} ${n}`}
+            aria-label={`${label}: ${faces ? FEELINGS[n - 1] : `${n} de 5`}`}
             onClick={() => onPick(n)}
           >
-            {n}
+            {faces ? <Carita level={n} /> : n}
           </button>
         ))}
       </div>
+      {!faces && <div class="ends" aria-hidden="true"><span>Baja</span><span>Alta</span></div>}
     </div>
   );
 }

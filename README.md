@@ -1,6 +1,6 @@
 # Panda Rojo
 
-Registro rigoroso del ciclo menstrual, offline first. PWA con Preact, TypeScript, Vite y Dexie.
+Registro riguroso del ciclo menstrual, offline first. PWA con Preact, TypeScript, Vite y Dexie.
 
 ## Demo
 

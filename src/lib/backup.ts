@@ -1,6 +1,6 @@
 // Copia de seguridad: validación estricta antes de importar nada.
 import type { DayLog, Flow, Severity, SymptomEntry } from './cycle';
-import type { Symptom } from '../db';
+import type { Symptom } from './symptoms';
 
 export const BACKUP_VERSION = 1;
 
@@ -12,12 +12,12 @@ export interface Backup {
   symptoms: Symptom[];
 }
 
-const FLOWS: Flow[] = ['none', 'spotting', 'light', 'medium', 'heavy'];
-const isISODate = (s: unknown): s is string =>
+export const FLOWS: Flow[] = ['none', 'spotting', 'light', 'medium', 'heavy'];
+export const isISODate = (s: unknown): s is string =>
   typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
-const inRange = (v: unknown, min: number, max: number) => typeof v === 'number' && v >= min && v <= max;
+export const inRange = (v: unknown, min: number, max: number) => typeof v === 'number' && v >= min && v <= max;
 
-function validSymptomEntry(x: unknown): x is SymptomEntry {
+export function validSymptomEntry(x: unknown): x is SymptomEntry {
   const e = x as SymptomEntry;
   return !!e && typeof e.id === 'string' && [1, 2, 3].includes(e.severity as Severity);
 }
@@ -42,7 +42,14 @@ function validLog(x: unknown): x is DayLog {
 
 function validSymptom(x: unknown): x is Symptom {
   const s = x as Symptom;
-  return !!s && typeof s.id === 'string' && typeof s.name === 'string' && s.name.length <= 40 && typeof s.order === 'number';
+  return (
+    !!s &&
+    typeof s.id === 'string' &&
+    typeof s.name === 'string' &&
+    s.name.length <= 40 &&
+    typeof s.order === 'number' &&
+    (s.hidden === undefined || typeof s.hidden === 'boolean')
+  );
 }
 
 /** Devuelve la copia validada o lanza un error con el motivo. Nunca importa a medias. */

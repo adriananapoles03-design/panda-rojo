@@ -1,21 +1,23 @@
 import { db } from '../db';
 import { useAsync } from '../hooks';
 import { ACCESSORIES, Pandito } from '../components/Pandito';
-import { cycleLengths, mean, periodLength, periodStarts, stdDev, type DayLog } from '../lib/cycle';
+import { cycleLengths, isUsual, mean, periodLength, periodStarts, plural, untilToday, variationText, type DayLog } from '../lib/cycle';
 import { parseISO } from '../lib/dates';
 import { allMedications, medicationPainInsight, sleepPainInsight } from '../lib/insights';
 
 const fmt = (iso: string) => parseISO(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
 
-export function Ciclos() {
-  const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
+export function Ciclos({ today }: { today: string }) {
+  const [all] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
+  const logs = untilToday(all, today);
   const starts = periodStarts(logs);
   const lengths = cycleLengths(starts);
   const rows = starts.slice(0, -1).map((start, i) => ({
     start,
     cycle: lengths[i],
     days: periodLength(logs, start),
-  }));
+  })).reverse();
+  const variation = variationText(lengths);
   const recent = lengths.slice(-12);
   const maxLen = Math.max(35, ...recent);
   const slot = 300 / Math.max(recent.length, 4);
@@ -41,7 +43,7 @@ export function Ciclos() {
           <p class="muted">
             {starts.length
               ? 'Ya tienes un periodo anotado. Cuando empiece el siguiente, aquí verás tu ciclo, su duración y tu primer pandito.'
-              : 'Anota tus periodos en Hoy. Al completar un ciclo, aquí verás su duración, tu historial y un pandito nuevo.'}
+              : 'Anota tus periodos en Hoy. Al completar un ciclo, aquí verás su duración, tu historial y tu primer pandito.'}
           </p>
         </div>
       )}
@@ -50,16 +52,14 @@ export function Ciclos() {
         <>
           <div class="card">
             <div class="stats">
-              <div><strong>{lengths.length}</strong><span>ciclos completos</span></div>
+              <div><strong>{lengths.length}</strong><span>{lengths.length === 1 ? 'ciclo completo' : 'ciclos completos'}</span></div>
               <div><strong>{lengths.length ? Math.round(mean(lengths)) : '–'}</strong><span>días de media</span></div>
               <div>
                 <strong>{lengths.length ? `${Math.min(...lengths)}–${Math.max(...lengths)}` : '–'}</strong>
                 <span>rango (días)</span>
               </div>
             </div>
-            {lengths.length > 1 && (
-              <p class="muted small">Variabilidad (desviación estándar): {stdDev(lengths).toFixed(1).replace('.', ',')} días.</p>
-            )}
+            {variation && <p class="muted small">{variation}</p>}
           </div>
 
           <div class="card">
@@ -70,18 +70,18 @@ export function Ciclos() {
                 const h = (len / maxLen) * 110;
                 return (
                   <g key={i}>
-                    <rect class={`bar ${len < 21 || len > 35 ? 'bar--off' : ''}`} x={(i + 0.5) * slot - barW / 2} y={118 - h} width={barW} height={h} rx="4" />
+                    <rect class={`bar ${isUsual(len) ? '' : 'bar--off'}`} x={(i + 0.5) * slot - barW / 2} y={118 - h} width={barW} height={h} rx="4" />
                     <text x={(i + 0.5) * slot} y="136" text-anchor="middle">{len}</text>
                   </g>
                 );
               })}
             </svg>
-            {recent.some((n) => n < 21 || n > 35) && <p class="muted small">Las barras punteadas están fuera del rango habitual de 21 a 35 días.</p>}
+            {!recent.every(isUsual) && <p class="muted small">Las barras punteadas están fuera del rango habitual de 21 a 35 días.</p>}
           </div>
 
           <div class="card">
             <h2 class="h2">Colección de panditas</h2>
-            <p class="muted small">Cada ciclo completo suma un pandito nuevo.</p>
+            <p class="muted small">Cada ciclo completo suma un pandito a tu colección.</p>
             <div class="collection">
               {lengths.map((_, i) => (
                 <Pandito key={i} mood="happy" size={58} accessory={ACCESSORIES[i % ACCESSORIES.length]}
@@ -115,8 +115,8 @@ export function Ciclos() {
               {rows.map((r) => (
                 <tr key={r.start}>
                   <td>{fmt(r.start)}</td>
-                  <td>{r.cycle} días</td>
-                  <td>{r.days} días</td>
+                  <td>{plural(r.cycle, 'día')}</td>
+                  <td>{plural(r.days, 'día')}</td>
                 </tr>
               ))}
             </tbody>

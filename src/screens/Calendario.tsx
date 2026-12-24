@@ -1,11 +1,14 @@
-import { useState } from 'preact/hooks';
 import { db } from '../db';
 import { useAsync } from '../hooks';
 import { FLOWS } from './Hoy';
-import { periodLength, periodStarts, phaseFor, predictNext, type DayLog } from '../lib/cycle';
-import { parseISO, toISO, todayISO } from '../lib/dates';
+import { cycleLengths, mean, periodStarts, phaseOn, predictNext, untilToday, type DayLog } from '../lib/cycle';
+import { parseISO, toISO } from '../lib/dates';
+import { moveMonth, type Month } from '../lib/day';
 
 interface Props {
+  month: Month;
+  onMonth: (m: Month) => void;
+  today: string;
   onPick: (date: string) => void;
 }
 
@@ -20,26 +23,22 @@ function monthGrid(year: number, month: number): (string | null)[] {
   return cells;
 }
 
-export function Calendario({ onPick }: Props) {
-  const now = new Date();
-  const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
+export function Calendario({ month, onMonth, today, onPick }: Props) {
+  const now = parseISO(today);
+  const cursor = month ?? { y: now.getFullYear(), m: now.getMonth() };
   const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
 
-  const starts = periodStarts(logs);
+  const past = untilToday(logs, today);
+  const starts = periodStarts(past);
   const pred = predictNext(starts);
-  const lastLen = pred ? periodLength(logs, pred.lastStart) : 0;
   const byDate = new Map(logs.map((l) => [l.date, l]));
-  const today = todayISO();
   const cells = monthGrid(cursor.y, cursor.m);
   const title = new Date(cursor.y, cursor.m, 1).toLocaleDateString('es', { month: 'long', year: 'numeric' });
 
-  const move = (delta: number) =>
-    setCursor((c) => {
-      const d = new Date(c.y, c.m + delta, 1);
-      return { y: d.getFullYear(), m: d.getMonth() };
-    });
+  const move = (delta: number) => onMonth(moveMonth(month, delta, today));
 
-  const cycleLenText = pred ? `${Math.round(pred.meanLength)} días` : 'sin datos';
+  // Las mismas cuentas que en Ciclos: todos los ciclos completos.
+  const lengths = cycleLengths(starts);
 
   return (
     <section class="screen">
@@ -47,7 +46,7 @@ export function Calendario({ onPick }: Props) {
         <h1 class="title">Calendario</h1>
       </header>
 
-      <div class="card">
+      <div class="card card--cal">
         <div class="cal-nav">
           <button class="btn btn--ghost" aria-label="Mes anterior" onClick={() => move(-1)}>‹</button>
           <h2 class="h2 cap">{title}</h2>
@@ -62,10 +61,10 @@ export function Calendario({ onPick }: Props) {
             const log = byDate.get(iso);
             const flow = log && log.flow !== 'none' ? log.flow : '';
             const inPred = pred && iso >= pred.from && iso <= pred.to;
-            const info = phaseFor(iso, pred, lastLen);
+            const info = phaseOn(iso, past, starts, pred);
             const classes = [
               'cell',
-              flow && `cell--${flow}`,
+              flow && `flow--${flow}`,
               inPred && 'cell--pred',
               info.fertile && 'cell--fertile',
               iso === today && 'cell--today',
@@ -81,7 +80,7 @@ export function Calendario({ onPick }: Props) {
                 aria-label={[
                   parseISO(iso).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }),
                   flow && `sangrado ${FLOWS.find((f) => f.value === flow)?.label.toLowerCase()}`,
-                  log?.symptoms.length && 'con síntomas',
+                  log?.symptoms.length ? 'con síntomas' : log && !flow && 'anotado, sin sangrado ni síntomas',
                   inPred && 'predicción de periodo',
                   info.fertile && 'ventana fértil estimada',
                 ]
@@ -89,24 +88,28 @@ export function Calendario({ onPick }: Props) {
                   .join(', ')}
               >
                 {parseISO(iso).getDate()}
-                {log && log.symptoms.length > 0 && <span class="cell__dot" />}
+                {log && (log.symptoms.length > 0 ? <span class="cell__dot" /> : !flow && <span class="cell__log" />)}
               </button>
             );
           })}
         </div>
         <ul class="legend">
-          <li><i class="sw sw--medium" /> Sangrado</li>
+          <li>
+            <span class="sw-flow">{FLOWS.slice(1).map((f) => <i key={f.value} class={`sw flow--${f.value}`} />)}</span>
+            Sangrado, de menos a más
+          </li>
           <li><i class="sw sw--pred" /> Predicción</li>
           <li><i class="sw sw--fertile" /> Ventana fértil</li>
           <li><i class="sw sw--dot" /> Síntomas</li>
+          <li><i class="sw sw--log"><b class="cell__log" /></i> Solo anotado</li>
         </ul>
       </div>
 
       <div class="card">
         <h2 class="h2">Resumen</h2>
         <p class="muted">
-          Ciclos con inicio registrado: <strong>{starts.length}</strong> · Duración media del ciclo:{' '}
-          <strong>{cycleLenText}</strong>
+          Ciclos completos: <strong>{lengths.length}</strong> · Duración media:{' '}
+          <strong>{lengths.length ? `${Math.round(mean(lengths))} días` : 'sin datos'}</strong>
         </p>
         <p class="muted small">
           Estimaciones, no diagnósticos. Cada mes con más registros mejora el rango.

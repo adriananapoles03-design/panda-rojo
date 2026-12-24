@@ -11,6 +11,11 @@ colors:
   line: "#f0dccd"
   soft: "#fde3d6"
   fertile: "#4f9a62"
+  fertile-soft: "#e2f1e4"
+  flow-1: "#f5c6b5"
+  flow-2: "#e98f74"
+  flow-3: "#bd4327"
+  flow-4: "#6b1b10"
   on: "#ffffff"
   dark-rust: "#f4926c"
   dark-accent: "#faa685"
@@ -22,11 +27,12 @@ colors:
   dark-line: "#373e58"
   dark-soft: "#2b355d"
   dark-fertile: "#85decd"
+  dark-fertile-soft: "#1f3f48"
   dark-on: "#291007"
-  dark-flow-1: "#6a3637"
-  dark-flow-2: "#983b39"
-  dark-flow-3: "#c6463a"
-  dark-flow-4: "#ff896e"
+  dark-flow-1: "#763a3b"
+  dark-flow-2: "#ad4541"
+  dark-flow-3: "#e85f4b"
+  dark-flow-4: "#ff9f86"
 typography:
   title:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
@@ -110,12 +116,12 @@ Un rincón tranquilo donde apuntar cómo ha ido el día. El pandito acompaña; l
 
 - **rust:** acción principal y selección. **accent:** el mismo tono, legible como texto.
 - **soft:** pestaña activa, etiquetas elegidas y fondo del pandito.
-- **fertile:** solo la ventana fértil.
+- **fertile:** solo la ventana fértil, en Hoy y en el calendario. **fertile-soft:** su fondo, con texto `ink`.
 - **on:** texto sobre rust; blanco de día, oscuro de noche.
 
 **Regla de la luz.** En oscuro, lo que está más cerca es más claro: fondo, tarjeta, control. Un botón nunca es más oscuro que su tarjeta.
 
-**Regla del sangrado.** Más abundante, más llamativo. De día se oscurece y de noche se ilumina (`flow-1` a `flow-4`). «Ninguno» es un estado neutro de noche, no una alerta.
+**Regla del sangrado.** Más abundante, más llamativo. De día se oscurece y de noche se ilumina. Una sola escala, `flow-1` a `flow-4`, para botones, calendario y leyenda en los dos temas. Entre niveles vecinos hay 1,5:1 o más. El texto encima es `ink` en 1 y 2, y `on` en 3 y 4. «Ninguno» elegido es neutro (`line` con borde `muted`), no una alerta.
 
 **Regla del pandito.** Sus colores son fijos y no cambian con el tema.
 
@@ -125,7 +131,7 @@ Solo la fuente del sistema: carga al instante y se siente nativa. La jerarquía 
 
 ## Layout
 
-Una columna de 520px como máximo. 12px entre tarjetas y 16px dentro. Zonas táctiles de 44px o más. La navegación y Guardar quedan al alcance del pulgar.
+Una columna de 520px como máximo. 12px entre tarjetas y 16px dentro. Zonas táctiles de 44px o más. La navegación y Guardar quedan al alcance del pulgar. El alto de la barra inferior es `--bar`: de él salen el espacio reservado al final de la página, la posición de Guardar y el margen al enfocar un campo. El calendario reduce relleno y huecos para que cada día ronde los 44px.
 
 ## Elevation & Depth
 
@@ -138,9 +144,20 @@ Todo redondeado, y más cuanto más grande: celda 10px, control 12px, botón 14p
 ## Components
 
 - **Botones:** se hunden al instante (escala 0,94; el principal 0,97) y vuelven con un rebote de 280ms.
-- **Selectores y escalas:** la opción elegida se rellena de color.
-- **Síntomas:** píldoras; tres puntos marcan la intensidad.
+- **Selectores y escalas:** la opción elegida se rellena de color. En Energía y Ánimo, tocarla otra vez la quita.
+- **Ánimo:** cinco caritas del pandito, sin animación y con el trazo más grueso para leerse a 34px. La elegida crece, gana un fondo suave y un borde de 2px, y se nombra junto al título.
+- **Quitar:** en tono `muted`; solo destaca al pedir confirmación.
+- **Confirmar:** lo que cambia muchos datos pregunta en un `<dialog>` al pie de la pantalla, con «Cancelar» a la izquierda.
+- **Barra inferior:** iconos propios de 24px, trazo de 1,8 y puntas redondas, sobre el texto de 12px.
+- **Síntomas:** píldoras; tres puntos marcan la intensidad. Quitar uno lo oculta: deja de ofrecerse, pero se ve y se puede cambiar en los días que lo tienen. Si su nombre se perdió con una versión anterior, es «Síntoma quitado».
 - **Guardar:** aparece flotando al haber cambios, y el pandito confirma.
+- **Dolor sin anotar:** tirador hueco y neutro, y lo dice con palabras. Un 0 es un dato; «sin anotar», no.
+- **Calendario:** el punto neutro y tenue de la esquina superior marca un día anotado sin sangrado ni síntomas. El punto de abajo es solo para síntomas.
+- **Borradores de otros días:** una sola línea discreta bajo la fecha, con el más reciente, cuántos más hay y su enlace para abrirlo.
+- **Días pasados:** la fase sale del ciclo de ese día y, si ya terminó, de lo que duró de verdad. En vez de la próxima menstruación, la tarjeta cuenta cuánto duró ese ciclo. Fuera de 21 a 35 días solo se nombra la menstruación, también en el ciclo actual si esa es su media: estimar la ovulación sería falsa precisión.
+- **Días de menstruación:** del inicio al último sangrado, con huecos de un solo día. Hoy y la tabla de Ciclos usan la misma cuenta.
+- **Ventana fértil:** solo en el ciclo actual, en Hoy y en el calendario. En ciclos terminados ya no orienta ninguna decisión, llenaría de verde los meses pasados y parecería un dato comprobado.
+- **Días futuros:** la estimación y una frase amable, sin formulario.
 - **Vacíos:** un pandito y una frase amable, nunca tarjetas huecas.
 
 ## Do's and Don'ts

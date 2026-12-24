@@ -1,7 +1,7 @@
 {
   "name": "Panda Rojo",
   "short_name": "Panda Rojo",
-  "description": "Registro rigoroso de tu ciclo, sin conexión.",
+  "description": "Registro riguroso de tu ciclo, sin conexión.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
