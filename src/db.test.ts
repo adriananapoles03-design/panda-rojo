@@ -105,16 +105,16 @@ describe('base local', () => {
 
     await deleteLog(old.date, database);
     await saveLog(newer, database);
-    expect(await restoreLog(old, database)).toBe(false);
+    expect(await restoreLog({ log: old, passed: [] }, database)).toBe(false);
     expect((await database.logs.get(old.date))?.notes).toBe('nuevo');
 
     await deleteLog(old.date, database);
     await importBackup(makeBackup([{ ...newer, notes: 'importado', updatedAt: 1 }], []), database);
-    expect(await restoreLog(old, database)).toBe(false);
+    expect(await restoreLog({ log: old, passed: [] }, database)).toBe(false);
     expect((await database.logs.get(old.date))?.notes).toBe('importado');
 
     await deleteLog(old.date, database);
-    expect(await restoreLog(old, database)).toBe(true);
+    expect(await restoreLog({ log: old, passed: [] }, database)).toBe(true);
     expect(await database.logs.get(old.date)).toEqual(old);
     await database.delete();
   });
@@ -135,7 +135,7 @@ describe('base local', () => {
     expect(saved.flow).toBeUndefined();
     expect(await raw(database)).toEqual([{ ...marked, updatedAt: saved.updatedAt }]);
     await deleteLog(unset.date, database);
-    await restoreLog(unset, database);
+    await restoreLog({ log: unset, passed: [] }, database);
     expect(await raw(database)).toEqual([marked]);
     await deleteLog(unset.date, database);
     await importBackup({ ...makeBackup([], []), logs: [unset] }, database);
@@ -158,14 +158,14 @@ describe('base local', () => {
     const database = createDb('test-fix');
     const day = { date: '2026-05-01', flow: 'light' as const, symptoms: [] };
     await saveLog(day, database);
-    await Promise.all([correct(day.date, { period: false }, database), saveLog({ ...day, pain: 4 }, database)]);
+    await Promise.all([correct([[day.date, { period: false }]], database), saveLog({ ...day, pain: 4 }, database)]);
     expect(await database.logs.get(day.date)).toMatchObject({ flow: 'light', pain: 4, period: false });
     await saveLog({ ...day, notes: 'algo' }, database);
     expect(await database.logs.get(day.date)).toMatchObject({ notes: 'algo', period: false });
     // Sin sangrado ya no hay nada que corregir.
     await saveLog({ ...day, flow: 'none' }, database);
     expect((await database.logs.get(day.date))?.period).toBeUndefined();
-    await correct('2020-01-01', { period: true }, database);
+    await correct([['2020-01-01', { period: true }]], database);
     expect(await database.logs.count()).toBe(1);
     await database.delete();
   });
@@ -173,10 +173,56 @@ describe('base local', () => {
   it('borrar y deshacer conserva la corrección', async () => {
     const database = createDb('test-fix-undo');
     await saveLog({ date: '2026-05-01', flow: 'light', symptoms: [] }, database);
-    await correct('2026-05-01', { period: false }, database);
+    await correct([['2026-05-01', { period: false }]], database);
     const gone = await deleteLog('2026-05-01', database);
     await restoreLog(gone!, database);
     expect((await database.logs.get('2026-05-01'))?.period).toBe(false);
+    await database.delete();
+  });
+
+  const three = ['2026-05-01', '2026-05-02', '2026-05-03'];
+  const denied = async (database: ReturnType<typeof createDb>) => (await database.logs.toArray()).filter((l) => l.period === false).map((l) => l.date);
+
+  it('al borrar el día corregido, la respuesta pasa al siguiente; deshacer revierte las dos cosas', async () => {
+    const database = createDb('test-carry');
+    for (const date of three) await saveLog({ date, flow: 'light', symptoms: [] }, database);
+    await correct([['2026-05-01', { period: false }]], database);
+    const gone = await deleteLog('2026-05-01', database);
+    expect(await denied(database)).toEqual(['2026-05-02']);
+    // Lo anotado después en ese día sigue.
+    await saveLog({ date: '2026-05-02', flow: 'heavy', symptoms: [], notes: 'nuevo' }, database);
+    expect(await restoreLog(gone!, database)).toBe(true);
+    expect(await denied(database)).toEqual(['2026-05-01']);
+    expect(await database.logs.get('2026-05-02')).toMatchObject({ flow: 'heavy', notes: 'nuevo' });
+
+    await saveLog({ date: '2026-05-01', flow: 'none', symptoms: [] }, database);
+    expect(await denied(database)).toEqual(['2026-05-02']);
+    await database.delete();
+  });
+
+  it('deshacer no pisa una respuesta más nueva', async () => {
+    const database = createDb('test-carry-late');
+    for (const date of three) await saveLog({ date, flow: 'light', symptoms: [] }, database);
+    await correct([['2026-05-01', { period: false }]], database);
+    const gone = await deleteLog('2026-05-01', database);
+    await correct([['2026-05-02', { period: true }]], database);
+    await restoreLog(gone!, database);
+    expect((await database.logs.get('2026-05-02'))?.period).toBe(true);
+    // Una regla elegida después, a menos de 10 días, manda sobre la que se devuelve.
+    await correct([['2026-05-01', { period: true }]], database);
+    const old = await deleteLog('2026-05-01', database);
+    await correct([['2026-05-03', { period: true }]], database);
+    await restoreLog(old!, database);
+    expect((await database.logs.toArray()).filter((l) => l.period).map((l) => l.date)).toEqual(['2026-05-03']);
+    await database.delete();
+  });
+
+  it('varias correcciones entran juntas o no entra ninguna', async () => {
+    const database = createDb('test-together');
+    for (const date of three) await saveLog({ date, flow: 'light', symptoms: [] }, database);
+    const bad = (() => 0) as never; // no se puede guardar
+    await expect(correct([['2026-05-01', { counts: false }], ['2026-05-02', { counts: bad }]], database)).rejects.toThrow();
+    expect((await database.logs.toArray()).some((l) => l.counts !== undefined)).toBe(false);
     await database.delete();
   });
 

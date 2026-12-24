@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { correct } from '../db';
 import { refresh } from '../hooks';
-import { cycleOf, doubtOn, MIN_CYCLE_DAYS, plural, type DayLog, type Fix, type Overview } from '../lib/cycle';
+import { cycleOf, doubtOn, longBefore, MIN_CYCLE_DAYS, plural, type DayLog, type Fix, type Overview } from '../lib/cycle';
 import { diffDays, shortDate } from '../lib/dates';
 import { Hoja, Opciones } from './Hoja';
 
@@ -24,18 +24,18 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
   // Lo que se ofrece se decide al abrir: así nada se mueve bajo el dedo al contestar.
   const [first] = useState(() => ({
     doubt: doubtOn(date, view),
+    long: longBefore(date, view),
     inside: inside ? inside.start : undefined,
     replaces: !cycle && before && diffDays(before.start, date) < MIN_CYCLE_DAYS ? before.start : undefined,
     length: cycle?.length,
-    last: before,
   }));
-  const last = first.doubt?.kind === 'long' ? view.cycles.find((c) => c.start === first.last?.start) : undefined;
+  const last = first.long ? view.cycles.find((c) => c.start === first.long!.start) : undefined;
   const part = first.inside ?? (inside ? inside.start : undefined);
   const changed = log?.period !== undefined || cycle?.said !== undefined || last?.said !== undefined;
 
   const fix = async (...changes: [string, Fix][]) => {
     try {
-      for (const [day, change] of changes) await correct(day, change);
+      await correct(changes);
       setError('');
     } catch {
       setError('No se pudo corregir. Todo sigue como estaba: prueba otra vez.');
@@ -50,7 +50,7 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
       )}
       {last && (
         <Opciones
-          legend={`El ciclo anterior duró ${last.length ?? first.doubt!.days} días. ¿Faltó anotar alguna regla?`}
+          legend={`El ciclo anterior duró ${last.length ?? first.long!.length} días. ¿Faltó anotar alguna regla?`}
           value={last.counts}
           onPick={(counts) => fix([last.start, { counts }])}
           options={[
@@ -84,7 +84,11 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
           type="button"
           class="btn"
           disabled={!changed}
-          onClick={() => fix([date, { period: undefined, counts: undefined }], ...(last ? [[last.start, { counts: undefined }] as [string, Fix]] : []))}
+          onClick={(e) => {
+            // Se apaga al terminar: el foco sigue dentro de la hoja.
+            e.currentTarget.closest('dialog')!.querySelector('h2')!.focus({ preventScroll: true });
+            fix([date, { period: undefined, counts: undefined }], ...(last ? [[last.start, { counts: undefined }] as [string, Fix]] : []));
+          }}
         >
           Restablecer
         </button>

@@ -1,6 +1,6 @@
 // Copia de seguridad: validación estricta antes de importar nada.
 import type { DayLog, Flow, Severity, SymptomEntry } from './cycle';
-import { isISODate } from './dates';
+import { addDays, isISODate, todayISO } from './dates';
 import { validPause, type Pause } from './pause';
 import type { Symptom } from './symptoms';
 
@@ -57,6 +57,7 @@ function validLog(x: unknown): x is DayLog {
     (l.notes === undefined || typeof l.notes === 'string') &&
     optionalBoolean(l.period) &&
     optionalBoolean(l.counts) &&
+    (l.instead === undefined || (Array.isArray(l.instead) && l.instead.every(isISODate))) &&
     typeof l.updatedAt === 'number'
   );
 }
@@ -76,7 +77,7 @@ function validSymptom(x: unknown): x is Symptom {
 const DAMAGED = 'Esta copia está dañada y no he importado nada. Prueba con otra.';
 
 /** Devuelve la copia validada o lanza un error que dice qué hacer. Nunca importa a medias. */
-export function parseBackup(text: string): Backup {
+export function parseBackup(text: string, today = todayISO()): Backup {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -97,6 +98,9 @@ export function parseBackup(text: string): Backup {
     pauses.every(validPause) &&
     pauses.filter((p) => !p.to).length < 2;
   if (!ok) throw new Error(DAMAGED);
+  // Un día de más es otro huso horario; más, un reloj mal puesto.
+  if (pauses.some((p) => p.from > addDays(today, 1) || (p.to ?? '') > addDays(today, 1)))
+    throw new Error('Esta copia trae una pausa con una fecha que aún no ha llegado y no he importado nada. Mira si la fecha de este dispositivo es la de hoy y prueba otra vez, o elige otra copia.');
   return { ...b, logs: b.logs.map(readLog), pauses };
 }
 

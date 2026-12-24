@@ -1,7 +1,7 @@
 // Base local en IndexedDB (Dexie). Todo se guarda en el dispositivo.
 import Dexie, { type Table } from 'dexie';
 import { readLog, writeLog, type Backup, type StoredLog } from './lib/backup';
-import { applyFix, isBleeding, type DayLog, type Fix } from './lib/cycle';
+import { applyFix, carryFix, clashes, fixOf, type DayLog, type Fix } from './lib/cycle';
 import { mergePauses, readPauses, type Pause } from './lib/pause';
 import { addByName, DEFAULT_SYMPTOMS, mergeSymptoms, restoreList, type Symptom } from './lib/symptoms';
 
@@ -94,44 +94,60 @@ export const importBackup = (backup: Backup, database: PandaDB = db) =>
     await database.symptoms.bulkPut(mergeSymptoms(await database.symptoms.toArray(), backup.symptoms));
   });
 
-/** Guarda lo anotado. Lo corregido a mano no viene del formulario: se conserva mientras siga habiendo sangrado. */
+/** Escribe unos registros y los deja pendientes de enviar. Va siempre dentro de una transacción. */
+async function putLogs(logs: DayLog[], database: PandaDB, updatedAt = Date.now()) {
+  await database.logs.bulkPut(logs.map((log) => writeLog({ ...log, updatedAt })));
+  await database.outbox.bulkPut(logs.map((log) => ({ date: log.date })));
+}
+
+/** Guarda lo anotado. Lo corregido a mano no viene del formulario: se conserva, o pasa a otro día del mismo sangrado. */
 export async function saveLog(log: Omit<DayLog, 'updatedAt'>, database: PandaDB = db): Promise<DayLog> {
   const full: DayLog = { ...log, updatedAt: Date.now() };
   await database.transaction('rw', database.logs, database.outbox, async () => {
-    const before = await database.logs.get(full.date);
-    if (before && isBleeding(full)) {
-      const { period, counts } = before;
-      if (period !== undefined) full.period = period;
-      if (counts !== undefined) full.counts = counts;
-    }
-    await database.logs.put(writeLog(full));
-    await database.outbox.put({ date: full.date });
+    await putLogs(carryFix(await database.logs.toArray(), full.date, full), database, full.updatedAt);
   });
   return full;
 }
 
-/** Corrige una regla o un ciclo sobre lo que haya guardado en este momento, sin tocar nada más del día. */
-export const correct = (date: string, change: Fix, database: PandaDB = db) =>
+/** Corrige reglas o ciclos sobre lo que haya guardado en este momento, sin tocar nada más. O entra todo, o nada. */
+export const correct = (changes: [date: string, change: Fix][], database: PandaDB = db) =>
   database.transaction('rw', database.logs, database.outbox, async () => {
-    const changed = applyFix(await database.logs.toArray(), date, change);
-    await database.logs.bulkPut(changed.map((log) => writeLog({ ...log, updatedAt: Date.now() })));
-    await database.outbox.bulkPut(changed.map((log) => ({ date: log.date })));
+    for (const [date, change] of changes) await putLogs(applyFix(await database.logs.toArray(), date, change), database);
   });
+
+/** Un día borrado y, si su corrección pasó a otros, cómo estaban y cómo quedaron. */
+export interface Deleted {
+  log: DayLog;
+  passed: { date: string; was: Fix; now: Fix }[];
+}
 
 /** Borra un día y devuelve lo que había, para poder deshacerlo. */
-export const deleteLog = (date: string, database: PandaDB = db) =>
+export const deleteLog = (date: string, database: PandaDB = db): Promise<Deleted | undefined> =>
   database.transaction('rw', database.logs, database.outbox, async () => {
-    const before = await database.logs.get(date);
+    const logs = await database.logs.toArray();
+    const log = logs.find((l) => l.date === date);
+    if (!log) return undefined;
+    const changed = carryFix(logs, date);
+    await putLogs(changed, database);
     await database.logs.delete(date);
     await database.outbox.delete(date);
-    return before;
+    return { log, passed: changed.map((l) => ({ date: l.date, was: fixOf(logs.find((x) => x.date === l.date)!), now: fixOf(l) })) };
   });
 
-/** Devuelve un registro borrado tal como estaba, también su hora. false si ese día ya tiene otro: ese manda. */
-export const restoreLog = (log: DayLog, database: PandaDB = db) =>
+/**
+ * Devuelve un registro borrado tal como estaba, también su hora, y con él la corrección que pasó a otro día. false si
+ * ese día ya tiene otro: ese manda. Lo que se haya corregido después tampoco se pisa.
+ */
+export const restoreLog = ({ log, passed }: Deleted, database: PandaDB = db) =>
   database.transaction('rw', database.logs, database.outbox, async () => {
     if (await database.logs.get(log.date)) return false;
-    await database.logs.put(writeLog(log));
+    const same = (a: Fix, b: Fix) => a.period === b.period && a.counts === b.counts && `${a.instead}` === `${b.instead}`;
+    for (const { date, was, now } of passed) {
+      const heir = await database.logs.get(date);
+      if (heir && same(fixOf(heir), now)) await putLogs([{ ...heir, ...was }], database);
+    }
+    const late = log.period && clashes(await database.logs.toArray(), log.date);
+    await database.logs.put(writeLog(late ? { ...log, period: undefined, instead: undefined } : log));
     await database.outbox.put({ date: log.date });
     return true;
   });

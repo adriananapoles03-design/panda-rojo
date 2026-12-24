@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
+import { db, deleteLog, loadPauses, restoreLog, saveLog, type Deleted } from '../db';
 import { getCare, makeCopy, protect, updateCare } from '../device';
 import { arrowKeys, refresh, useAsync, useConfirm } from '../hooks';
 import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
@@ -119,7 +119,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
   // En un día pasado la próxima menstruación no viene a cuento.
   const note = date < today && (pred || info.length) ? pastNote(info) : undefined;
   const future = date > today;
-  const [fixing, setFixing] = useState(false);
+  const [fixing, setFixing] = useState(''); // el día de la hoja abierta: no cambia aunque pase la medianoche
   const fix = future ? null : fixNote(current, view);
   // La estimación caducó: también al mirar un día futuro.
   const late = pred && info.late && today > pred.to;
@@ -208,7 +208,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
   const remove = async (text: string, unsaved?: Draft) => {
     if (removing.current) return;
     removing.current = true;
-    let before: DayLog | undefined;
+    let before: Deleted | undefined;
     try {
       before = await deleteLog(date);
     } catch {
@@ -218,7 +218,8 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
     }
     // Ya lo había borrado otra copia abierta de la app: basta con ponerse al día.
     if (!before) return refresh('logs');
-    const log = before;
+    const gone = before;
+    const { log } = gone;
     setDraftFor(date);
     setTyped(undefined);
     await refresh('logs');
@@ -226,7 +227,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
       text,
       tag: `borrado ${date}`,
       undo: async () => {
-        if (await restoreLog(log)) return recover(unsaved ?? toDraft(log), toDraft(undefined), log);
+        if (await restoreLog(gone)) return recover(unsaved ?? toDraft(log), toDraft(undefined), log);
         await refresh('logs');
         return `El ${shortDate(date)} ya tiene algo nuevo guardado y lo he dejado como está.`;
       },
@@ -269,13 +270,8 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
     timer.current = window.setTimeout(() => setStatus('idle'), 1800);
   };
 
-  // Van donde sobra sitio: bajo el pandito o, con retraso, junto a él.
-  const links = (
-    <>
-      <button class="link" onClick={onGuide}>¿Cómo lo calculo?</button>
-      {date === today && <button class="link" onClick={onPause}>{view.rest === 'paused' ? 'Cambiar en Ajustes' : 'Ahora no estimar'}</button>}
-    </>
-  );
+  // Va tras el sangrado, que es lo que más se toca, o tras la tarjeta si ese día no se anota.
+  const advice = late && <p class="card advice">{lateNote(pred, today)}</p>;
 
   const dateTitle = parseISO(date).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -296,17 +292,22 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
       )}
 
       <div class="card hero">
+        <Pandito mood={mood} size={128} />
         <div class="hero__text">
           <p class="phase">{view.rest === 'paused' ? 'Sin estimaciones por ahora' : phaseName(info.phase)}</p>
-          {info.cycleDay && <p class="muted">Día {info.cycleDay} del ciclo</p>}
-          {info.outside && <p class="muted">Sangrado fuera de la regla</p>}
-          {info.fertile && (
-            <>
-              <p class="pill pill--fertile">Ventana fértil estimada</p>
-              <p class="warn">Es una estimación por calendario: no sirve para evitar un embarazo.</p>
-            </>
+          {(info.cycleDay || info.outside) && (
+            <p class="muted">
+              {info.cycleDay && `Día ${info.cycleDay} del ciclo`}
+              {info.cycleDay && info.outside && <br />}
+              {info.outside && 'Sangrado fuera de la regla'}
+            </p>
           )}
-          {late ? links : note !== undefined ? (
+          {late ? (
+            <p class="hero__late">
+              La esperaba entre el {pred.from.slice(0, 7) === pred.to.slice(0, 7) ? parseISO(pred.from).getDate() : shortDate(pred.from)} y el{' '}
+              {shortDate(pred.to)}.
+            </p>
+          ) : note !== undefined ? (
             note && <p class="muted">{note}</p>
           ) : pred ? (
             <p class="muted">
@@ -320,19 +321,16 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
             <p class="muted">{waitText(view)}</p>
           )}
         </div>
-        <div class="hero__side">
-          <Pandito mood={mood} size={128} />
-          {!late && links}
-        </div>
-        {late && (
-          <p class="hero__late">
-            <strong>
-              La esperaba entre el {pred.from.slice(0, 7) === pred.to.slice(0, 7) ? parseISO(pred.from).getDate() : shortDate(pred.from)} y el{' '}
-              {shortDate(pred.to)}.
-            </strong>
-            {lateNote(pred, today)}
-          </p>
+        {info.fertile && (
+          <div class="hero__row">
+            <p class="pill pill--fertile">Ventana fértil estimada</p>
+            <p class="warn">Es una estimación por calendario: no sirve para evitar un embarazo.</p>
+          </div>
         )}
+        <div class="hero__row hero__links">
+          <button class="link" onClick={onGuide}>¿Cómo lo calculo?</button>
+          {date === today && <button class="link" onClick={onPause}>{view.rest === 'paused' ? 'Cambiar en Ajustes' : 'Ahora no estimar'}</button>}
+        </div>
       </div>
 
       {future && (
@@ -342,6 +340,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
             : 'Este día aún no ha llegado. Cuando llegue, aquí podrás anotar cómo te sientes.'}
         </p>
       )}
+      {future && !current && advice}
 
       {(!future || current) && (
         <>
@@ -364,10 +363,12 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
             {fix && (
               <p class="fix">
                 <span>{fix.text}</span>
-                <button class="link" onClick={() => setFixing(true)}>{fix.action}</button>
+                <button class="link" onClick={() => setFixing(date)}>{fix.action}</button>
               </p>
             )}
           </div>
+
+          {advice}
 
           <div class="card">
             <div class="field">
@@ -523,7 +524,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
           )}
 
           {!future && !fix && isBleeding(current) && (
-            <button class="btn btn--ghost delete" onClick={() => setFixing(true)}>
+            <button class="btn btn--ghost delete" onClick={() => setFixing(date)}>
               {cycleOf(date, view) ? 'Corregir esta regla' : '¿Es tu regla?'}
             </button>
           )}
@@ -579,7 +580,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
         </>
       )}
       {future && !current && <Aviso />}
-      {fixing && <Corregir key={date} date={date} logs={logs} view={view} back=".fix .link" onClose={() => setFixing(false)} />}
+      {fixing && <Corregir key={fixing} date={fixing} logs={logs} view={view} back=".fix .link" onClose={() => setFixing('')} />}
     </section>
   );
 }

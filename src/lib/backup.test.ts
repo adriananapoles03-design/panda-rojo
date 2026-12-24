@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeBackup, parseBackup, readLog } from './backup';
+import type { Pause } from './pause';
 
 const log = { date: '2026-01-05', flow: 'medium', symptoms: [{ id: 's-1', severity: 2 }], updatedAt: 1 };
 const DAMAGED = 'Esta copia está dañada y no he importado nada. Prueba con otra.';
@@ -81,7 +82,7 @@ describe('sangrado sin anotar en la copia', () => {
 });
 
 describe('correcciones y pausas en la copia', () => {
-  const fixed = { ...log, period: false, counts: true };
+  const fixed = { ...log, period: true, counts: true, instead: ['2026-01-04'] };
   const pauses = [{ from: '2026-01-01', to: '2026-02-01', reason: 'embarazo' as const }];
 
   it('van y vuelven', () => {
@@ -99,9 +100,19 @@ describe('correcciones y pausas en la copia', () => {
     expect(copy).toMatchObject({ app: 'Panda Rojo', version: 1, logs: [log], symptoms: [sym] });
   });
 
+  it('una pausa con fechas futuras no entra, y dice qué hacer', () => {
+    const copy = (p: Pause) => JSON.stringify(makeBackup([], [], [p]));
+    for (const p of [{ from: '2099-01-01' }, { from: '2026-01-01', to: '2099-01-01' }]) {
+      expect(() => parseBackup(copy(p), '2026-03-01')).toThrow(/Mira si la fecha de este dispositivo es la de hoy/);
+    }
+    // Hecha hoy en otro huso, puede ser de «mañana».
+    expect(parseBackup(copy({ from: '2026-03-02' }), '2026-03-01').pauses).toHaveLength(1);
+    expect(() => parseBackup(copy({ from: '2026-02-31', to: '2026-03-05' }), '2026-03-10')).toThrow(DAMAGED);
+  });
+
   it('rechaza una corrección o una pausa que no se entiende', () => {
     const copy = { app: 'Panda Rojo', version: 1, logs: [log], symptoms: [] };
-    for (const bad of [{ logs: [{ ...log, period: 'no' }] }, { logs: [{ ...log, counts: 1 }] }, { pauses: {} }, { pauses: [{ from: 'ayer' }] }, { pauses: [{ from: '2026-01-01', reason: 'x' }] }, { pauses: [{ from: '2026-01-01' }, { from: '2026-02-01' }] }]) {
+    for (const bad of [{ logs: [{ ...log, period: 'no' }] }, { logs: [{ ...log, counts: 1 }] }, { logs: [{ ...log, instead: ['ayer'] }] }, { logs: [{ ...log, instead: 'x' }] }, { pauses: {} }, { pauses: [{ from: 'ayer' }] }, { pauses: [{ from: '2026-01-01', reason: 'x' }] }, { pauses: [{ from: '2026-01-01' }, { from: '2026-02-01' }] }]) {
       expect(() => parseBackup(JSON.stringify({ ...copy, ...bad }))).toThrow(DAMAGED);
     }
   });

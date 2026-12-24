@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isISODate } from './dates';
 import { activePause, changePause, endPause, mergePauses, readPauses, restorePause, startPause, touches } from './pause';
 
 describe('pausar y volver', () => {
@@ -28,6 +29,12 @@ describe('pausar y volver', () => {
     expect(changePause(all, { from: '2026-01-15' }, '2026-03-02')[1].from).toBe('2026-01-15');
     for (const from of ['2026-03-03', '2025-05-01', '', '0002-01-01']) expect(changePause(all, { from }, '2026-03-02')).toEqual(all);
     expect(changePause([{ from: '2026-03-01', reason: 'otro' }], { reason: undefined }, '2026-03-02')).toEqual([{ from: '2026-03-01' }]);
+  });
+
+  it('una fecha que no existe no vale', () => {
+    for (const day of ['2026-02-31', '2026-13-01', '2025-02-29']) expect(isISODate(day)).toBe(false);
+    expect(isISODate('2028-02-29')).toBe(true);
+    expect(readPauses([{ from: '2026-02-31' }])).toEqual([]);
   });
 
   it('devolver una quitada no pisa otra más nueva', () => {
