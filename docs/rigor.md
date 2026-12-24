@@ -13,6 +13,7 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 | Ciclo mínimo (`MIN_CYCLE_DAYS`) | 10 días desde el inicio anterior: se abre otro desde el día 11 | Un estudio grande descarta los ciclos de menos de 10 días [17]. | Convención de estudio, no límite clínico. |
 | Sangrado que vuelve tras 2 días o más sin regla (`REJOIN_DAYS`) | Hasta el día 7, es la misma menstruación. Del 8 al 10, ni abre ciclo ni la alarga, y tampoco los días que le sigan: se ve en el calendario y Hoy dice «Sangrado fuera de la regla». | Sumarlo todo alargaría reglas de 4 o 5 días hasta 9 o 10; abrir ciclo daría ciclos imposibles. | **El corte en 7 es decisión nuestra.** La definición de [15] cortaría la regla en cuanto hay dos días seguidos sin sangrado. |
 | Duración de la menstruación (`periodLength`) | Del inicio al último sangrado que le pertenece, contando los huecos. Si sangra sin parar, o con días secos sueltos, es la misma. | Es la misma cuenta en fase, tabla y calendario: todo sale de `periods`. | **Decisión nuestra.** |
+| Sangrado sin anotar (`flow` sin valor) | No es «Ninguno», y se guarda, se copia y se ve aparte. En las cuentas vale como un día sin registro: ni abre ciclo ni lo alarga. Si cae dentro de una regla, el historial lo marca con un asterisco (`hasUnnoted`). | Que no se anote no quiere decir que no hubiera. | **Decisión nuestra.** Antes «Ninguno» venía elegido: en los días guardados entonces no se puede saber si fue una respuesta. |
 | Ciclo habitual (`isUsual`) | 21 a 35 días, «lo habitual en adultas», nunca «normal» | ACOG y NHS [3][5]. FIGO usa 24 a 38 [1]. | Las fuentes discrepan. |
 
 ## Predicción (`predictNext`)
@@ -46,14 +47,14 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 | Sueño y dolor: datos mínimos | 30 días con los dos | Con 10 días y el umbral de antes, el 39 % de los datos al azar daba una relación (simulado). | **Decisión nuestra.** |
 | Sueño y dolor: cuándo se afirma | El intervalo del 95 % de r (Fisher) no incluye el 0 y \|r\| ≥ 0,3. Sin «fuerte» ni «moderada». | Una relación mínima, aunque sea estable, no ayuda a nadie. Casi todos los estudios sobre sueño y regla son transversales [22]. | El 0,3 es **decisión nuestra**. |
 | Días seguidos | Valen por menos: `n / (1 + 2·Σ (1 − k/n)·aₖ·bₖ)`, con `k` de 1 a 14 días y `aₖ`, `bₖ` el parecido de cada registro consigo mismo `k` días después | Los datos diarios de una persona se parecen de un día a otro [23]. | Que hay que corregirlo, [23]. La fórmula es estadística general y **no hemos abierto una fuente que la respalde**; está comprobada con simulación. |
-| Medicación | Hechos: días y dolor medio de esos días, con 3 o más anotados. Nunca se compara con los demás días. | Se toma porque duele: la comparación haría parecer que empeora el dolor. Los antiinflamatorios alivian más que el placebo [21]. | El mínimo de 3 es **decisión nuestra**. |
+| Medicación | Hechos: días y dolor medio de esos días, con 3 o más anotados. Nunca se compara con los demás días. | Los nombres que solo cambian en mayúsculas, acentos o espacios son el mismo. Se toma porque duele: la comparación haría parecer que empeora el dolor. Los antiinflamatorios alivian más que el placebo [21]. | El mínimo de 3 es **decisión nuestra**. |
 
 ## Lo que se anota
 
 | Dato | Escala | Respaldo |
 |---|---|---|
 | Dolor | 0 a 10, «el peor de hoy» | Válida para el dolor de regla [19][20]. |
-| Sangrado | 4 niveles, como diario | No se deducen mililitros: hasta las cartas pictóricas fallan bastante [24]. |
+| Sangrado | 4 niveles, «Ninguno» o sin anotar, como diario | No se deducen mililitros: hasta las cartas pictóricas fallan bastante [24]. |
 | Síntomas, ánimo y energía | 1 a 3 y 1 a 5 | **Decisión nuestra.** No se suman ni se puntúan. |
 
 ## Comprobar con simulación

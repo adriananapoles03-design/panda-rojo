@@ -1,9 +1,10 @@
 // Borradores: cambios de un día que aún no se han guardado.
 import { FLOWS, inRange, isISODate, validSymptomEntry } from './backup';
 import type { DayLog, Flow, SymptomEntry } from './cycle';
+import { splitMedication } from './medication';
 
 export interface Draft {
-  flow: Flow;
+  flow?: Flow; // sin valor: sin anotar
   pain?: number;
   energy?: number;
   mood?: number;
@@ -16,7 +17,7 @@ export interface Draft {
 /** El orden de los campos es siempre el mismo: sameDraft depende de ello. */
 export function toDraft(log: DayLog | undefined): Draft {
   return {
-    flow: log?.flow ?? 'none',
+    flow: log?.flow,
     pain: log?.pain,
     energy: log?.energy,
     mood: log?.mood,
@@ -25,6 +26,13 @@ export function toDraft(log: DayLog | undefined): Draft {
     medication: (log?.medication ?? []).join(', '),
     notes: log?.notes ?? '',
   };
+}
+
+/** El registro que sale de un borrador, o nada si no hay nada anotado. */
+export function draftToLog(date: string, { medication, notes, ...rest }: Draft): Omit<DayLog, 'updatedAt'> | null {
+  const taken = splitMedication(medication);
+  const log = { date, ...rest, medication: taken.length ? taken : undefined, notes: notes.trim() || undefined };
+  return sameDraft(toDraft(log as DayLog), toDraft(undefined)) ? null : log;
 }
 
 export const sameDraft = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
@@ -44,7 +52,7 @@ export function parseDrafts(text: string | null): Map<string, Draft> {
     if (!isISODate(date) || !d) continue;
     const scale = (v: unknown, min: number, max: number) => (inRange(v, min, max) ? (v as number) : undefined);
     drafts.set(date, {
-      flow: FLOWS.includes(d.flow) ? d.flow : 'none',
+      flow: FLOWS.includes(d.flow) ? d.flow : undefined,
       pain: scale(d.pain, 0, 10),
       energy: scale(d.energy, 1, 5),
       mood: scale(d.mood, 1, 5),

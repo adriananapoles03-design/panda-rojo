@@ -4,6 +4,7 @@ import {
   basisText,
   counted,
   cycleLengths,
+  hasUnnoted,
   isOutside,
   lateNote,
   likelyMissed,
@@ -49,6 +50,27 @@ describe('fechas', () => {
 
   it('ida y vuelta con Date conserva la fecha', () => {
     expect(toISO(parseISO('2026-12-31'))).toBe('2026-12-31');
+  });
+});
+
+describe('sangrado sin anotar', () => {
+  const pain = (date: string): DayLog => ({ date, pain: 3, symptoms: [], updatedAt: 0 });
+  const regular = ['2026-01-05', '2026-02-02', '2026-03-02'].flatMap((s) => bleed(s, 5));
+
+  it('no es sangrado ni mueve ninguna cuenta: vale lo mismo que un día sin registro', () => {
+    const logs = [...regular, pain('2026-01-20'), pain('2026-03-10')];
+    expect(periods(logs)).toEqual(periods(regular));
+    const starts = periodStarts(regular);
+    expect(phaseOn('2026-01-20', logs, starts, null)).toEqual(phaseOn('2026-01-20', regular, starts, null));
+    expect(isOutside('2026-01-20', logs)).toBe(false);
+  });
+
+  it('dentro de una regla se distingue del día sin sangrado', () => {
+    const gap = [...bleed('2026-01-05', 2), ...bleed('2026-01-08', 1)]; // falta el día 3
+    expect(hasUnnoted(gap, '2026-01-05')).toBe(true);
+    expect(hasUnnoted([...gap, pain('2026-01-07')], '2026-01-05')).toBe(true);
+    expect(hasUnnoted([...gap, ...bleed('2026-01-07', 1, 'none')], '2026-01-05')).toBe(false);
+    expect(hasUnnoted(regular, '2026-02-02')).toBe(false);
   });
 });
 

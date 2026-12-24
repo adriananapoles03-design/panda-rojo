@@ -1,6 +1,6 @@
 // Base local en IndexedDB (Dexie). Todo se guarda en el dispositivo.
 import Dexie, { type Table } from 'dexie';
-import type { Backup } from './lib/backup';
+import { readLog, type Backup } from './lib/backup';
 import type { DayLog } from './lib/cycle';
 import { addByName, DEFAULT_SYMPTOMS, mergeSymptoms, restoreList, type Symptom } from './lib/symptoms';
 
@@ -32,6 +32,8 @@ export class PandaDB extends Dexie {
       outbox: 'date',
       meta: 'key',
     });
+    // Una copia nueva importada con la versión anterior deja aquí la marca de «sin anotar».
+    this.logs.hook('reading', (log) => log && readLog(log));
   }
 }
 
@@ -48,8 +50,15 @@ export async function seedSymptoms(database: PandaDB = db): Promise<void> {
   }
 }
 
-/** Deja de ofrecer un síntoma, sin borrarlo. */
-export const hideSymptom = (id: string, database: PandaDB = db) => database.symptoms.update(id, { hidden: true });
+/** Deja de ofrecer un síntoma, sin borrarlo. Devuelve cómo estaba, para poder deshacerlo. */
+export const hideSymptom = (id: string, database: PandaDB = db) =>
+  database.transaction('rw', database.symptoms, async () => {
+    const before = await database.symptoms.get(id);
+    await database.symptoms.update(id, { hidden: true });
+    return before;
+  });
+
+export const restoreSymptom = (symptom: Symptom, database: PandaDB = db) => database.symptoms.put(symptom);
 
 export const addSymptom = (name: string, database: PandaDB = db) =>
   database.transaction('rw', database.symptoms, async () => {
@@ -77,3 +86,19 @@ export async function saveLog(log: Omit<DayLog, 'updatedAt'>, database: PandaDB 
   });
   return full;
 }
+
+/** Borra un día y devuelve lo que había, para poder deshacerlo. */
+export const deleteLog = (date: string, database: PandaDB = db) =>
+  database.transaction('rw', database.logs, database.outbox, async () => {
+    const before = await database.logs.get(date);
+    await database.logs.delete(date);
+    await database.outbox.delete(date);
+    return before;
+  });
+
+/** Devuelve un registro borrado tal como estaba, también su hora. */
+export const restoreLog = (log: DayLog, database: PandaDB = db) =>
+  database.transaction('rw', database.logs, database.outbox, async () => {
+    await database.logs.put(log);
+    await database.outbox.put({ date: log.date });
+  });

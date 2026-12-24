@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayLog } from './cycle';
-import { keepDraft, parseDrafts, pendingDrafts, sameDraft, stringifyDrafts, toDraft, withDraft } from './drafts';
+import { draftToLog, keepDraft, parseDrafts, pendingDrafts, sameDraft, stringifyDrafts, toDraft, withDraft } from './drafts';
 
 const log = (date: string, extra: Partial<DayLog> = {}): DayLog => ({ date, flow: 'none', symptoms: [], updatedAt: 0, ...extra });
 
@@ -44,6 +44,29 @@ describe('borradores', () => {
     expect(keepDraft(sent, sent, saved)).toBeUndefined();
     expect(keepDraft(toDraft(saved), sent, saved)).toBeUndefined();
     expect(keepDraft(undefined, sent, saved)).toBeUndefined();
+  });
+
+  it('un día nuevo empieza sin sangrado anotado, y «Ninguno» es una elección', () => {
+    expect(toDraft(undefined).flow).toBeUndefined();
+    expect(toDraft(log('2026-12-22')).flow).toBe('none');
+    const none = { ...toDraft(undefined), flow: 'none' as const };
+    expect(sameDraft(toDraft(undefined), none)).toBe(false);
+    expect(parseDrafts(stringifyDrafts(new Map([['2026-12-22', none]]))).get('2026-12-22')!.flow).toBe('none');
+    expect(parseDrafts('{"2026-12-22":{"pain":3}}').get('2026-12-22')!.flow).toBeUndefined();
+  });
+
+  it('de un borrador sale el registro, sin huecos ni nombres repetidos', () => {
+    const draft = { ...toDraft(undefined), pain: 0, medication: ' Ibuprofeno, ,ibuprofeno', notes: '  ' };
+    expect(draftToLog('2026-12-22', draft)).toEqual({ date: '2026-12-22', pain: 0, symptoms: [], medication: ['Ibuprofeno'] });
+  });
+
+  it('sin nada anotado no hay registro; «Ninguno» o un dolor de 0 sí son algo', () => {
+    const empty = toDraft(undefined);
+    expect(draftToLog('2026-12-22', empty)).toBeNull();
+    expect(draftToLog('2026-12-22', { ...empty, notes: ' ', medication: ' , ' })).toBeNull();
+    expect(draftToLog('2026-12-22', { ...empty, flow: 'none' })).not.toBeNull();
+    expect(draftToLog('2026-12-22', { ...empty, pain: 0 })).not.toBeNull();
+    expect(draftToLog('2026-12-22', { ...empty, sleepHours: 0 })).not.toBeNull();
   });
 
   it('avisa solo de los que cambian algo y se pueden abrir', () => {
