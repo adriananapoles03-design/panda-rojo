@@ -48,3 +48,6 @@ Parte de una evaluación de diseño de 31/40. Tres PR: el pandito te escucha, m�
 40. **Un día que quedaría fuera de la regla no se anota,** y se avisa antes de guardar: sería un sangrado suelto que ella no ha dicho.
 41. **Con cambios sin guardar, el aviso de otra cosa se lee cuatro segundos en la franja.** Su «Deshacer» sigue esperando: no cabe junto a Descartar y Guardar.
 42. **Si otra ventana guarda un día, el borrador de esta parte de lo nuevo** y conserva solo lo que ella cambió aquí.
+43. **El consejo no depende de la predicción.** Desde 45 días tras la última regla anotada se ve siempre, salvo en pausa. A quien tiene ciclos más largos le saldrá en cada uno: es preferible a callar cuando de verdad falta.
+44. **Las ventanas comparten los borradores al momento.** Lo que se escribe en una aparece en la otra, y antes de escribir se relee: la última no borra lo que no ha visto. Completa la 42.
+45. **Confirmar un ciclo vale para ese ciclo.** Si luego se añade una regla en medio, el trozo vuelve a preguntarse. Deshacer devuelve la confirmación. «No contar» sí se mantiene.
