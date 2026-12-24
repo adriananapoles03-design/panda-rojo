@@ -467,12 +467,13 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
       {(!future || current) && (
         <>
           <div class="card">
-            <h2 class="h2">Sangrado{(!draft.flow || draft.flow === 'some') && <span class="unset"> · {!draft.flow ? 'sin anotar' : info.outside ? 'sin detallar' : 'regla, sin detallar'}</span>}</h2>
+            <h2 class="h2">Sangrado{/* Al elegir se oculta sin quitarse: con la letra grande ocupa un renglón, y los botones subirían bajo el dedo. */}<span class={`unset ${picked ? 'unset--off' : ''}`}> · {draft.flow !== 'some' ? 'sin anotar' : info.outside ? 'sin detallar' : 'regla, sin detallar'}</span></h2>
             <div class="segmented" role="radiogroup" aria-label="Sangrado" onKeyDown={arrowKeys}>
               {FLOWS.map((f) => (
                 <button
                   key={f.value}
                   class={`seg ${draft.flow === f.value ? `is-on flow--${f.value}` : ''}`}
+                  data-label={f.label}
                   role="radio"
                   aria-checked={draft.flow === f.value}
                   tabIndex={f.value === (picked ?? 'none') ? 0 : -1}

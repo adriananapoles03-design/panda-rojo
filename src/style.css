@@ -155,8 +155,10 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 /* Tres y dos; con la letra grande, los que quepan. */
 .segmented { display: flex; flex-wrap: wrap; gap: 8px; }
 .seg { flex: 1 0 30%; border: 1px solid var(--line); background: var(--field); border-radius: 12px; padding: 10px 2px; font-size: 0.875rem; cursor: pointer; }
-/* Borde de tinta: «Medio» y Guardar casi comparten color. */
-.seg.is-on { border: 2px solid var(--ink); font-weight: 600; }
+/* Reserva el ancho de la negrita: al elegir, los botones no se recolocan. */
+.seg::after { content: attr(data-label); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
+/* Borde de tinta: «Medio» y Guardar casi comparten color. La mitad va por dentro, para no cambiar de medida. */
+.seg.is-on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
 
 /* En los móviles pequeños, que el sangrado se vea entero al abrir. */
 @media (max-width: 379px) {
@@ -201,6 +203,7 @@ summary { padding: 12px 0; color: var(--accent); font-size: 0.875rem; line-heigh
 .field > span, .field > label { font-size: 0.875rem; color: var(--muted); }
 .field__head { display: flex; justify-content: space-between; line-height: 1.43; }
 .unset { font-size: 0.875rem; font-weight: 400; color: var(--muted); }
+.unset--off { visibility: hidden; }
 /* 44px de zona táctil sin mover el control de abajo. */
 .field__head .link { margin-top: -24px; padding: 24px 0 0 16px; line-height: inherit; color: var(--muted); }
 .field--row { display: flex; flex-wrap: wrap; align-items: center; }
@@ -335,7 +338,7 @@ textarea { resize: vertical; }
 
 /* Sangrado: una sola escala para botones, calendario y leyenda. De día se oscurece y de noche gana luz. */
 .flow--none { background: var(--line); }
-.flow--none.is-on { border-color: var(--muted); }
+.flow--none.is-on { border-color: var(--muted); box-shadow: inset 0 0 0 1px var(--muted); }
 .flow--spotting { background: var(--flow-1); }
 /* Regla sin detallar: a rayas, que no es ningún escalón de la escala. */
 .flow--some { background: repeating-linear-gradient(135deg, var(--flow-1) 0 5px, var(--flow-2) 5px 8px); }
