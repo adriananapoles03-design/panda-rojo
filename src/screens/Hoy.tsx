@@ -114,6 +114,10 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     for (const b of all) if (was.has(b)) b.style.minHeight = `${was.get(b)!.height}px`;
     const first = all.slice(1).find((b) => (was.get(b)?.top ?? -1) >= 0);
     if (first) scrollBy(0, first.getBoundingClientRect().top - was.get(first)!.top);
+    // Lo que aun así se ha movido no recibe toques un momento: iban a lo que había antes en ese sitio.
+    const moved = all.filter((b) => was.has(b) && Math.abs(b.getBoundingClientRect().top - was.get(b)!.top) > 1);
+    for (const b of moved) b.style.pointerEvents = 'none';
+    setTimeout(() => moved.forEach((b) => (b.style.pointerEvents = '')), 350);
   }, [logs]);
   /** La franja deja de hablar de lo que se guardó. */
   const hush = () => {
