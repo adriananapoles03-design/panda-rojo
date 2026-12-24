@@ -93,6 +93,10 @@ describe('borradores', () => {
       });
     });
 
+    it('la misma nota escrita otra vez no se duplica', () => {
+      expect(mergeDraft(rich, { ...empty, notes: 'importante ' }, empty).notes).toBe('importante');
+    });
+
     it('tras descartar, compara con lo guardado: también cuenta lo que se quitó', () => {
       const discarded = { ...rich, energy: 4, notes: 'importante y más' };
       const after = { ...rich, pain: undefined, symptoms: [], medication: '' };

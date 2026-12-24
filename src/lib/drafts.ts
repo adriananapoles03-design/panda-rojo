@@ -46,7 +46,9 @@ export function mergeDraft(base: Draft, after: Draft, from: Draft): Draft {
   const ids = [...new Set([...base.symptoms, ...after.symptoms].map((s) => s.id))];
   const gone = splitMedication(from.medication).filter((m) => !hasMedication(after.medication, m));
   const added = splitMedication(after.medication).filter((m) => !hasMedication(from.medication, m));
-  const keepsBoth = after.notes !== from.notes && after.notes && base.notes && base.notes !== from.notes;
+  const written = after.notes !== from.notes && after.notes.trim();
+  const notes = !written || !base.notes || base.notes === from.notes ? pick('notes')
+    : written === base.notes.trim() ? base.notes : `${base.notes}\n${after.notes}`;
   return {
     flow: pick('flow'),
     pain: pick('pain'),
@@ -60,7 +62,7 @@ export function mergeDraft(base: Draft, after: Draft, from: Draft): Draft {
     medication: gone.length || added.length
       ? splitMedication([...splitMedication(base.medication).filter((m) => !hasMedication(gone.join(), m)), ...added].join()).join(', ')
       : base.medication,
-    notes: keepsBoth ? `${base.notes}\n${after.notes}` : pick('notes'),
+    notes,
   };
 }
 
