@@ -154,7 +154,8 @@ Todo redondeado, y más cuanto más grande: celda 10px, control 12px, botón 14p
 - **Dolor sin anotar:** tirador hueco y neutro, y lo dice con palabras. Un 0 es un dato; «sin anotar», no.
 - **Calendario:** el punto neutro y tenue de la esquina superior marca un día anotado sin sangrado ni síntomas. El punto de abajo es solo para síntomas.
 - **Borradores de otros días:** una sola línea discreta bajo la fecha, con el más reciente, cuántos más hay y su enlace para abrirlo.
-- **Días pasados:** la fase sale del ciclo de ese día y, si ya terminó, de lo que duró de verdad. En vez de la próxima menstruación, la tarjeta cuenta cuánto duró ese ciclo. Fuera de 21 a 35 días solo se nombra la menstruación: estimar la ovulación sería falsa precisión.
+- **Días pasados:** la fase sale del ciclo de ese día y, si ya terminó, de lo que duró de verdad. En vez de la próxima menstruación, la tarjeta cuenta cuánto duró ese ciclo. Fuera de 21 a 35 días solo se nombra la menstruación, también en el ciclo actual si esa es su media: estimar la ovulación sería falsa precisión.
+- **Días de menstruación:** del inicio al último sangrado, con huecos de un solo día. Hoy y la tabla de Ciclos usan la misma cuenta.
 - **Ventana fértil:** solo en el ciclo actual, en Hoy y en el calendario. En ciclos terminados ya no orienta ninguna decisión, llenaría de verde los meses pasados y parecería un dato comprobado.
 - **Días futuros:** la estimación y una frase amable, sin formulario.
 - **Vacíos:** un pandito y una frase amable, nunca tarjetas huecas.

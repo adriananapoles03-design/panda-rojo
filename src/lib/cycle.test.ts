@@ -7,6 +7,7 @@ import {
   periodStarts,
   phaseFor,
   phaseOn,
+  plural,
   predictNext,
   stdDev,
   untilToday,
@@ -256,6 +257,75 @@ describe('phaseOn', () => {
     expect(at('2026-04-10', ['2026-03-16', '2026-04-13'])).toMatchObject({ cycleDay: 26, length: 28 });
     expect(at('2026-11-08', ['2026-10-12', '2026-11-09'])).toMatchObject({ cycleDay: 28, length: 28 });
     expect(at('2026-09-07', ['2026-08-24', '2026-09-21'])).toMatchObject({ cycleDay: 15, length: 28 });
+  });
+});
+
+describe('días de menstruación', () => {
+  const days = (...ns: number[]) => ns.flatMap((n) => bleed(addDays('2026-01-05', n - 1), 1));
+  const next = bleed('2026-02-02', 5); // cierra el ciclo a los 28 días
+  /** Días de la tabla y último día con fase menstrual, con el ciclo abierto o cerrado. */
+  const both = (ns: number[], closed: boolean) => {
+    const before = closed ? [] : bleed('2025-12-08', 5);
+    const logs = [...before, ...days(...ns), ...(closed ? next : [])];
+    const starts = periodStarts(logs);
+    const phases = Array.from({ length: 12 }, (_, i) => phaseOn(addDays('2026-01-05', i), logs, starts, predictNext(starts)).phase);
+    return [periodLength(logs, '2026-01-05'), phases.lastIndexOf('menstrual') + 1, phases.filter((p) => p === 'menstrual').length];
+  };
+
+  it('un día suelto sin sangrado no la corta, ni en la tabla ni en la fase', () => {
+    expect(both([1, 2, 3, 4, 5, 7], true)).toEqual([7, 7, 7]);
+    expect(both([1, 2, 3, 4, 5, 7], false)).toEqual([7, 7, 7]);
+  });
+
+  it('dos días sin sangrado la terminan, y lo siguiente es otro inicio', () => {
+    const logs = days(1, 2, 3, 4, 5, 8);
+    expect(periodLength(logs, '2026-01-05')).toBe(5);
+    expect(periodStarts(logs)).toEqual(['2026-01-05', '2026-01-12']);
+  });
+
+  it('un manchado a mitad de ciclo no la alarga', () => {
+    expect(periodLength(days(1, 2, 3, 4, 5, 14), '2026-01-05')).toBe(5);
+    expect(both([1, 2, 3, 4, 5, 14], true)).toEqual([5, 5, 5]);
+  });
+
+  it('entre un inicio y el siguiente, todo el sangrado cae dentro de la menstruación', () => {
+    // Todas las combinaciones de 10 días: periodStarts y periodLength agrupan igual.
+    for (let mask = 1; mask < 1024; mask++) {
+      const logs = days(...Array.from({ length: 10 }, (_, i) => i + 1).filter((n) => mask & (1 << (n - 1))));
+      const grouped = periodStarts(logs).flatMap((s) => {
+        const end = addDays(s, periodLength(logs, s));
+        return logs.filter((l) => l.date >= s && l.date < end);
+      });
+      expect(grouped).toEqual(logs);
+    }
+  });
+});
+
+describe('ciclo actual con una media fuera de 21 a 35 días', () => {
+  it.each([11, 20, 36, 60])('con %i días de media solo nombra la menstruación', (length) => {
+    const starts = ['2026-01-05', addDays('2026-01-05', length)];
+    const pred = predictNext(starts)!;
+    expect(pred.expected).toBe(addDays(starts[1], length));
+    for (let i = 0; i < length; i++) {
+      expect(phaseFor(addDays(starts[1], i), pred, 3)).toMatchObject({
+        phase: i < 3 ? 'menstrual' : 'sin estimar',
+        cycleDay: i + 1,
+        fertile: false,
+        ovulationDay: null,
+      });
+    }
+  });
+
+  it.each([21, 35])('con %i días sí estima', (length) => {
+    const starts = ['2026-01-05', addDays('2026-01-05', length)];
+    expect(phaseFor(addDays(starts[1], length - 15), predictNext(starts), 3)).toMatchObject({ phase: 'ovulatoria', fertile: true });
+  });
+});
+
+describe('plural', () => {
+  it('distingue uno de varios', () => {
+    expect(plural(1, 'día')).toBe('1 día');
+    expect(plural(5, 'ciclo')).toBe('5 ciclos');
   });
 });
 

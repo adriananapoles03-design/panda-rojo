@@ -52,11 +52,14 @@ export function periodStarts(logs: DayLog[]): string[] {
   return starts;
 }
 
-/** Días seguidos de sangrado desde una fecha de inicio. */
+/**
+ * Días de menstruación: del inicio al último sangrado, contando los huecos de un solo día.
+ * La cortan los mismos días sin sangrado con los que periodStarts abre otro ciclo.
+ */
 export function periodLength(logs: DayLog[], start: string): number {
   const set = new Set(logs.filter(isBleeding).map((l) => l.date));
   let n = 0;
-  while (set.has(addDays(start, n))) n++;
+  for (let i = 0; i < n + MIN_GAP_DAYS; i++) if (set.has(addDays(start, i))) n = i + 1;
   return n;
 }
 
@@ -79,6 +82,9 @@ export function stdDev(xs: number[]): number {
   const m = mean(xs);
   return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1));
 }
+
+/** «1 día», «5 días». */
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Cuánto varían los ciclos, con palabras. Hacen falta al menos dos. */
 export function variationText(lengths: number[]): string | null {
@@ -143,6 +149,8 @@ const ovulationOffset = (cycleLen: number) => cycleLen - LUTEAL_DAYS - 1;
 
 /** Fase tras la menstruación, a `k` días del inicio. */
 function phaseAt(k: number, cycleLen: number): CyclePhase {
+  // Fuera de lo habitual, contar 14 días hacia atrás no es de fiar: mejor no decir fase.
+  if (!isUsual(cycleLen)) return 'sin estimar';
   const ov = ovulationOffset(cycleLen);
   return k < ov - 1 ? 'folicular' : k <= ov + 1 ? 'ovulatoria' : 'lútea';
 }
@@ -154,8 +162,9 @@ export function phaseFor(date: string, pred: Prediction | null, lastPeriodLen: n
   if (k < 0) return UNKNOWN;
   const cycleLen = Math.round(pred.meanLength);
   const ovOffset = ovulationOffset(cycleLen);
-  const ovulationDay = addDays(pred.lastStart, ovOffset);
-  const fertile = k >= ovOffset - 5 && k <= ovOffset + 1;
+  const usual = isUsual(cycleLen);
+  const ovulationDay = usual ? addDays(pred.lastStart, ovOffset) : null;
+  const fertile = usual && k >= ovOffset - 5 && k <= ovOffset + 1;
   const cycleDay = k + 1;
   let phase: CyclePhase;
   if (k < lastPeriodLen) phase = 'menstrual';
@@ -173,13 +182,9 @@ export function phaseOn(date: string, logs: DayLog[], starts: string[], pred: Pr
   const i = starts.findIndex((s) => s > date);
   if (i < 0) return phaseFor(date, pred, pred ? periodLength(logs, pred.lastStart) : 0);
   if (i === 0) return UNKNOWN;
-  const next = starts[i];
-  const length = diffDays(starts[i - 1], next);
+  const length = diffDays(starts[i - 1], starts[i]);
   const k = diffDays(starts[i - 1], date);
-  // Todo el sangrado de un ciclo es de su menstruación: tras dos días sin él habría empezado otro.
-  const menstrual = logs.some((l) => isBleeding(l) && l.date >= date && l.date < next);
-  // Fuera de lo habitual, contar 14 días hacia atrás no es de fiar: mejor no decir fase.
-  const phase = menstrual ? 'menstrual' : isUsual(length) ? phaseAt(k, length) : 'sin estimar';
+  const phase = k < periodLength(logs, starts[i - 1]) ? 'menstrual' : phaseAt(k, length);
   return { ...UNKNOWN, phase, cycleDay: k + 1, length };
 }
 

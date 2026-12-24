@@ -6,6 +6,7 @@ import {
   pastNote,
   periodStarts,
   phaseOn,
+  plural,
   predictNext,
   untilToday,
   type DayLog,
@@ -210,7 +211,7 @@ export function Hoy({ date, today, onDate }: Props) {
               <br />
               <strong class="nowrap">{shortDate(pred.from)} – {shortDate(pred.to)}</strong>
               <br />
-              Confianza {pred.confidence} · <span class="nowrap">{pred.cyclesUsed} ciclos</span>
+              Confianza {pred.confidence} · <span class="nowrap">{plural(pred.cyclesUsed, 'ciclo')}</span>
             </p>
           ) : (
             <p class="muted">

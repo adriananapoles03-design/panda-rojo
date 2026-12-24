@@ -25,6 +25,24 @@ describe('symptomsFor', () => {
   });
 });
 
+describe('nombres repetidos en un mismo día', () => {
+  const twin = { ...own, id: 'c-2', name: 'migrana' };
+
+  it('no ofrece uno visible si el día ya tiene otro con el mismo nombre', () => {
+    const shown = symptomsFor([...DEFAULT_SYMPTOMS, { ...own, hidden: true }, twin], ['c-1']);
+    expect(shown.filter((s) => s.name.startsWith('Migr') || s.name === 'migrana').map((s) => s.id)).toEqual(['c-1']);
+    // También con uno de fábrica que una versión anterior borró.
+    const lost = [...DEFAULT_SYMPTOMS.slice(1), { ...own, name: 'Cólicos' }];
+    expect(names(symptomsFor(lost, ['s-1'])).filter((n) => n === 'Cólicos')).toHaveLength(1);
+  });
+
+  it('si el día tiene los dos, se ven los dos; y en otro día se ofrece el visible', () => {
+    const both = [{ ...own, hidden: true }, twin];
+    expect(symptomsFor(both, ['c-1', 'c-2']).map((s) => s.id)).toEqual(['c-1', 'c-2']);
+    expect(symptomsFor(both, []).map((s) => s.id)).toEqual(['c-2']);
+  });
+});
+
 describe('addByName', () => {
   it('añade uno nuevo al final, sin espacios sobrantes', () => {
     expect(addByName(list, '  Mareo   fuerte ', 'c-2')).toEqual({
@@ -35,7 +53,7 @@ describe('addByName', () => {
   });
 
   it('uno visible no se duplica, aunque cambien mayúsculas, acentos o espacios', () => {
-    for (const name of ['MIGRAÑA', ' migraña ', 'migraña'.normalize('NFD')]) {
+    for (const name of ['MIGRAÑA', 'migrana', ' migraña ', 'migraña'.normalize('NFD')]) {
       expect(addByName(list, name, 'c-2')).toEqual({ result: 'same', symptom: own });
     }
     expect(addByName(list, 'dolor  de CABEZA', 'c-2').symptom.id).toBe('s-2');

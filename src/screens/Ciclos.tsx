@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { useAsync } from '../hooks';
 import { ACCESSORIES, Pandito } from '../components/Pandito';
-import { cycleLengths, isUsual, mean, periodLength, periodStarts, untilToday, variationText, type DayLog } from '../lib/cycle';
+import { cycleLengths, isUsual, mean, periodLength, periodStarts, plural, untilToday, variationText, type DayLog } from '../lib/cycle';
 import { parseISO } from '../lib/dates';
 import { allMedications, medicationPainInsight, sleepPainInsight } from '../lib/insights';
 
@@ -52,7 +52,7 @@ export function Ciclos({ today }: { today: string }) {
         <>
           <div class="card">
             <div class="stats">
-              <div><strong>{lengths.length}</strong><span>ciclos completos</span></div>
+              <div><strong>{lengths.length}</strong><span>{lengths.length === 1 ? 'ciclo completo' : 'ciclos completos'}</span></div>
               <div><strong>{lengths.length ? Math.round(mean(lengths)) : '–'}</strong><span>días de media</span></div>
               <div>
                 <strong>{lengths.length ? `${Math.min(...lengths)}–${Math.max(...lengths)}` : '–'}</strong>
@@ -115,8 +115,8 @@ export function Ciclos({ today }: { today: string }) {
               {rows.map((r) => (
                 <tr key={r.start}>
                   <td>{fmt(r.start)}</td>
-                  <td>{r.cycle} días</td>
-                  <td>{r.days} días</td>
+                  <td>{plural(r.cycle, 'día')}</td>
+                  <td>{plural(r.days, 'día')}</td>
                 </tr>
               ))}
             </tbody>

@@ -24,21 +24,25 @@ const withHidden = (list: Symptom[], extra: Symptom[]): Symptom[] => [
   ...extra.filter((e) => !list.some((s) => s.id === e.id)).map((e) => ({ ...e, hidden: true })),
 ];
 
+const tidy = (name: string) => name.trim().replace(/\s+/g, ' ');
+
+/** Dos nombres son el mismo aunque cambien mayúsculas, acentos o espacios. */
+const nameKey = (name: string) => tidy(name).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 /** Síntomas de un día: los de la lista y los que ese día ya tiene, aunque se quitaran. */
 export function symptomsFor(list: Symptom[], used: string[]): Symptom[] {
   // Las versiones anteriores los borraban: los de fábrica recuperan su nombre; el de los propios se perdió.
   const lost = used.map((id) => ({ id, name: 'Síntoma quitado', order: 0 }));
-  return withHidden(withHidden(list, DEFAULT_SYMPTOMS), lost).filter((s) => !s.hidden || used.includes(s.id));
+  const all = withHidden(withHidden(list, DEFAULT_SYMPTOMS), lost);
+  // Si el día ya tiene uno con ese nombre, no se ofrece otro igual.
+  const taken = all.filter((s) => used.includes(s.id)).map((s) => nameKey(s.name));
+  return all.filter((s) => used.includes(s.id) || (!s.hidden && !taken.includes(nameKey(s.name))));
 }
-
-const tidy = (name: string) => name.trim().replace(/\s+/g, ' ');
 
 /** Síntoma que hay que guardar al añadir un nombre: nuevo, recuperado o el que ya estaba a la vista. */
 export function addByName(list: Symptom[], name: string, id: string): { result: 'new' | 'back' | 'same'; symptom: Symptom } {
   const clean = tidy(name);
-  const same = withHidden(list, DEFAULT_SYMPTOMS).filter(
-    (s) => tidy(s.name).localeCompare(clean, 'es', { sensitivity: 'base' }) === 0,
-  );
+  const same = withHidden(list, DEFAULT_SYMPTOMS).filter((s) => nameKey(s.name) === nameKey(clean));
   const visible = same.find((s) => !s.hidden);
   if (visible) return { result: 'same', symptom: visible };
   if (same.length) return { result: 'back', symptom: { ...same[0], hidden: false } };

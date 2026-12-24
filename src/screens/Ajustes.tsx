@@ -101,7 +101,7 @@ export function Ajustes() {
                 aria-label={asking === s.id ? `Confirmar: quitar ${s.name} de la lista` : `Quitar ${s.name}`}
                 onClick={() => remove(s.id)}
               >
-                {asking === s.id ? '¿Quitar de la lista?' : 'Quitar'}
+                {asking === s.id ? '¿Quitar?' : 'Quitar'}
               </button>
             </li>
           ))}
