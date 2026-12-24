@@ -13,6 +13,7 @@ export interface Care {
   seen?: string; // último día en que se vio el recordatorio
   quiet?: string; // hasta este día no se vuelve a mostrar
   asked?: string; // última vez que se pidió protección al navegador
+  pandas?: number; // los panditas que ya se conocen: solo se enseña uno al ganarlo la primera vez
 }
 
 export function parseCare(text: string | null): Care {
@@ -27,8 +28,13 @@ export function parseCare(text: string | null): Care {
     const value = data?.[key];
     if (isISODate(value)) care[key] = value;
   }
+  const pandas = data?.pandas;
+  if (Number.isInteger(pandas) && (pandas as number) > 0) care.pandas = pandas as number;
   return care;
 }
+
+/** Ya se conocen `n` panditas. Nunca baja: borrar una regla y volver a anotarla no gana otro. */
+export const collected = (care: Care, n: number): Care => (n > (care.pandas ?? 0) ? { ...care, pandas: n } : care);
 
 export function copyAge(last: string | undefined, today: string): string {
   if (!last) return 'nunca';
@@ -51,9 +57,9 @@ export const shown = (care: Care, today: string): Care =>
 export const postponed = (care: Care, today: string): Care => ({ ...care, seen: undefined, quiet: addDays(today, COPY_DAYS) });
 
 /** Hay una copia de `date`. Ni retrocede ni pasa de hoy, aunque algún reloj fuera mal. */
-export function copied({ last, asked }: Care, date: string, today: string): Care {
+export function copied({ last, asked, pandas }: Care, date: string, today: string): Care {
   const newest = last && last > date ? last : date;
-  return { last: newest < today ? newest : today, asked };
+  return { last: newest < today ? newest : today, asked, ...(pandas && { pandas }) };
 }
 
 /** Importar solo cuenta como tener copia si trae datos y el dispositivo estaba vacío: entonces todo está en ella. */

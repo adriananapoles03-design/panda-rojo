@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { copied, copyAge, imported, oldestSave, parseCare, postponed, remindCopy, shouldAsk, shown } from './care';
+import { collected, copied, copyAge, imported, oldestSave, parseCare, postponed, remindCopy, shouldAsk, shown } from './care';
 
 const TODAY = '2026-12-24';
 const at = (iso: string) => new Date(`${iso}T12:00`).getTime();
@@ -11,6 +11,16 @@ describe('cuidado de los datos', () => {
     expect(parseCare('{"last":"2026-12-01","quiet":"2027-01-01"}')).toEqual({ last: '2026-12-01', quiet: '2027-01-01' });
     expect(parseCare('{"last":"ayer","asked":"2026-12-01","otra":1}')).toEqual({ asked: '2026-12-01' });
     for (const text of [null, '', '{mal', 'null', '7']) expect(parseCare(text)).toEqual({});
+  });
+
+  it('recuerda cuántos panditos se conocen, sin bajar nunca ni perderse al hacer una copia', () => {
+    expect(parseCare('{"pandas":3}')).toEqual({ pandas: 3 });
+    for (const bad of ['"3"', '-1', '1.5', 'null']) expect(parseCare(`{"pandas":${bad}}`)).toEqual({});
+    const three = collected({ asked: TODAY }, 3);
+    expect(three).toEqual({ asked: TODAY, pandas: 3 });
+    expect(collected(three, 2)).toBe(three);
+    expect(collected({}, 0)).toEqual({});
+    expect(copied(three, TODAY, TODAY)).toEqual({ last: TODAY, asked: TODAY, pandas: 3 });
   });
 
   it('dice con palabras cuándo fue la última copia', () => {

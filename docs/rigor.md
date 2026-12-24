@@ -19,6 +19,7 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 | No contar un ciclo, o contarlo (`counts`) | Se decide ciclo a ciclo y manda sobre la app: uno que se quita no entra en la media, el rango ni la predicción; uno largo que se confirma sí, y ya no se sospecha un olvido. Sigue en el historial, con su etiqueta. | Un ciclo raro con una causa conocida no debe mover las fechas, y uno largo de verdad no debe perderse. Si se mueve el inicio, el nuevo lo hereda. | **Decisión nuestra.** |
 | Cuándo se pregunta (`doubtOn`) | En el día de inicio, si deja un ciclo de menos de 21 días en quien no suele tenerlos, si a 2 días o menos hay un «no es una regla», o si el ciclo que termina dura más de 1,5 veces la mediana de los 6 anteriores. Calla al contestar o si ya se confirmó uno así. Lo contestado se ve en ese mismo día y se puede cambiar. | Hay sangrado fuera de la regla en el 10 % de las fases foliculares y el 7,9 % de las lúteas [13], y las reglas sin anotar inflan los ciclos [16]. | Los 21 días, de [3][5]. El 1,5 y no insistir son **decisión nuestra**. |
 | Ciclo habitual (`isUsual`) | 21 a 35 días, «lo habitual en adultas», nunca «normal» | ACOG y NHS [3][5]. FIGO usa 24 a 38 [1]. | Las fuentes discrepan. |
+| Pandito nuevo (`earned`) | Al guardar el día que empieza una regla y completa un ciclo, una vez. No, si la app pregunta si es una regla, ni en pausa. | No hay que celebrar lo que la app pone en duda, ni un sangrado en un embarazo. | **Decisión nuestra.** |
 
 ## Predicción (`predictNext`)
 
