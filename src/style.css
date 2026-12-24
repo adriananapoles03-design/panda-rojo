@@ -280,6 +280,9 @@ textarea { resize: vertical; }
 .savebar__row { display: grid; grid-template-columns: repeat(3, 1fr); align-items: center; gap: 0 8px; }
 .savebar__row .btn { min-width: 0; padding: 0 2px; white-space: nowrap; }
 .savebar__row > .btn:not(.savebar__copy) { animation: rise 0.28s var(--spring); }
+/* Quieto junto a los botones: solo cambia de expresión. */
+.savebar__face { display: grid; justify-self: center; }
+.savebar__face .pandito, .savebar__face .pandito * { animation: none; }
 .savebar__copy { font-size: 0.8125em; }
 .savebar__note { font-size: 0.8125em; line-height: 1.35; color: var(--muted); }
 .savebar__copy + .savebar__note { grid-column: 2 / -1; }

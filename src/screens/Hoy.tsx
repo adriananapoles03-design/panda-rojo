@@ -694,7 +694,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           >
             {error && <p class="savebar__error" role="alert">{error}</p>}
             <div class="savebar__row">
-              <Aviso day={date} busy={dirty} />
+              {/* La tarjeta ya no se ve al llegar a Ánimo: aquí se ve reaccionar al pandito. */}
+              <Aviso day={date} busy={dirty}><Pandito mood={mood} size={36} label="" live /></Aviso>
               {dirty && (
                 <>
                   <button key="discard" class="btn" onClick={discard}>Descartar</button>
