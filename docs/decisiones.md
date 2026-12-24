@@ -32,7 +32,7 @@ Parte de una evaluación de diseño de 31/40. Tres PR: el pandito te escucha, m�
 24. **«Regla, sin detallar» se guarda como «Leve» con una marca** (`flowSome`), igual que «sin anotar». La versión publicada la lee como un día de regla; si allí se vuelve a guardar ese día, se queda en «Leve». Los borradores llevan la misma marca.
 25. **La pregunta por la última regla va en la tarjeta del pandito, no en una pantalla de bienvenida.** No añade nada que cerrar ni baja el sangrado. Sale solo en hoy, sin reglas y sin pausa.
 26. **«No me acuerdo» se apunta junto a los avisos de copia**, fuera del diario y de la copia: es de este dispositivo. En otro se vuelve a preguntar una vez.
-27. **Un calendario y del 1 al 10, sin nada elegido.** Un «5 días» ya puesto sería una respuesta que ella no ha dado. «No lo sé» anota solo el primer día, que es lo que mueve las cuentas; el historial dirá «1 día» hasta que se complete.
+27. **Un calendario y del 1 al 10, sin nada elegido.** Un «5 días» ya puesto sería una respuesta que ella no ha dado. «No lo sé» anota solo el primer día, que es lo que mueve las cuentas (ver la 37).
 28. **Diez días como mucho de una vez.** Una regla más larga existe, pero es rara: se completa a mano y así un toque de más no llena medio mes.
 29. **Si la regla nueva se cruza con otra, solo vale si es la misma**, es decir, si el inicio que había cae dentro. En lo demás no se guarda nada y se dice con cuál choca.
 30. **«Ninguno» se respeta aunque caiga el primer día.** Entonces la regla empieza al siguiente, y se avisa antes de guardar. Ella puede cambiar ese día.
@@ -42,3 +42,9 @@ Parte de una evaluación de diseño de 31/40. Tres PR: el pandito te escucha, m�
 34. **Las flechas no pasan de hoy.** A un día futuro se sigue llegando desde el calendario. Si el día se abrió allí, «Atrás» vuelve al calendario aunque se llegue a hoy con las flechas.
 35. **La cabecera de Hoy va en dos líneas**, con el día de la semana en pequeño, para que quepan las flechas a 360 px sin bajar el sangrado.
 36. **La salida «Ahora no estimar» va dentro de la hoja, no en Hoy.** Es para pocas y en la tarjeta serían tres opciones a la vez.
+37. **«No lo sé» no es «1 día».** El primer día lleva una marca (`atLeast`) y se dice «al menos 1 día» hasta que se anote algo del siguiente. Mientras, del día 2 al 7 no se nombra fase. La versión publicada ignora la marca y dice «1 día».
+38. **Solo con ciclos de más de 45 días no se dan fechas hasta que ella los confirma.** Vale para uno, dos o tres. Desde cuatro, o con alguno más corto, sigue como estaba: cuatro seguidos ya parecen lo suyo. Confirmar uno basta.
+39. **Deshacer quita solo lo que puso la hoja.** Matiza la 33: si de un día cambió la nota o el dolor, se va el sangrado y se queda lo demás. Si lo detalló, ese día manda y el aviso dice que la regla sigue.
+40. **Un día que quedaría fuera de la regla no se anota,** y se avisa antes de guardar: sería un sangrado suelto que ella no ha dicho.
+41. **Con cambios sin guardar, el aviso de otra cosa se lee cuatro segundos en la franja.** Su «Deshacer» sigue esperando: no cabe junto a Descartar y Guardar.
+42. **Si otra ventana guarda un día, el borrador de esta parte de lo nuevo** y conserva solo lo que ella cambió aquí.
