@@ -1,11 +1,11 @@
 import { useRef, useState } from 'preact/hooks';
 import { addSymptom, db, hideSymptom, importBackup, restoreSymptom, restoreSymptoms } from '../db';
-import { getCare, isProtected, makeCopy, setCare } from '../device';
-import { avisar } from '../components/Aviso';
+import { getCare, isProtected, makeCopy, updateCare } from '../device';
+import { avisar, retirarAviso } from '../components/Aviso';
 import { refresh, useAsync, useConfirm } from '../hooks';
 import { parseBackup, type Backup } from '../lib/backup';
-import { copied, copyAge } from '../lib/care';
-import { toISO, todayISO } from '../lib/dates';
+import { copyAge, imported } from '../lib/care';
+import { todayISO } from '../lib/dates';
 import { symptomsFor, type Symptom } from '../lib/symptoms';
 
 export function Ajustes() {
@@ -25,6 +25,7 @@ export function Ajustes() {
     e.preventDefault();
     if (!name.trim()) return;
     const { result, symptom } = await addSymptom(name);
+    retirarAviso('síntoma');
     setName('');
     setAdded(result === 'new' ? '' : `«${symptom.name}» ${result === 'back' ? 'vuelve a estar' : 'ya está'} en tu lista.`);
     reload();
@@ -37,6 +38,7 @@ export function Ajustes() {
     await reload();
     avisar({
       text: `«${name}» quitado.`,
+      tag: 'síntoma',
       undo: before && (async () => {
         await restoreSymptom(before);
         await refresh('symptoms');
@@ -69,9 +71,8 @@ export function Ajustes() {
     try {
       const wasEmpty = (await db.logs.count()) === 0;
       await importBackup(backup);
-      // Con el dispositivo vacío, todo lo que hay ahora está en esa copia.
-      const made = new Date(backup.exportedAt);
-      if (wasEmpty && !Number.isNaN(+made)) setCare(copied(getCare(), toISO(made)));
+      avisar(); // deshacer algo de antes ya no viene a cuento
+      updateCare((care) => imported(care, backup, wasEmpty, todayISO()));
       reload();
       setMsg(`Importados ${backup.logs.length} días.`);
     } catch {
@@ -82,6 +83,7 @@ export function Ajustes() {
   const restoreDefaults = async () => {
     if (!confirm('restaurar')) return;
     await restoreSymptoms();
+    retirarAviso('síntoma');
     setAdded('');
     reload();
   };
@@ -138,7 +140,7 @@ export function Ajustes() {
         <p class="copyage">Última copia: <strong>{copyAge(getCare().last, todayISO())}</strong></p>
         <p class="muted small">La copia lleva datos de salud sin cifrar: guárdala donde solo tú la veas.</p>
         <div class="tabs-inline">
-          <button class="btn btn--primary" onClick={async () => setMsg(await makeCopy())}>Exportar copia</button>
+          <button class="btn btn--primary" onClick={async () => setMsg((await makeCopy()) ?? msg)}>Exportar copia</button>
           <label class="btn">
             Importar copia
             <input type="file" accept="application/json" class="sr" onChange={readBackup} />

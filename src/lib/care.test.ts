@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { copied, copyAge, oldestSave, parseCare, postponed, remindCopy, shouldAsk, shown } from './care';
+import { copied, copyAge, imported, oldestSave, parseCare, postponed, remindCopy, shouldAsk, shown } from './care';
 
 const TODAY = '2026-12-24';
+const at = (iso: string) => new Date(`${iso}T12:00`).getTime();
+/** `n` días guardados, el primero en `since`. */
+const saved = (since: string, n = 7) => Array.from({ length: n }, () => ({ updatedAt: at(since) }));
 
 describe('cuidado de los datos', () => {
   it('lee lo guardado y de lo dañado conserva lo que se entiende', () => {
@@ -19,32 +22,51 @@ describe('cuidado de los datos', () => {
   });
 
   it('recuerda la copia solo pasados 30 días', () => {
-    expect(remindCopy({ last: '2026-11-24' }, '2026-01-01', TODAY)).toBe(false); // 30 justos
-    expect(remindCopy({ last: '2026-11-23' }, '2026-01-01', TODAY)).toBe(true);
+    expect(remindCopy({ last: '2026-11-24' }, saved('2026-01-01'), TODAY)).toBe(false); // 30 justos
+    expect(remindCopy({ last: '2026-11-23' }, saved('2026-01-01'), TODAY)).toBe(true);
   });
 
   it('sin copias, cuenta desde el primer guardado; sin datos, calla', () => {
-    expect(remindCopy({}, '2026-12-01', TODAY)).toBe(false);
-    expect(remindCopy({}, '2026-11-01', TODAY)).toBe(true);
-    expect(remindCopy({}, null, TODAY)).toBe(false);
-    expect(remindCopy({ last: '2026-01-01' }, null, TODAY)).toBe(false);
+    expect(remindCopy({}, saved('2026-12-01'), TODAY)).toBe(false);
+    expect(remindCopy({}, saved('2026-11-01'), TODAY)).toBe(true);
+    expect(remindCopy({}, [], TODAY)).toBe(false);
+    expect(remindCopy({ last: '2026-01-01' }, [], TODAY)).toBe(false);
+  });
+
+  it('con pocos días guardados no pide nada', () => {
+    expect(remindCopy({}, saved('2026-01-01', 6), TODAY)).toBe(false);
+    expect(remindCopy({}, saved('2026-01-01', 7), TODAY)).toBe(true);
   });
 
   it('no sale a diario: visto un día, vuelve a la semana; con «Ahora no», a los 30 días', () => {
     const seen = shown({}, TODAY);
-    expect(remindCopy(seen, '2026-01-01', TODAY)).toBe(true); // sigue ese mismo día
+    expect(remindCopy(seen, saved('2026-01-01'), TODAY)).toBe(true); // sigue ese mismo día
     expect(shown(seen, TODAY)).toBe(seen);
-    expect(remindCopy(seen, '2026-01-01', '2026-12-25')).toBe(false);
-    expect(remindCopy(seen, '2026-01-01', '2026-12-31')).toBe(true);
+    expect(remindCopy(seen, saved('2026-01-01'), '2026-12-25')).toBe(false);
+    expect(remindCopy(seen, saved('2026-01-01'), '2026-12-31')).toBe(true);
     const later = postponed(seen, TODAY);
-    expect(remindCopy(later, '2026-01-01', TODAY)).toBe(false);
-    expect(remindCopy(later, '2026-01-01', '2027-01-22')).toBe(false);
-    expect(remindCopy(later, '2026-01-01', '2027-01-23')).toBe(true);
+    expect(remindCopy(later, saved('2026-01-01'), TODAY)).toBe(false);
+    expect(remindCopy(later, saved('2026-01-01'), '2027-01-22')).toBe(false);
+    expect(remindCopy(later, saved('2026-01-01'), '2027-01-23')).toBe(true);
   });
 
   it('una copia no hace retroceder la fecha de otra más reciente', () => {
-    expect(copied({ last: '2026-12-01', quiet: '2027-01-01' }, TODAY)).toEqual({ last: TODAY });
-    expect(copied({ last: TODAY }, '2026-12-01').last).toBe(TODAY);
+    expect(copied({ last: '2026-12-01', quiet: '2027-01-01' }, TODAY, TODAY)).toEqual({ last: TODAY });
+    expect(copied({ last: TODAY }, '2026-12-01', TODAY).last).toBe(TODAY);
+  });
+
+  it('la última copia nunca es de un día que no ha llegado', () => {
+    expect(copied({}, '2027-06-01', TODAY).last).toBe(TODAY);
+    expect(copied({ last: '2027-06-01' }, '2026-12-01', TODAY).last).toBe(TODAY);
+  });
+
+  it('una copia importada cuenta como última solo si trae datos y el dispositivo estaba vacío', () => {
+    const copy = { exportedAt: '2026-12-01T12:00:00Z', logs: [1] };
+    expect(imported({}, copy, true, TODAY).last).toBe('2026-12-01');
+    expect(imported({}, copy, false, TODAY)).toEqual({});
+    expect(imported({}, { ...copy, logs: [] }, true, TODAY)).toEqual({});
+    expect(imported({}, { ...copy, exportedAt: 'ayer' }, true, TODAY)).toEqual({});
+    expect(imported({}, { ...copy, exportedAt: '2027-06-01T10:00:00Z' }, true, TODAY).last).toBe(TODAY);
   });
 
   it('pide protección tras el primer guardado y, si no se concede, no insiste hasta 30 días después', () => {
@@ -54,7 +76,6 @@ describe('cuidado de los datos', () => {
   });
 
   it('el primer guardado es el del registro más antiguo por hora, no por fecha', () => {
-    const at = (iso: string) => new Date(`${iso}T12:00`).getTime();
     expect(oldestSave([{ updatedAt: at('2026-12-02') }, { updatedAt: at('2026-12-01') }])).toBe('2026-12-01');
     expect(oldestSave([])).toBeNull();
   });

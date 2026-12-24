@@ -4,6 +4,8 @@ import { addDays, diffDays, toISO } from './dates';
 
 /** Días sin copia a partir de los que se recuerda, y silencio tras «Ahora no». Decisión nuestra. */
 const COPY_DAYS = 30;
+/** Con menos días guardados hay poco que perder. */
+const MIN_LOGS = 7;
 /** Si se vio y no se tocó, tampoco vuelve al día siguiente. */
 const SEEN_DAYS = 7;
 
@@ -39,9 +41,8 @@ export function copyAge(last: string | undefined, today: string): string {
 export const oldestSave = (logs: { updatedAt: number }[]): string | null =>
   logs.length ? toISO(new Date(logs.reduce((a, l) => Math.min(a, l.updatedAt), Infinity))) : null;
 
-/** `since` es el primer guardado, o null si no hay datos. */
-export function remindCopy({ last, seen, quiet }: Care, since: string | null, today: string): boolean {
-  if (!since || diffDays(last ?? since, today) <= COPY_DAYS) return false;
+export function remindCopy({ last, seen, quiet }: Care, logs: { updatedAt: number }[], today: string): boolean {
+  if (logs.length < MIN_LOGS || diffDays(last ?? oldestSave(logs)!, today) <= COPY_DAYS) return false;
   return seen === today || !quiet || today >= quiet;
 }
 
@@ -50,6 +51,16 @@ export const shown = (care: Care, today: string): Care =>
 
 export const postponed = (care: Care, today: string): Care => ({ ...care, seen: undefined, quiet: addDays(today, COPY_DAYS) });
 
-export const copied = ({ last, asked }: Care, date: string): Care => ({ last: last && last > date ? last : date, asked });
+/** Hay una copia de `date`. Ni retrocede ni pasa de hoy, aunque algún reloj fuera mal. */
+export function copied({ last, asked }: Care, date: string, today: string): Care {
+  const newest = last && last > date ? last : date;
+  return { last: newest < today ? newest : today, asked };
+}
+
+/** Importar solo cuenta como tener copia si trae datos y el dispositivo estaba vacío: entonces todo está en ella. */
+export function imported(care: Care, copy: { exportedAt: string; logs: unknown[] }, wasEmpty: boolean, today: string): Care {
+  const made = new Date(copy.exportedAt);
+  return wasEmpty && copy.logs.length && !Number.isNaN(+made) ? copied(care, toISO(made), today) : care;
+}
 
 export const shouldAsk = ({ asked }: Care, today: string) => !asked || diffDays(asked, today) >= COPY_DAYS;

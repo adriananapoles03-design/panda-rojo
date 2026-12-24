@@ -21,7 +21,7 @@
   --field: var(--bg); /* botones y campos */
   --radius: 18px;
   --bar: calc(49px + 1.125rem + env(safe-area-inset-bottom)); /* alto de la barra inferior */
-  --strip: calc(28px + 2rem); /* alto de la barra de guardar */
+  --strip: 52px; /* alto de la barra de guardar */
   --spring: cubic-bezier(0.34, 1.7, 0.5, 1);
   --shadow: 0 1px 2px rgb(59 31 23 / 0.06), 0 6px 18px rgb(59 31 23 / 0.06);
   color-scheme: light dark;
@@ -182,27 +182,33 @@ textarea { resize: vertical; }
 
 /*
  * Barra de guardado: siempre en el mismo sitio, pegada a las pestañas. Como su hueco está reservado,
- * al aparecer los botones nada se mueve ni queda tapado lo que se está tocando.
+ * al aparecer los botones nada se mueve ni queda tapado lo que se está tocando. Por eso su letra tiene tope.
  */
-.savebar { position: sticky; z-index: 1; bottom: var(--bar); display: grid; align-content: center; gap: 8px; min-height: var(--strip); margin: 0 -14px -48px; padding: 7px 14px; background: var(--bg); border-top: 1px solid var(--line); outline: none; }
-.savebar__row { display: flex; flex-wrap: wrap; gap: 8px; animation: rise 0.28s var(--spring); }
-.savebar__row .btn { flex: 1; padding: 0 6px; }
-.savebar__row .btn--primary { flex-grow: 2; }
-.savebar__idle { margin: 0; text-align: center; font-size: 0.875rem; color: var(--muted); }
+.savebar { position: sticky; z-index: 1; bottom: var(--bar); display: grid; align-content: center; min-height: var(--strip); margin: 0 -14px -48px; padding: 3px 14px; background: var(--bg); border-top: 1px solid var(--line); font-size: min(1rem, 5vw); }
+.savebar:focus-visible { outline-offset: -2px; }
+.savebar__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.savebar__row > .btn { flex: 1; padding: 0 6px; animation: rise 0.28s var(--spring); }
+.savebar__row > .btn--primary { flex-grow: 2; }
+.savebar__idle { margin: 0; text-align: center; font-size: 0.875em; color: var(--muted); }
 .savebar__done { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-weight: 600; }
 .savebar__done .pandito { animation: hop 0.5s var(--spring); }
-.savebar__error { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--soft); font-size: 0.875rem; }
+.savebar__error { margin: 4px 0; padding: 8px 14px; border-radius: 14px; background: var(--soft); font-size: 0.875em; }
 .delete { justify-self: center; }
 
-/* Aviso breve, con «Deshacer». */
-.aviso { position: fixed; z-index: 2; left: 0; right: 0; bottom: calc(var(--bar) + 12px); max-width: 520px; margin: 0 auto; padding: 0 14px; pointer-events: none; }
-.app:has(.savebar) .aviso { bottom: calc(var(--bar) + var(--strip) + 12px); }
-.aviso p { display: flex; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 48px; margin: 0; padding: 2px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); box-shadow: 0 6px 20px rgb(59 31 23 / 0.22); font-size: 0.875rem; pointer-events: auto; animation: rise 0.28s var(--spring); }
-.aviso .link { font-weight: 700; min-width: 44px; }
+/* Aviso breve, con «Deshacer». En Hoy va dentro de la franja; fuera flota y se puede cerrar. */
+.aviso { position: fixed; z-index: 2; left: 14px; right: 14px; bottom: calc(var(--bar) + 12px); max-width: 492px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; padding: 1px 4px 1px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); box-shadow: 0 6px 20px rgb(59 31 23 / 0.22); font-size: 0.875rem; animation: rise 0.28s var(--spring); }
+.aviso.is-empty { opacity: 0; pointer-events: none; }
+.aviso__text { flex: 1 1 8rem; min-width: 0; padding: 3px 0; line-height: 1.35; overflow-wrap: anywhere; hyphens: auto; }
+.aviso .btn { min-width: 44px; padding: 0 12px; }
+.aviso--inline { display: contents; font-size: inherit; }
+.aviso--inline .aviso__text { font-size: 0.875em; flex-basis: 0; }
+.aviso.is-busy .aviso__text { flex-basis: 100%; }
+.aviso.is-busy .aviso__undo { padding: 0 2px; }
 
 /* Recordatorio de copia: una tarjeta más, sin alarma. */
+.card.remind { padding: 12px 16px; }
 .remind p { margin: 0; font-size: 0.875rem; line-height: 1.45; }
-.remind__row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.remind__row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .copyage { margin: 10px 0 0; }
 
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }

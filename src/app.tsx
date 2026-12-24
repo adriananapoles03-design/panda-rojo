@@ -83,7 +83,7 @@ export function App() {
         {tab === 'ajustes' && <Ajustes />}
       </main>
 
-      <Aviso />
+      {tab !== 'hoy' && <Aviso />}
 
       <nav class="tabbar" aria-label="Principal">
         {TABS.map(([key, label, icon]) => (
