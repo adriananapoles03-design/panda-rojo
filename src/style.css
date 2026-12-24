@@ -191,9 +191,12 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .opt small, .table small { display: block; font-size: 0.875rem; color: var(--muted); }
 summary { padding: 12px 0; color: var(--accent); font-size: 0.875rem; line-height: 1.45; cursor: pointer; }
 /* Se llega aquí desde un enlace: un marco que se ve un momento. */
-.opt--switch { position: relative; }
-.opt--switch::after { content: ''; position: absolute; inset: 0 -8px; border: 2px solid var(--accent); border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity 0.25s ease-out; }
-.opt--switch.is-lit::after { opacity: 1; }
+.opt--switch, .is-new { position: relative; }
+.opt--switch::after, .is-new::after { content: ''; position: absolute; inset: 0 -8px; border: 2px solid var(--accent); border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity 0.25s ease-out; }
+.is-new::after { inset: -5px; border-radius: 18px; }
+.is-lit::after { opacity: 1; }
+/* Espera a que la pantalla haya entrado; después respira como siempre. */
+.is-new .pandito { animation: hop 0.5s var(--spring) 0.2s backwards, bob 3.2s ease-in-out 0.7s infinite; }
 /* Propios: los nativos no dejan elegir el color sin marcar y en oscuro salían grises. */
 .opt input { appearance: none; -webkit-appearance: none; flex-shrink: 0; width: 22px; height: 22px; margin: 0; border: 2px solid var(--muted); border-radius: 6px; background: var(--field); cursor: pointer; }
 .opt [type='radio'] { border-radius: 50%; }
@@ -462,7 +465,7 @@ dialog .btn { flex: 1; }
 .card.empty > .btn--ghost { padding-left: 16px; }
 .card.empty > .muted + .btn:not(.btn--ghost) { margin-top: 14px; }
 .empty .muted { text-wrap: pretty; }
-.collection:focus, .empty:focus { outline: none; }
+.is-new:focus { outline: none; }
 
 /* Ciclos: historial, colección e informe */
 .tabs-inline { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }

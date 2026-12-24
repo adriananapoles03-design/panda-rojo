@@ -31,7 +31,7 @@ export function App() {
   const [month, setMonth] = useState<Month>(first.month ?? null);
   const online = useOnline();
   const [guide, setGuide] = useState<'top' | Part>();
-  // Se llega a Ajustes desde «Ahora no estimar», o a Ciclos desde «Ver»: el foco va a ese control o a la colección.
+  // Se llega a Ajustes desde «Ahora no estimar», o a Ciclos desde «Ver»: el foco va a ese control o al pandito nuevo.
   // Cuenta las veces: desde la guía se puede volver a pedir sin salir de Ajustes.
   const [aim, setAim] = useState(0);
   const top = useRef(0);

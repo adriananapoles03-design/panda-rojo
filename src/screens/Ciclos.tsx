@@ -49,11 +49,18 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const [all] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
-  const panditas = useRef<HTMLDivElement>(null);
+  // El recién llegado se presenta una vez: un salto y un marco. Con movimiento reducido, solo el marco.
+  const [fresh] = useState(aim);
+  const [lit, setLit] = useState(false);
+  const isNew = `${fresh ? 'is-new' : ''} ${lit ? 'is-lit' : ''}`;
   useEffect(() => {
     if (!aim) return;
-    panditas.current?.scrollIntoView({ block: 'center' });
-    panditas.current?.focus({ preventScroll: true });
+    const arrived = document.querySelector<HTMLElement>('.is-new');
+    arrived?.scrollIntoView({ block: 'center' });
+    arrived?.focus({ preventScroll: true });
+    setLit(true);
+    const t = setTimeout(() => setLit(false), 2000);
+    return () => clearTimeout(t);
   }, []);
   const [everyone, setEveryone] = useState(false);
   const [allRows, setAllRows] = useState(false);
@@ -133,7 +140,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
       )}
 
       {lengths.length === 1 && (
-        <div ref={panditas} class="card empty" tabIndex={-1}>
+        <div class={`card empty ${isNew}`} tabIndex={-1}>
           <Pandito mood={outfit(1).mood} size={132} accessory={outfit(1).wears} label="Pandito del ciclo 1" />
           <h2 class="h2">{one ? '¿Falta una regla en medio?' : `Tu primer ciclo duró ${plural(lengths[0], 'día')}`}</h2>
           <p class="muted">{one ? missed : 'Y con él llegó tu primer pandito. Cada ciclo completo suma otro.'}</p>
@@ -240,13 +247,13 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
         <div class="card">
           <h2 class="h2">Colección de panditas</h2>
           <p class="muted small">Cada ciclo completo suma un pandito, y cada seis estrena conjunto.</p>
-          <div ref={panditas} class="collection" tabIndex={-1}>
+          <div class="collection">
             {lengths.map((_, i) => {
               const n = lengths.length - i;
               const { mood, wears, milestone } = outfit(n);
               return (
                 (everyone || i < FEW) && (
-                  <span key={n} class={milestone ? 'is-milestone' : ''} tabIndex={i === FEW ? -1 : undefined}>
+                  <span key={n} class={`${milestone ? 'is-milestone' : ''} ${i ? '' : isNew}`} tabIndex={i === FEW || (fresh && !i) ? -1 : undefined}>
                     <Pandito mood={mood} size={58} accessory={wears} label={`Pandito del ciclo ${n}${milestone ? ', especial' : ''}`} />
                   </span>
                 )
