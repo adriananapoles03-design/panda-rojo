@@ -152,7 +152,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
                 <span>rango (días)</span>
               </div>
             </div>
-            {(alike ?? variation) && <p class="muted small">{alike ?? variation}</p>}
+            {(alike ?? variation) && <p class={`muted small ${missed || apart ? '' : 'alone'}`}>{alike ?? variation}</p>}
             {missed && <p class="muted small">{missed}</p>}
             {unsure.length > 0 && confirm}
             {apart && <p class="muted small">{apart}</p>}
