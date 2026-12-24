@@ -480,13 +480,13 @@ describe('phaseOn', () => {
     }
     for (const length of [21, 35]) {
       const starts = ['2026-01-05', addDays('2026-01-05', length)];
-      expect(at(addDays('2026-01-05', length - 15), starts).phase).toBe('ovulatoria');
+      expect(at(addDays('2026-01-05', length - 15), starts, 5, bleed('2026-01-10', 1, 'none')).phase).toBe('ovulatoria');
       expect(at(addDays('2026-01-05', length - 1), starts).phase).toBe('lútea');
     }
   });
 
   it('el ciclo actual se estima igual que antes', () => {
-    const logs = inicios.flatMap((s) => bleed(s, 5));
+    const logs = [...inicios.flatMap((s) => bleed(s, 5)), ...bleed('2026-03-13', 1, 'none')];
     const pred = predictNext(inicios)!;
     for (let i = 0; i < 80; i++) {
       const date = addDays('2026-03-08', i);
@@ -1128,6 +1128,45 @@ describe('regla de duración desconocida', () => {
   it('guardar otra cosa de ese día, o detallarlo, no inventa cuánto duró', () => {
     const [log] = carryFix([first], first.date, day(first.date, { flow: 'heavy', pain: 4 }));
     expect(log).toMatchObject({ flow: 'heavy', pain: 4, atLeast: true });
+  });
+});
+
+describe('sin nada anotado desde el último sangrado', () => {
+  const day = (date: string, extra: Partial<DayLog> = {}): DayLog => ({ date, symptoms: [], updatedAt: 0, ...extra });
+  const before = ['2026-01-05', '2026-02-02'].flatMap((s) => bleed(s, 5));
+  const at = (extra: DayLog[], date: string, today = date) => overview([...before, ...extra], [], today).day(date);
+  const start = bleed('2026-03-02', 1);
+
+  it('hasta el día 7 no se nombra fase: la regla pudo seguir', () => {
+    for (const d of ['2026-03-03', '2026-03-08']) expect(at(start, d)).toMatchObject({ phase: 'sin estimar', cycleDay: diffDays('2026-03-02', d) + 1, open: true });
+    expect(dayTitle(at(start, '2026-03-03'))).toBe('Día 2 del ciclo');
+    expect(at(start, '2026-03-09')).toMatchObject({ phase: 'folicular', cycleDay: 8 });
+    expect(at(start, '2026-03-09').open).toBeUndefined();
+    expect(at(start, '2026-03-02').phase).toBe('menstrual');
+  });
+
+  it('una nota o un dolor sin sangrado no dicen que terminara', () => {
+    expect(at([...start, day('2026-03-03', { pain: 7, notes: 'mal' })], '2026-03-03').phase).toBe('sin estimar');
+  });
+
+  it('con «Ninguno» o «Manchado», ese día o antes, la fase de siempre', () => {
+    for (const flow of ['none', 'spotting'] as const) {
+      const logs = [...start, day('2026-03-04', { flow })];
+      expect(at(logs, '2026-03-04').phase).toBe('folicular');
+      expect(at(logs, '2026-03-06').phase).toBe('folicular');
+      expect(at(logs, '2026-03-03', '2026-03-06').phase).toBe('sin estimar'); // de ese día aún no se sabe
+    }
+  });
+
+  it('igual en un ciclo terminado, y con «No lo sé»', () => {
+    expect(at([], '2026-01-10', '2026-03-01')).toMatchObject({ phase: 'sin estimar', cycleDay: 6, length: 28 });
+    expect(at([], '2026-01-12', '2026-03-01').phase).toBe('folicular');
+    const unknown = [day('2026-03-02', { flow: 'some', atLeast: true })];
+    expect(at(unknown, '2026-03-04')).toMatchObject({ phase: 'sin estimar', open: true });
+    // Dicho algo más tarde, ya no se pregunta, pero sigue sin saberse cuándo terminó.
+    const later = at([...unknown, day('2026-03-04', { flow: 'none' })], '2026-03-05');
+    expect(later.phase).toBe('sin estimar');
+    expect(later.open).toBeUndefined();
   });
 });
 

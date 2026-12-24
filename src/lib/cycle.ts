@@ -520,6 +520,7 @@ export interface DayPhase {
   outside: boolean; // hay sangrado que no es de la menstruación
   length?: number; // duración real, solo si el ciclo ya terminó
   paused?: boolean; // el ciclo coincide con una pausa: no se estima
+  open?: boolean; // quizá siga la regla: desde el último sangrado no se ha dicho nada
 }
 
 const UNKNOWN: DayPhase = { phase: 'sin estimar', cycleDay: null, fertile: false, ovulationDay: null, late: false, outside: false };
@@ -580,9 +581,12 @@ export function phaseFor(date: string, pred: Prediction | null, lastPeriodLen: n
  */
 export function phaseOn(date: string, logs: DayLog[], starts: string[], pred: Prediction | null): DayPhase {
   const day = phaseAsNoted(date, logs, starts, pred);
-  // Si no se sabe cuánto duró la regla, hasta el día 7 pudo seguir: no se nombra otra fase.
-  const open = day.phase !== 'menstrual' && !!day.cycleDay && day.cycleDay <= REJOIN_DAYS && periods(logs).some((p) => p.atLeast && diffDays(p.start, date) === day.cycleDay! - 1);
-  return open ? { ...day, phase: 'sin estimar' } : day;
+  if (day.phase === 'menstrual' || !day.cycleDay || day.cycleDay > REJOIN_DAYS) return day;
+  // Hasta el día 7, sin nada dicho del sangrado desde el último anotado, la regla pudo seguir: no se nombra otra fase.
+  // Con «No lo sé» tampoco, aunque se diga algo más tarde: sigue sin saberse cuándo terminó.
+  const own = periods(logs).find((p) => p.start === addDays(date, 1 - day.cycleDay!))!;
+  const open = !logs.some((l) => l.flow && l.date >= addDays(own.start, own.days) && l.date <= date);
+  return open || own.atLeast ? { ...day, phase: 'sin estimar', ...(open && { open }) } : day;
 }
 
 function phaseAsNoted(date: string, logs: DayLog[], starts: string[], pred: Prediction | null): DayPhase {

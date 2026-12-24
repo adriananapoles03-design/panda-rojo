@@ -114,6 +114,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const due = dueUntil(pred, today, date);
   // El día del ciclo va debajo cuando no es ya el titular.
   const dayBelow = !!info.cycleDay && (!!late || info.phase !== 'sin estimar');
+  // Si no, ese renglón pregunta por el sangrado de hoy: al anotarlo, nada cambia de alto.
+  const asks = info.open && date === today;
   const painLabel = `El peor dolor ${date === today ? 'de hoy' : 'del día'}`;
   const mood = panditoMood(draft);
   // Con dolor o mal ánimo, ni al confirmar está contento.
@@ -358,8 +360,9 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
         <Pandito mood={mood} size={128} live />
         <div class="hero__text">
           <p class="phase">{view.rest === 'paused' ? 'Sin estimaciones por ahora' : ask ? '¿Recuerdas tu última regla?' : view.cycles.length ? dayTitle(info, !!late) : 'Empezamos cuando quieras'}</p>
-          {(dayBelow || info.outside) && (
+          {(dayBelow || info.outside || asks) && (
             <p class="muted">
+              {asks && '¿Sigue hoy tu regla?'}
               {dayBelow && `Día ${info.cycleDay} del ciclo`}
               {dayBelow && info.outside && <br />}
               {info.outside && 'Sangrado fuera de la regla'}
