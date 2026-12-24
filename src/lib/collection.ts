@@ -23,8 +23,8 @@ export function outfit(n: number): Outfit {
  * entonces una mala noticia.
  */
 export function award(before: number, view: Overview, date: string, known: number, busy = false): { known: number; won?: number } {
-  const { cycles, rest, lengths: { length: n } } = view;
-  if (n <= known) return { known };
+  const { cycles, rest, asking, lengths: { length: n } } = view;
+  if (n <= known || asking) return { known };
   // Si no hay ninguno nuevo, es uno que quedó pendiente: el del último inicio.
   const i = n > before ? cycles.findIndex((c) => c.start === date) : cycles.length - 1;
   if (i < 0 || rest === 'paused' || cycles[i].paused || cycles[i - 1]?.paused) return { known: n };

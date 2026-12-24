@@ -56,6 +56,8 @@ export function Informe({ report: r, symptoms, notes, paused }: { report: Report
         <p>Ninguno anotado.</p>
       )}
 
+      {r.asking && <p>Hay sangrado desde el {day(r.asking)} sin confirmar si es una regla: no está en la tabla.</p>}
+
       {r.other.length + r.edge > 0 && (
         <section>
           <h2>Sangrado fuera de la regla</h2>

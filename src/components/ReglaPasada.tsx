@@ -5,7 +5,7 @@ import { rebaseDrafts } from '../borradores';
 import { getCare, protect, updateCare } from '../device';
 import { arrowKeys, refresh } from '../hooks';
 import { joined } from '../lib/care';
-import { countCycles, overview, type DayLog, type Overview } from '../lib/cycle';
+import { countCycles, countNoted, overview, type DayLog, type Overview } from '../lib/cycle';
 import { addDays } from '../lib/dates';
 import type { Month } from '../lib/day';
 import { addedText, MAX_PAST_DAYS, named, pastPeriod, planText, undoneText } from '../lib/past';
@@ -44,7 +44,7 @@ export function ReglaPasada({ logs, view, pauses, today, onPause, onClose }: Pro
     const now = await db.logs.toArray();
     rebaseDrafts(old, now);
     const left = countCycles(now, today);
-    updateCare((care) => (left <= view.lengths.length && care.pandas === mine ? { ...care, pandas: known } : care));
+    updateCare((care) => (left <= countNoted(view) && care.pandas === mine ? { ...care, pandas: known } : care));
     await refresh('logs');
     return undoneText(kept, today);
   };
@@ -61,7 +61,7 @@ export function ReglaPasada({ logs, view, pauses, today, onPause, onClose }: Pro
       rebaseDrafts(old, now);
       const next = overview(now, pauses, today);
       const known = getCare().pandas;
-      updateCare((care) => joined(care, view.lengths.length, next.lengths.length));
+      updateCare((care) => joined(care, countNoted(view), countNoted(next)));
       const mine = getCare().pandas;
       protect();
       await refresh('logs');

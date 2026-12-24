@@ -7,7 +7,7 @@ import { Hoja, Opciones } from '../components/Hoja';
 import { Informe } from '../components/Informe';
 import { Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
-import { alikeText, apartText, CHARTED, counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, lookAlike, meanLength, missedText, overview, plural, unsureCycles, untilToday, vagueDays, variationText, waitText, type DayLog } from '../lib/cycle';
+import { alikeText, apartText, askNote, CHARTED, counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, lookAlike, meanLength, missedText, overview, plural, unsureCycles, untilToday, vagueDays, variationText, waitText, type DayLog } from '../lib/cycle';
 import { outfit } from '../lib/collection';
 import { shortDate } from '../lib/dates';
 import { sleepPainInsight } from '../lib/insights';
@@ -75,6 +75,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const pattern = useMemo(() => sleepPainInsight(logs), [logs]);
   const { lengths, said } = view;
   const rows = view.cycles.slice(allRows ? 0 : -ROWS).map((c) => ({ ...c, unnoted: hasUnnoted(logs, c.start), vague: vagueDays(logs, c), tags: cycleTags(c), doubt: ['short', 'near'].includes(doubtOn(c.start, view)?.kind ?? '') })).reverse();
+  const ask = askNote(view);
   const dropped = logs.filter((l) => l.period === false && isBleeding(l));
   // Un ciclo con una regla sin anotar, o que se pidió no contar, se ve, pero no mueve las cuentas.
   const used = counted(lengths, said);
@@ -187,6 +188,13 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
             <button class="link" onClick={() => setAdding(true)}>Añadir una regla pasada</button>
           </header>
           <p class="muted small">Toca una fecha si hay algo que corregir.</p>
+          {/* Aún no es una fila: no cuenta hasta que se sepa. */}
+          {ask && (
+            <p class="fix">
+              <span>{ask.text}</span>
+              <button class="link" onClick={() => setFixing(view.asking!.start)}>{ask.action}</button>
+            </p>
+          )}
           <table class="table table--fix">
             <thead>
               <tr><th>Inicio</th><th>Ciclo</th><th>Regla</th></tr>

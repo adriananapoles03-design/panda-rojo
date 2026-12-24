@@ -46,6 +46,10 @@ describe('pandito recién ganado', () => {
     const doubt = see(['2026-01-05', '2026-01-19']);
     expect(award(0, doubt, '2026-01-19', 0)).toEqual({ known: 0 });
     expect(award(1, doubt, '2026-01-20', 0)).toEqual({ known: 0 });
+    // Tampoco mientras el titular lo pregunta: ese ciclo aún no está entre los completos.
+    const asking = overview([...bleed('2026-01-05'), ...bleed('2026-02-02'), bleed('2026-02-16')[0]], [], '2026-02-16');
+    expect(award(1, asking, '2026-02-16', 1)).toEqual({ known: 1 });
+    expect(award(1, asking, '2026-02-16', 0)).toEqual({ known: 0 }); // uno pendiente de antes espera a otro día
     // Resuelta la duda, sale al guardar otro día.
     const sure = overview(bleed('2026-01-05').concat(bleed('2026-01-19').map((l, i) => (i ? l : { ...l, period: true }))), [], '2026-04-01');
     expect(award(1, sure, '2026-01-20', 0)).toEqual({ known: 1, won: 1 });

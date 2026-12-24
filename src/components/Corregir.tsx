@@ -4,7 +4,7 @@ import { correct, db } from '../db';
 import { updateCare } from '../device';
 import { refresh } from '../hooks';
 import { recounted } from '../lib/care';
-import { countCycles, cycleOf, doubtOn, isBleeding, longBefore, MIN_CYCLE_DAYS, plural, type DayLog, type Fix, type Overview } from '../lib/cycle';
+import { countCycles, countNoted, cycleOf, doubtOn, isBleeding, longBefore, MIN_CYCLE_DAYS, plural, type DayLog, type Fix, type Overview } from '../lib/cycle';
 import { diffDays, shortDate, todayISO } from '../lib/dates';
 import { Hoja, Opciones } from './Hoja';
 
@@ -42,7 +42,7 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
     try {
       await correct(changes);
       const now = countCycles(await db.logs.toArray().catch(() => logs), todayISO());
-      updateCare((care) => recounted(care, view.lengths.length, now));
+      updateCare((care) => recounted(care, countNoted(view), now));
       setError('');
     } catch {
       setError('No se pudo corregir. Todo sigue como estaba: prueba otra vez.');
@@ -74,7 +74,8 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
       <Opciones
         legend="¿Qué es este sangrado?"
         disabled={dry}
-        value={cycle ? 'start' : inside ? 'part' : 'no'}
+        // Mientras no se sepa, nada sale elegido.
+        value={view.asking?.start === date ? '' : cycle ? 'start' : inside ? 'part' : 'no'}
         onPick={(v) => fix([date, { period: v === 'part' ? undefined : v === 'start' }])}
         options={[
           ...(part ? [{ value: 'part', label: `Sigue la regla del ${shortDate(part)}` }] : []),

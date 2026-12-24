@@ -57,6 +57,16 @@ describe('informe', () => {
     expect(r.cycles.map((c) => c.other)).toEqual([0, 2, 0, 0]);
   });
 
+  it('un sangrado que aún no se sabe si es regla no va en la tabla ni como sangrado fuera de ella', () => {
+    const start = addDays(today, -1);
+    const all = [...['2026-02-02', '2026-03-02', '2026-03-26'].flatMap((s) => bleed(s, REGLA)), ...bleed(start, ['light', 'light'])];
+    const r = report(undefined, all);
+    expect(r.asking).toBe(start);
+    expect(r.cycles.map((c) => c.start)).toEqual(['2026-02-02', '2026-03-02', '2026-03-26']);
+    expect(r.other).toEqual([]);
+    expect(report(undefined, all.slice(0, -2)).asking).toBeUndefined();
+  });
+
   it('no cuenta días futuros y sin datos no falla', () => {
     expect(report(undefined, [...logs, day('2026-05-01', { flow: 'heavy' })]).days).toBe(logs.length);
     expect(report(undefined, [])).toMatchObject({ from: today, cycles: [], days: 0, span: 1, summary: null });

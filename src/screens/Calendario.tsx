@@ -52,6 +52,7 @@ export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
       class: [flow && `flow--${flow}`, inPred && 'cell--pred', info.fertile && 'cell--fertile'].filter(Boolean).join(' '),
       label: [
         flow && `sangrado ${FLOWS.find((f) => f.value === flow)?.label.toLowerCase() ?? 'de regla, sin detallar'}${info.outside ? ', fuera de la regla' : ''}`,
+        flow && info.doubt && 'sin saber si es una regla',
         fixed && (log!.period ? 'corregido: aquí empieza la regla' : 'corregido: no es una regla'),
         log?.flow === 'none' && 'sin sangrado',
         other && log!.symptoms.length > 0 && 'con síntomas',

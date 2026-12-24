@@ -12,8 +12,10 @@ import { Carita, FEELINGS, Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
 import {
   adviceSeen,
+  askNote,
   basisText,
   countCycles,
+  countNoted,
   cycleOf,
   dayTitle,
   dueUntil,
@@ -137,7 +139,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   // Solo mientras no haya ninguna regla, y una vez: «No me acuerdo» también es una respuesta.
   const ask = date === today && !view.cycles.length && view.rest !== 'paused' && !getCare().forgot;
   const [fixing, setFixing] = useState(''); // el día de la hoja abierta: no cambia aunque pase la medianoche
-  const fix = future ? null : fixNote(current, view);
+  // Si el titular pregunta, se contesta en cualquiera de esos días, también en los que no sangró.
+  const fix = future ? null : info.doubt && date !== view.asking!.start ? askNote(view) : fixNote(current, view);
   // La estimación caducó: también al mirar un día futuro.
   const late = pred && info.late && today > pred.to;
   const due = dueUntil(pred, today, date);
@@ -145,13 +148,13 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const dayBelow = !!info.cycleDay && (!!late || info.phase !== 'sin estimar');
   // Si no, ese renglón pregunta por el sangrado de hoy: al anotarlo, nada cambia de alto.
   const asks = info.open && date === today;
-  // Lo que más se consulta es la fecha; con retraso, en plena regla, si quizá sigue o si no se puede afinar, manda el titular.
-  const dateFirst = pred && !pred.wide && !late && note === undefined && info.phase !== 'menstrual' && !info.open;
+  // Lo que más se consulta es la fecha; con retraso, en plena regla, si quizá sigue o quizá empezó, o si no se puede afinar, manda el titular.
+  const dateFirst = pred && !pred.wide && !late && note === undefined && info.phase !== 'menstrual' && !info.open && !info.doubt;
   const painLabel = `Peor dolor ${date === today ? 'de hoy' : 'del día'}`;
   const mood = panditoMood(draft);
   // Con dolor o mal ánimo, ni al confirmar está contento.
   const cheer = mood === 'comfort' ? mood : 'happy';
-  const count = view.lengths.length;
+  const count = countNoted(view);
   useEffect(() => updateCare((care) => met(care, count)), []);
   // Si ese ciclo ya no está, porque se corrigió o se borró en otra ventana, la franja vuelve a su estado normal.
   const lost = !!done?.won && done.won > count;
@@ -167,7 +170,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   }, [lost, notice]);
   const openFix = () => {
     hush();
-    setFixing(date);
+    setFixing(info.doubt ? view.asking!.start : date);
   };
   const sleepText = typed !== undefined && parseSleep(typed) === draft.sleepHours ? typed : showSleep(draft.sleepHours);
   // También los ya guardados: uno quitado de la lista no desaparece de golpe al desmarcarlo.
