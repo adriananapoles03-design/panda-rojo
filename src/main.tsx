@@ -1,14 +1,16 @@
 import { render } from 'preact';
 import { App } from './app';
 import { db, seedSymptoms } from './db';
+import { isProtected } from './device';
 import { prime } from './hooks';
 import './style.css';
 
 async function preload() {
   await seedSymptoms();
-  const [logs, symptoms] = await Promise.all([db.logs.toArray(), db.symptoms.orderBy('order').toArray()]);
+  const [logs, symptoms, safe] = await Promise.all([db.logs.toArray(), db.symptoms.orderBy('order').toArray(), isProtected()]);
   prime('logs', logs);
   prime('symptoms', symptoms);
+  prime('protected', safe);
 }
 
 preload()

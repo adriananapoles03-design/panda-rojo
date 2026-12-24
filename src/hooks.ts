@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 
 const cache = new Map<string, unknown>();
 
@@ -7,24 +7,53 @@ export function prime(key: string, value: unknown) {
   cache.set(key, value);
 }
 
+const loaders = new Map<string, () => Promise<unknown>>();
+const views = new Map<string, Set<(value: unknown) => void>>();
+
+/** Vuelve a cargar unos datos y actualiza la pantalla que los muestra, sea la que sea. */
+export async function refresh(key: string): Promise<void> {
+  const load = loaders.get(key);
+  if (!load) return;
+  const value = await load();
+  cache.set(key, value);
+  views.get(key)?.forEach((show) => show(value));
+}
+
 /** Carga datos asíncronos partiendo de lo último que se vio, y permite recargarlos tras guardar. */
 export function useAsync<T>(key: string, load: () => Promise<T>, initial: T): [T, () => Promise<void>] {
   const [value, setValue] = useState<T>(() => (cache.has(key) ? (cache.get(key) as T) : initial));
-  const alive = useRef(true);
-  const reload = useCallback(async () => {
-    const v = await load();
-    cache.set(key, v);
-    if (alive.current) setValue(v);
+  useEffect(() => {
+    const show = (v: unknown) => setValue(() => v as T);
+    loaders.set(key, load);
+    if (!views.has(key)) views.set(key, new Set());
+    views.get(key)!.add(show);
+    refresh(key);
+    return () => void views.get(key)!.delete(show);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  return [value, () => refresh(key)];
+}
+
+/** Acciones que piden un segundo toque. La pregunta se retira al tocar fuera o a los 8 s. */
+export function useConfirm(): [string, (id: string) => boolean] {
+  const [asking, setAsking] = useState('');
   useEffect(() => {
-    alive.current = true;
-    reload();
+    if (!asking) return;
+    const forget = () => setAsking('');
+    const outside = (e: Event) => !(e.target as Element).closest('.is-asking') && forget();
+    const t = setTimeout(forget, 8000);
+    document.addEventListener('pointerdown', outside);
     return () => {
-      alive.current = false;
+      clearTimeout(t);
+      document.removeEventListener('pointerdown', outside);
     };
-  }, [reload]);
-  return [value, reload];
+  }, [asking]);
+  /** true si es el segundo toque; si no, pregunta. */
+  const confirm = (id: string) => {
+    setAsking(asking === id ? '' : id);
+    return asking === id;
+  };
+  return [asking, confirm];
 }
 
 /** Flechas en un grupo de opciones: mueven el foco y la selección, como en un control nativo. */

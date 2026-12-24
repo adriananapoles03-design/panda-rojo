@@ -1,7 +1,7 @@
 // Reglas de los campos del día que se tocan en vez de escribirse.
 
 /** Tocar la opción ya elegida la quita. */
-export const toggle = (value: number | undefined, picked: number) => (value === picked ? undefined : picked);
+export const toggle = <T>(value: T | undefined, picked: T) => (value === picked ? undefined : picked);
 
 /** Horas escritas a mano, con coma o punto. Vacío es undefined; null, que no vale y hay que ignorarlo. */
 export function parseSleep(text: string): number | null | undefined {

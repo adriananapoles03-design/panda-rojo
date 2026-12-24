@@ -3,6 +3,7 @@ import { drafts, Hoy } from './screens/Hoy';
 import { Calendario } from './screens/Calendario';
 import { Ajustes } from './screens/Ajustes';
 import { Ciclos } from './screens/Ciclos';
+import { Aviso } from './components/Aviso';
 import { useOnline } from './hooks';
 import { todayISO } from './lib/dates';
 import { checkDay, showDay, type Month } from './lib/day';
@@ -81,6 +82,8 @@ export function App() {
         {tab === 'ciclos' && <Ciclos today={today} />}
         {tab === 'ajustes' && <Ajustes />}
       </main>
+
+      <Aviso />
 
       <nav class="tabbar" aria-label="Principal">
         {TABS.map(([key, label, icon]) => (

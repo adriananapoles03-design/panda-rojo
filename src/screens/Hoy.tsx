@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { db, saveLog } from '../db';
-import { arrowKeys, useAsync } from '../hooks';
+import { db, deleteLog, restoreLog, saveLog } from '../db';
+import { getCare, makeCopy, protect, setCare } from '../device';
+import { arrowKeys, refresh, useAsync, useConfirm } from '../hooks';
+import { avisar, retirarAviso } from '../components/Aviso';
 import { Carita, FEELINGS, Pandito, type Mood } from '../components/Pandito';
 import {
   basisText,
@@ -15,9 +17,11 @@ import {
   type Flow,
   type SymptomEntry,
 } from '../lib/cycle';
+import { copyAge, oldestSave, postponed, remindCopy, shown } from '../lib/care';
 import { parseISO, todayISO } from '../lib/dates';
-import { keepDraft, parseDrafts, pendingDrafts, sameDraft, toDraft, withDraft, type Draft } from '../lib/drafts';
+import { draftToLog, keepDraft, parseDrafts, pendingDrafts, sameDraft, toDraft, withDraft, type Draft } from '../lib/drafts';
 import { parseSleep, showSleep, stepSleep, toggle } from '../lib/fields';
+import { hasMedication, recentMedications, toggleMedication } from '../lib/medication';
 import { zeroEdge } from '../lib/slider';
 import { symptomsFor, type Symptom } from '../lib/symptoms';
 
@@ -84,8 +88,10 @@ interface Props {
 export function Hoy({ date, today, onDate }: Props) {
   const [logs, reloadLogs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
-  const [status, setStatus] = useState<'idle' | 'saved' | 'leaving' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle');
   const timer = useRef<number | undefined>(undefined);
+  const bar = useRef<HTMLDivElement>(null);
+  const [asking, confirm] = useConfirm();
   // Lo tecleado en las horas de sueño hasta salir del campo: «7,» vale 7, pero aún se está escribiendo.
   const [typed, setTyped] = useState<string>();
   const painBefore = useRef<number | undefined>(undefined);
@@ -116,15 +122,24 @@ export function Hoy({ date, today, onDate }: Props) {
   const sleepText = typed !== undefined && parseSleep(typed) === draft.sleepHours ? typed : showSleep(draft.sleepHours);
   // También los ya guardados: uno quitado de la lista no desaparece de golpe al desmarcarlo.
   const chips = symptomsFor(symptoms, [...new Set([...(current?.symptoms ?? []), ...draft.symptoms].map((s) => s.id))]);
+  const usual = recentMedications(logs, today);
   const dirty = !sameDraft(draft, toDraft(current));
 
   const pending = pendingDrafts(drafts, logs, today).filter((d) => d !== date);
   const last = pending[pending.length - 1];
 
+  // Recordatorio de copia: se decide al pintar para que nada salte después.
+  const [, repaint] = useState({});
+  const remind = date === today && remindCopy(getCare(), oldestSave(logs), today);
+  useEffect(() => {
+    if (remind) setCare(shown(getCare(), today));
+  }, [remind, today]);
+
   const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     const next = { ...(drafts.get(date) ?? draft), [key]: value };
     setDraftFor(date, !saving.includes(date) && sameDraft(next, toDraft(current)) ? undefined : next);
     setDraft(next);
+    retirarAviso(`cambios ${date}`); // deshacer pisaría lo nuevo
     clearTimeout(timer.current);
     setStatus('idle');
   };
@@ -139,27 +154,57 @@ export function Hoy({ date, today, onDate }: Props) {
     setField('symptoms', next);
   };
 
+  const discard = () => {
+    setDraftFor(date);
+    setDraft(toDraft(current));
+    setTyped(undefined);
+    setStatus('idle');
+    avisar({
+      text: 'Cambios descartados.',
+      tag: `cambios ${date}`,
+      undo: () => {
+        setDraftFor(date, draft);
+        return refresh('logs');
+      },
+    });
+  };
+
+  /** Borra el día. Deshacer devuelve el registro exacto y, si los había, los cambios sin guardar. */
+  const remove = async (text: string, unsaved?: Draft) => {
+    let before: DayLog | undefined;
+    try {
+      before = await deleteLog(date);
+    } catch {
+      return avisar({ text: 'No se pudo borrar. Todo sigue como estaba.' });
+    }
+    setDraftFor(date);
+    setTyped(undefined);
+    await refresh('logs');
+    avisar({
+      text,
+      tag: `borrado ${date}`,
+      undo: async () => {
+        if (before) await restoreLog(before);
+        if (unsaved && !drafts.has(date)) setDraftFor(date, unsaved);
+        await refresh('logs');
+      },
+    });
+  };
+
   const save = async () => {
-    const medication = draft.medication
-      .split(',')
-      .map((m) => m.trim())
-      .filter(Boolean);
+    const next = draftToLog(date, draft);
     clearTimeout(timer.current);
+    if (!next) {
+      if (current) return remove(`El ${shortDate(date)} quedó sin nada anotado y lo he quitado.`);
+      setDraftFor(date);
+      setDraft(toDraft(undefined));
+      return avisar({ text: 'Aún no hay nada que guardar.', tag: `cambios ${date}` });
+    }
     // Si algo cambia mientras se guarda, ese cambio sigue pendiente.
     const settle = (log?: DayLog) => setDraftFor(date, keepDraft(drafts.get(date), draft, log));
     saving.push(date);
     try {
-      const log = await saveLog({
-        date,
-        flow: draft.flow,
-        pain: draft.pain,
-        energy: draft.energy,
-        mood: draft.mood,
-        sleepHours: draft.sleepHours,
-        symptoms: draft.symptoms,
-        medication: medication.length ? medication : undefined,
-        notes: draft.notes.trim() || undefined,
-      });
+      const log = await saveLog(next);
       settle(log);
       await reloadLogs().catch(() => undefined);
       settle(log);
@@ -169,16 +214,14 @@ export function Hoy({ date, today, onDate }: Props) {
     } finally {
       saving.splice(saving.indexOf(date), 1);
     }
+    retirarAviso(`borrado ${date}`);
+    protect();
     if (drafts.has(date)) return setStatus('idle');
+    // Guardar desaparece: el foco se queda en la barra.
+    if (bar.current?.contains(document.activeElement)) bar.current.focus({ preventScroll: true });
     setStatus('saved');
     navigator.vibrate?.(12);
-    timer.current = window.setTimeout(() => {
-      // Al final de la página la barra ya está en su sitio: no hace falta retirarla.
-      const atEnd = innerHeight + scrollY > document.documentElement.scrollHeight - 80;
-      if (atEnd) return setStatus('idle');
-      setStatus('leaving');
-      timer.current = window.setTimeout(() => setStatus('idle'), 200);
-    }, 1800);
+    timer.current = window.setTimeout(() => setStatus('idle'), 1800);
   };
 
   const dateTitle = parseISO(date).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -240,6 +283,21 @@ export function Hoy({ date, today, onDate }: Props) {
         )}
       </div>
 
+      {remind && (
+        <div class="card remind">
+          <p>
+            {getCare().last
+              ? `Tu última copia es de ${copyAge(getCare().last, today)}.`
+              : 'Aún no tienes ninguna copia de lo que anotas.'}{' '}
+            Si algún día cambias o pierdes el móvil, con ella lo recuperas. Lleva datos de salud sin cifrar.
+          </p>
+          <div class="remind__row">
+            <button class="btn btn--ghost" onClick={() => { setCare(postponed(getCare(), today)); repaint({}); }}>Ahora no</button>
+            <button class="btn" onClick={async () => { avisar({ text: await makeCopy() }); repaint({}); }}>Hacer copia</button>
+          </div>
+        </div>
+      )}
+
       {future && (
         <p class="card muted">
           {current
@@ -251,7 +309,7 @@ export function Hoy({ date, today, onDate }: Props) {
       {(!future || current) && (
         <>
           <div class="card">
-            <h2 class="h2">Sangrado</h2>
+            <h2 class="h2">Sangrado{!draft.flow && <span class="unset"> · sin anotar</span>}</h2>
             <div class="segmented" role="radiogroup" aria-label="Sangrado" onKeyDown={arrowKeys}>
               {FLOWS.map((f) => (
                 <button
@@ -259,8 +317,8 @@ export function Hoy({ date, today, onDate }: Props) {
                   class={`seg ${draft.flow === f.value ? `is-on flow--${f.value}` : ''}`}
                   role="radio"
                   aria-checked={draft.flow === f.value}
-                  tabIndex={draft.flow === f.value ? 0 : -1}
-                  onClick={() => setField('flow', f.value)}
+                  tabIndex={f.value === (draft.flow ?? 'none') ? 0 : -1}
+                  onClick={() => setField('flow', toggle(draft.flow, f.value))}
                 >
                   {f.label}
                 </button>
@@ -317,25 +375,27 @@ export function Hoy({ date, today, onDate }: Props) {
             <Scale label="Ánimo" faces value={draft.mood} onPick={(v) => setField('mood', toggle(draft.mood, v))} />
             <div class="field field--row">
               <label for="sleep">Horas de sueño</label>
-              <button class="step" aria-label="Media hora menos" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, -1))}>−</button>
-              <input
-                id="sleep"
-                class="num"
-                type="text"
-                inputMode="decimal"
-                autocomplete="off"
-                value={sleepText}
-                onInput={(e) => {
-                  const text = e.currentTarget.value;
-                  const hours = parseSleep(text);
-                  // Lo que no vale se ignora: queda lo último válido.
-                  if (hours === null) return void (e.currentTarget.value = sleepText);
-                  setTyped(text);
-                  setField('sleepHours', hours);
-                }}
-                onBlur={() => setTyped(undefined)}
-              />
-              <button class="step" aria-label="Media hora más" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, 1))}>+</button>
+              <div class="steps">
+                <button class="step" aria-label="Media hora menos" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, -1))}>−</button>
+                <input
+                  id="sleep"
+                  class="num"
+                  type="text"
+                  inputMode="decimal"
+                  autocomplete="off"
+                  value={sleepText}
+                  onInput={(e) => {
+                    const text = e.currentTarget.value;
+                    const hours = parseSleep(text);
+                    // Lo que no vale se ignora: queda lo último válido.
+                    if (hours === null) return void (e.currentTarget.value = sleepText);
+                    setTyped(text);
+                    setField('sleepHours', hours);
+                  }}
+                  onBlur={() => setTyped(undefined)}
+                />
+                <button class="step" aria-label="Media hora más" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, 1))}>+</button>
+              </div>
             </div>
           </div>
 
@@ -370,16 +430,29 @@ export function Hoy({ date, today, onDate }: Props) {
           </div>
 
           <div class="card">
-            <label class="field">
-              <span>Medicación (separada por comas)</span>
+            <div class="field">
+              <label for="medication">Medicación (separada por comas)</label>
+              {usual.length > 0 && (
+                <div class="chips" role="group" aria-label="Las que más usas">
+                  {usual.map((m) => {
+                    const on = hasMedication(draft.medication, m);
+                    return (
+                      <button key={m} class={`chip ${on ? 'is-on' : ''}`} aria-pressed={on} onClick={() => setField('medication', toggleMedication(draft.medication, m))}>
+                        {m}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <input
+                id="medication"
                 type="text"
                 value={draft.medication}
-                placeholder="ibuprofeno, paracetamol"
+                placeholder={usual.length ? 'Escribe otra' : 'Escribe el nombre'}
                 maxLength={120}
                 onInput={(e) => setField('medication', (e.target as HTMLInputElement).value)}
               />
-            </label>
+            </div>
             <label class="field">
               <span>Nota</span>
               <textarea
@@ -391,15 +464,29 @@ export function Hoy({ date, today, onDate }: Props) {
             </label>
           </div>
 
-          <div class={`savebar ${dirty || status !== 'idle' ? 'is-floating' : ''} ${status === 'leaving' ? 'is-leaving' : ''}`}>
+          {current && (
+            <button
+              class={`btn btn--ghost delete ${asking === date ? 'is-asking' : ''}`}
+              onClick={() => confirm(date) && remove(`Borrado el ${shortDate(date)}.`, dirty ? draft : undefined)}
+            >
+              {asking === date ? '¿Borrar todo lo de este día?' : 'Borrar este día'}
+            </button>
+          )}
+
+          <div ref={bar} class="savebar" tabIndex={-1}>
             {status === 'error' && <p class="savebar__error" role="alert">No se pudo guardar. Tus cambios siguen aquí: prueba otra vez.</p>}
-            {status === 'saved' || status === 'leaving' ? (
-              <div class="btn savebar__done" role="status">
+            {status === 'saved' ? (
+              <div class="savebar__done" role="status">
                 <Pandito mood="happy" size={38} label="" />
                 Guardado
               </div>
+            ) : dirty ? (
+              <div class="savebar__row">
+                <button class="btn" onClick={discard}>Descartar</button>
+                <button class="btn btn--primary" onClick={save}>Guardar</button>
+              </div>
             ) : (
-              <button class="btn btn--primary" onClick={save}>Guardar día</button>
+              <p class="savebar__idle">{current ? 'Todo guardado.' : 'Anota solo lo que quieras.'}</p>
             )}
           </div>
         </>
