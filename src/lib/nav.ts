@@ -13,6 +13,7 @@ export interface Place {
   month?: Month;
   y?: number; // por dónde iba la página al salir
   sheet?: boolean; // hay una hoja abierta encima
+  day?: string; // cuándo se estuvo aquí por última vez
 }
 
 export const HOME: Place = { n: 0, tab: 'hoy' };
@@ -20,6 +21,15 @@ export const HOME: Place = { n: 0, tab: 'hoy' };
 export function readPlace(state: unknown): Place {
   const p = state as Place | null;
   return p && Number.isInteger(p.n) && p.n >= 0 && NAMES.includes(p.tab) && (p.date === undefined || isISODate(p.date)) ? p : HOME;
+}
+
+/**
+ * Dónde se abre la app y cuántas entradas sobran encima: al recargar, donde estaba y sin la hoja. Si aquello fue otro día,
+ * en Hoy; un borrador de entonces sigue en el aviso de la cabecera.
+ */
+export function reopen(state: unknown, today: string): { place: Place; extra: number } {
+  const place = readPlace(state);
+  return place.day === today ? { place, extra: place.sheet ? 1 : 0 } : { place: HOME, extra: place.n };
 }
 
 export const toTab = (tab: Tab, month?: Month): Place => (tab === 'hoy' ? HOME : { n: 1, tab, ...(month !== undefined && { month }) });

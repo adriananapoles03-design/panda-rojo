@@ -12,6 +12,7 @@ import { sleepPainInsight } from '../lib/insights';
 import type { Pause } from '../lib/pause';
 import { buildReport } from '../lib/report';
 import type { Symptom } from '../lib/symptoms';
+import { settled } from '../navegacion';
 
 /** Panditas a la vista antes de «Ver todos». */
 const FEW = 10;
@@ -35,7 +36,6 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const [notes, setNotes] = useState(false);
   const sent = useRef(false);
   const print = () => {
-    sent.current = true;
     addEventListener('afterprint', () => setNotes(false), { once: true });
     window.print();
   };
@@ -152,7 +152,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
         <div class="card">
           <h2 class="h2">Patrones</h2>
           <p class="plain">{pattern}</p>
-          <p class="muted small">Sale de lo que anotas. Dos cosas pueden coincidir sin que una cause la otra.</p>
+          <p class="muted small">Que coincidan no significa que una cosa cause la otra.</p>
         </div>
       )}
 
@@ -201,7 +201,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
 
       {fixing && <Corregir key={fixing} date={fixing} logs={all} view={view} onClose={() => setFixing('')} />}
       {printing && (
-        <Hoja title="Informe para la consulta" onClose={() => { setPrinting(false); if (!sent.current) setNotes(false); }}>
+        <Hoja title="Informe para la consulta" onClose={() => { setPrinting(false); if (sent.current) settled(print); else setNotes(false); }}>
           <p class="muted small">Fechas, sangrado, dolor, síntomas y medicación, tal como los anotaste. Sin colección ni patrones.</p>
           <Opciones
             legend="¿De cuánto tiempo?"
@@ -215,7 +215,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
           </label>
           <form method="dialog" class="tabs-inline">
             <button class="btn">Cancelar</button>
-            <button type="button" class="btn btn--primary" onClick={(e) => { e.currentTarget.closest('dialog')!.close(); print(); }}>Imprimir</button>
+            <button type="button" class="btn btn--primary" onClick={(e) => { sent.current = true; e.currentTarget.closest('dialog')!.close(); }}>Imprimir</button>
           </form>
         </Hoja>
       )}

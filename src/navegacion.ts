@@ -1,5 +1,6 @@
 // «Atrás» del móvil y del navegador, con la History API. Adónde lleva cada paso está en lib/nav.ts.
-import { HOME, readPlace, type Place } from './lib/nav';
+import { todayISO } from './lib/dates';
+import { HOME, readPlace, reopen, type Place } from './lib/nav';
 
 /** Pinta un sitio, a la altura `y`. `aim`, si además hay que llevar el foco a algo de él. */
 type Show = (place: Place, y: number, aim: boolean) => void;
@@ -14,6 +15,8 @@ let timer: number | undefined;
 const waiting: (() => void)[] = [];
 
 const here = () => readPlace(history.state);
+const put = (place: Place) => history.replaceState({ ...place, day: todayISO() }, '');
+const push = (place: Place) => history.pushState({ ...place, day: todayISO() }, '');
 const run = (job: () => void) => void (landed ? waiting.push(job) : job());
 
 function land() {
@@ -43,12 +46,13 @@ addEventListener('popstate', () => {
   if (open?.under !== n) showHere();
 });
 
-/** Empieza donde se quedó la página al recargar, sin la hoja que hubiera encima. */
+/** Al abrir o recargar: el sitio en que empieza. */
 export function start(): Place {
   history.scrollRestoration = 'manual';
-  const place = here();
-  if (place === HOME) history.replaceState(HOME, '');
-  if (place.sheet) back(1);
+  const { place, extra } = reopen(history.state, todayISO());
+  const settle = () => void (place === HOME && put(HOME));
+  if (extra) back(extra, settle);
+  else settle();
   return place;
 }
 
@@ -59,23 +63,23 @@ export const goTo = (pick: (from: Place) => Place, aim = false) =>
   run(() => {
     const from = here();
     const next = pick(from);
-    const settle = () => history.replaceState(next, '');
+    const settle = () => put(next);
     if (next.n > from.n) {
-      history.replaceState({ ...from, y: scrollY }, '');
-      history.pushState(next, '');
+      put({ ...from, y: scrollY });
+      push(next);
     } else if (next.n === from.n) settle();
     else back(from.n - next.n, settle);
     show(next, 0, aim);
   });
 
 /** Apunta algo en la entrada actual, por si se recarga o se vuelve a ella. */
-export const remember = (change: Partial<Place>) => run(() => history.replaceState({ ...here(), ...change }, ''));
+export const remember = (change: Partial<Place>) => run(() => put({ ...here(), ...change }));
 
 export const sheetOpened = (close: () => void) =>
   run(() => {
     const from = here();
     sheet = { close, under: from.n };
-    history.pushState({ ...from, n: from.n + 1, sheet: true }, '');
+    push({ ...from, n: from.n + 1, sheet: true });
   });
 
 /** Se cerró por su botón o con Esc: su entrada sobra. Si se cerró con «Atrás», ya no está. */
@@ -84,3 +88,6 @@ export const sheetClosed = () =>
     sheet = undefined;
     if (here().sheet) back(1);
   });
+
+/** Lo que no conviene hacer a mitad de un retroceso, como imprimir: al momento o, si hay uno en camino, cuando llegue. */
+export const settled = run;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOME, readPlace, toDay, toTab } from './nav';
+import { HOME, readPlace, reopen, toDay, toTab } from './nav';
 
 const TODAY = '2026-12-24';
 const calendar = toTab('calendario', { y: 2026, m: 10 });
@@ -22,6 +22,15 @@ describe('navegación', () => {
     expect(toDay(day, '2026-12-20', TODAY).n).toBe(1);
     expect(toDay(toDay(calendar, '2026-11-03', TODAY), '2026-12-20', TODAY).n).toBe(2);
     expect(toDay(day, TODAY, TODAY)).toEqual(HOME);
+  });
+
+  it('recargar el mismo día deja donde se estaba, sin la hoja; otro día abre en Hoy y sobra lo que hubiera debajo', () => {
+    const day = { ...toDay(calendar, '2026-11-03', TODAY), day: TODAY };
+    expect(reopen(day, TODAY)).toEqual({ place: day, extra: 0 });
+    expect(reopen({ ...day, n: 3, sheet: true }, TODAY).extra).toBe(1);
+    expect(reopen(day, '2026-12-25')).toEqual({ place: HOME, extra: 2 });
+    expect(reopen({ ...day, n: 3, sheet: true }, '2026-12-25')).toEqual({ place: HOME, extra: 3 });
+    expect(reopen(null, TODAY)).toEqual({ place: HOME, extra: 0 });
   });
 
   it('lee la entrada tras recargar y, si no la entiende, empieza en Hoy', () => {
