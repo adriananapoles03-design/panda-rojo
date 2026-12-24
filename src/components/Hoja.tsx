@@ -1,6 +1,7 @@
-// Hoja al pie de la pantalla: un <dialog> nativo, que atrapa el foco, se cierra con Esc y lo devuelve al salir.
+// Hoja al pie de la pantalla: un <dialog> nativo, que atrapa el foco, se cierra con Esc o «Atrás» y lo devuelve al salir.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef } from 'preact/hooks';
+import { sheetClosed, sheetOpened } from '../navegacion';
 import { focusOn } from './Aviso';
 
 /** El segundo toque de un doble toque no pulsa lo que acaba de aparecer, o lo que había debajo. */
@@ -30,6 +31,7 @@ export function Hoja({ title, class: kind = '', onClose, back, children }: Props
     ref.current!.showModal();
     ref.current!.querySelector('h2')!.focus();
     ignoreDoubleTap();
+    sheetOpened(() => ref.current?.close());
   }, []);
   return (
     <dialog
@@ -38,6 +40,7 @@ export function Hoja({ title, class: kind = '', onClose, back, children }: Props
       aria-labelledby={id}
       onClose={() => {
         ignoreDoubleTap();
+        sheetClosed();
         onClose();
         const now = document.activeElement;
         if (now === document.body || ref.current?.contains(now)) focusOn(back ? document.querySelector<HTMLElement>(back) : null);

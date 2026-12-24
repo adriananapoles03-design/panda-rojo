@@ -1,0 +1,53 @@
+# Decisiones
+
+Lo importante que se decidió sin consultarlo en el momento, con su porqué, para poder revisarlo o deshacerlo. Lo más nuevo va al final de cada ciclo.
+
+## Ciclo 1 · 24 de diciembre de 2026
+
+Parte de una evaluación de diseño de 31/40. Tres PR: el pandito te escucha, más sencilla y buen comienzo.
+
+1. **Forma de trabajar.** Cada PR lo hace un agente y lo revisa otro. Los tres entran en `main` con un solo merge y después se evalúa de nuevo.
+2. **Cuándo parar.** Se repite mientras la evaluación encuentre fallos graves o importantes que sean reales. Si solo quedan detalles, se para: seguir cambiando por cambiar empeora la app.
+3. **Sin funciones grandes nuevas.** Solo se mejora lo que hay.
+4. **Guardar sigue siendo un botón.** Guardar solo, sin botón, sería un cambio grande y arriesgado con datos de salud, y el botón funciona bien.
+5. **El pandito acompaña, no dramatiza.** Con dolor alto o mal ánimo muestra consuelo, nunca tristeza ni alegría.
+6. **Una regla pasada no lleva intensidad inventada.** Se guarda como «regla, sin detallar».
+7. **La medicación, el motivo de la pausa y las notas** siguen sin salir del dispositivo salvo que se pida.
+8. **Con dolor alto y buen ánimo, el pandito consuela.** El ánimo manda, pero nunca se le ve contento con un dolor de 7 o más. Con ánimo «normal» está tranquilo, sea cual sea la energía.
+9. **Sin predicción, el día del ciclo se cuenta hasta el 45.** Después es más probable que falte una regla por anotar que un ciclo tan largo.
+10. **El pandito nuevo no se celebra si el ciclo que empieza o el que termina toca una pausa**, aunque ya haya acabado: tras un embarazo, un sangrado puede ser una mala noticia. Está igualmente en Ciclos. Si solo hay duda de que sea una regla, espera a que se resuelva.
+11. **Cada pandito se enseña una vez en cada dispositivo.** Se apunta cuántos se conocen junto a los avisos de copia, fuera del diario y de la copia. Borrar y deshacer no bajan esa cuenta; corregir sí, para que la regla de verdad anuncie el suyo. Uno pendiente, por una duda o por un aviso en la franja, sale en el siguiente guardado.
+12. **Con retraso, el titular es «Aún no ha llegado».** El día del ciclo va debajo y se deja de contar en el 45, como sin predicción.
+13. **La copia se ofrece en la franja al guardar, no al abrir.** Sale cuando se retira «Guardado», una vez al día y solo si ese día no se ha visto ya la tarjeta del final.
+14. **«Atrás» tiene como mucho tres pasos:** Hoy, pestaña, día y hoja. Pasar de una pestaña a otra no apila. Al recargar se sigue en el mismo sitio, sin la hoja que hubiera abierta: lo corregido ya estaba aplicado y lo anotado está en su borrador.
+15. **«Patrones» ya no habla de la medicación.** «Dolor medio esos días» no ayudaba a decidir. Los días con cada medicamento siguen en el informe.
+16. **Los síntomas de Ajustes son píldoras, no una lista plegada.** Plegarla ocupaba menos, pero quitar uno pedía un toque más.
+17. **Se da por sabido cómo se marcan los síntomas tras 3 días con alguno moderado o intenso.** Sale del propio diario, así que no se guarda nada nuevo. Quien solo marca leve sigue viendo la explicación.
+18. **Círculos y casillas dibujados con CSS.** Siguen siendo controles nativos; `accent-color` solo cambia los marcados y en oscuro los demás salían grises.
+19. **Ánimo «flojo» es solo otra palabra:** el valor guardado no cambia.
+20. **Solo cuenta como visto lo que se pudo ver.** Con la pantalla apagada, la oferta de copia, su tarjeta y el pandito nuevo siguen pendientes hasta volver a la app. Si se cierra antes, salen en otro guardado.
+21. **Al recargar otro día, la app abre en Hoy.** Matiza la 14: seguir en el día de ayer invitaba a anotar en la fecha equivocada. El borrador de ese día se conserva y se anuncia en la cabecera.
+22. **El informe se imprime cuando el historial ya ha retrocedido.** Son milisegundos, así que el toque sigue valiendo para los navegadores que lo exigen. Si el retroceso no llega, se imprime al segundo.
+23. **El motivo de la pausa va plegado.** Cambiarlo pide un toque más, pero es opcional y se usa muy de vez en cuando.
+24. **«Regla, sin detallar» se guarda como «Leve» con una marca** (`flowSome`), igual que «sin anotar». La versión publicada la lee como un día de regla; si allí se vuelve a guardar ese día, se queda en «Leve». Los borradores llevan la misma marca.
+25. **La pregunta por la última regla va en la tarjeta del pandito, no en una pantalla de bienvenida.** No añade nada que cerrar ni baja el sangrado. Sale solo en hoy, sin reglas y sin pausa.
+26. **«No me acuerdo» se apunta junto a los avisos de copia**, fuera del diario y de la copia: es de este dispositivo. En otro se vuelve a preguntar una vez.
+27. **Un calendario y del 1 al 10, sin nada elegido.** Un «5 días» ya puesto sería una respuesta que ella no ha dado. «No lo sé» anota solo el primer día, que es lo que mueve las cuentas (ver la 37).
+28. **Diez días como mucho de una vez.** Una regla más larga existe, pero es rara: se completa a mano y así un toque de más no llena medio mes.
+29. **Si la regla nueva se cruza con otra, solo vale si es la misma**, es decir, si el inicio que había cae dentro. En lo demás no se guarda nada y se dice con cuál choca.
+30. **«Ninguno» se respeta aunque caiga el primer día.** Entonces la regla empieza al siguiente, y se avisa antes de guardar. Ella puede cambiar ese día.
+31. **Un hueco de más de 45 días hasta la regla de al lado se avisa, no se impide.** Puede ser real: un embarazo, un método hormonal o ciclos largos.
+32. **Las reglas añadidas del pasado no anuncian su pandito**, y tampoco hacen que se pierda uno que estuviera pendiente. Deshacer devuelve la cuenta.
+33. **Deshacer va día a día.** Los que cambiaron después se quedan, y se dice cuáles; los demás vuelven a estar exactamente como estaban.
+34. **Las flechas no pasan de hoy.** A un día futuro se sigue llegando desde el calendario. Si el día se abrió allí, «Atrás» vuelve al calendario aunque se llegue a hoy con las flechas.
+35. **La cabecera de Hoy va en dos líneas**, con el día de la semana en pequeño, para que quepan las flechas a 360 px sin bajar el sangrado.
+36. **La salida «Ahora no estimar» va dentro de la hoja, no en Hoy.** Es para pocas y en la tarjeta serían tres opciones a la vez.
+37. **«No lo sé» no es «1 día».** El primer día lleva una marca (`atLeast`) y se dice «al menos 1 día» hasta que se anote algo del siguiente. Mientras, del día 2 al 7 no se nombra fase. La versión publicada ignora la marca y dice «1 día».
+38. **Solo con ciclos de más de 45 días no se dan fechas hasta que ella los confirma.** Vale para uno, dos o tres. Desde cuatro, o con alguno más corto, sigue como estaba: cuatro seguidos ya parecen lo suyo. Confirmar uno basta.
+39. **Deshacer quita solo lo que puso la hoja.** Matiza la 33: si de un día cambió la nota o el dolor, se va el sangrado y se queda lo demás. Si lo detalló, ese día manda y el aviso dice que la regla sigue.
+40. **Un día que quedaría fuera de la regla no se anota,** y se avisa antes de guardar: sería un sangrado suelto que ella no ha dicho.
+41. **Con cambios sin guardar, el aviso de otra cosa se lee cuatro segundos en la franja.** Su «Deshacer» sigue esperando: no cabe junto a Descartar y Guardar.
+42. **Si otra ventana guarda un día, el borrador de esta parte de lo nuevo** y conserva solo lo que ella cambió aquí.
+43. **El consejo no depende de la predicción.** Desde 45 días tras la última regla anotada se ve siempre, salvo en pausa. A quien tiene ciclos más largos le saldrá en cada uno: es preferible a callar cuando de verdad falta.
+44. **Las ventanas comparten los borradores al momento.** Lo que se escribe en una aparece en la otra, y antes de escribir se relee: la última no borra lo que no ha visto. Completa la 42.
+45. **Confirmar un ciclo vale para ese ciclo.** Si luego se añade una regla en medio, el trozo vuelve a preguntarse. Deshacer devuelve la confirmación. «No contar» sí se mantiene.

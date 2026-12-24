@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
-import { drafts, Hoy } from './screens/Hoy';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { drafts } from './borradores';
+import { Hoy } from './screens/Hoy';
 import { Calendario } from './screens/Calendario';
 import { Ajustes } from './screens/Ajustes';
 import { Ciclos } from './screens/Ciclos';
@@ -8,10 +9,10 @@ import { Aviso } from './components/Aviso';
 import { useOnline } from './hooks';
 import { todayISO } from './lib/dates';
 import { checkDay, showDay, type Month } from './lib/day';
+import { stepDay, toDay, toTab, type Tab } from './lib/nav';
+import { goTo, onPlace, remember, start } from './navegacion';
 
 const TEXT_FIELD = 'textarea, input:not([type=range])';
-
-type Tab = 'hoy' | 'calendario' | 'ciclos' | 'ajustes';
 
 // Iconos propios de 24px, todos con el mismo trazo.
 const TABS: [Tab, string, string][] = [
@@ -22,17 +23,30 @@ const TABS: [Tab, string, string][] = [
 ];
 
 export function App() {
-  const [tab, setTab] = useState<Tab>('hoy');
-  const [view, setView] = useState(() => showDay(todayISO(), todayISO()));
+  const [first] = useState(start);
+  const [tab, setTab] = useState(first.tab);
+  const [view, setView] = useState(() => showDay(first.date ?? todayISO(), todayISO()));
   const { date, today } = view;
-  const setDate = (d: string) => setView(showDay(d, todayISO()));
   // El calendario recuerda el mes al volver de un día.
-  const [month, setMonth] = useState<Month>(null);
+  const [month, setMonth] = useState<Month>(first.month ?? null);
   const online = useOnline();
   const [guide, setGuide] = useState(false);
   const openGuide = () => setGuide(true);
-  // Se llega a Ajustes desde «Ahora no estimar»: el foco va a ese control.
-  const [aim, setAim] = useState(false);
+  // Se llega a Ajustes desde «Ahora no estimar», o a Ciclos desde «Ver»: el foco va a ese control o a la colección.
+  // Cuenta las veces: desde la guía se puede volver a pedir sin salir de Ajustes.
+  const [aim, setAim] = useState(0);
+  const top = useRef(0);
+  useLayoutEffect(
+    () =>
+      onPlace((place, y, aimed) => {
+        top.current = y;
+        setTab(place.tab);
+        if (place.tab === 'hoy') setView(showDay(place.date ?? todayISO(), todayISO()));
+        if (place.month !== undefined) setMonth(place.month);
+        setAim((n) => (aimed ? n + 1 : 0));
+      }),
+    [],
+  );
 
   // El día puede cambiar con la app abierta o en segundo plano.
   useEffect(() => {
@@ -53,27 +67,20 @@ export function App() {
     };
   }, []);
 
-  // Cada pestaña o día empieza arriba; tocar la activa vuelve al inicio.
+  // Cada pestaña o día empieza arriba, y con «Atrás», donde se dejó; tocar la activa vuelve al inicio.
   useLayoutEffect(() => {
-    window.scrollTo(0, 0);
+    window.scrollTo(0, top.current);
     // Lo que se escribía era de otro día: el teclado no debe seguir en este.
     const field = document.activeElement;
     if (field instanceof HTMLElement && field.matches(TEXT_FIELD)) field.blur();
   }, [tab, date]);
-  const go = (next: Tab) => {
-    setAim(false);
-    if (next === 'hoy') setDate(todayISO());
-    if (next === tab) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      if (tab === 'calendario') setMonth(null);
-    }
-    setTab(next);
+  const go = (next: Tab, aimed = false) => {
+    if (next === tab && !aimed) window.scrollTo({ top: 0, behavior: 'smooth' });
+    goTo(() => toTab(next, next !== 'calendario' ? undefined : next === tab ? null : month), aimed);
   };
-
-  const openDay = (d: string) => {
-    setDate(d);
-    setTab('hoy');
-  };
+  const openDay = (d: string) => goTo((from) => toDay(from, d, todayISO()));
+  const step = (d: string) => goTo((from) => stepDay(from, d, todayISO()));
+  const openPause = () => go('ajustes', true);
 
   return (
     <div class="app">
@@ -84,14 +91,14 @@ export function App() {
       </header>
 
       <main class="main">
-        {tab === 'hoy' && <Hoy date={date} today={today} onDate={setDate} onGuide={openGuide} onPause={() => { go('ajustes'); setAim(true); }} />}
-        {tab === 'calendario' && <Calendario month={month} onMonth={setMonth} today={today} onPick={openDay} />}
-        {tab === 'ciclos' && <Ciclos today={today} />}
+        {tab === 'hoy' && <Hoy date={date} today={today} onDate={openDay} onStep={step} onGuide={openGuide} onPause={openPause} onCollection={() => go('ciclos', true)} onCycles={() => go('ciclos')} />}
+        {tab === 'calendario' && <Calendario month={month} onMonth={(m) => { setMonth(m); remember({ month: m }); }} today={today} onPick={openDay} onCycles={() => go('ciclos')} />}
+        {tab === 'ciclos' && <Ciclos today={today} aim={!!aim} />}
         {tab === 'ajustes' && <Ajustes aim={aim} onGuide={openGuide} />}
       </main>
 
       {tab !== 'hoy' && <Aviso />}
-      {guide && <Guia onClose={() => setGuide(false)} />}
+      {guide && <Guia onPause={openPause} onClose={() => setGuide(false)} />}
 
       <nav class="tabbar" aria-label="Principal">
         {TABS.map(([key, label, icon]) => (

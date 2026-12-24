@@ -41,14 +41,31 @@ Sustituyen al bloque final de la base (ojos y boca). Trazo `#3b1f17`, puntas red
 | calm | los de la base, con dos brillos | `M91 119Q95.5 124 100 119Q104.5 124 109 119` |
 | happy | `M62 97Q72 85 82 97M118 97Q128 85 138 97` | `M91 119Q100 136 109 119Z`, relleno `#8f2a18` |
 | tired | `M62 94Q72 103 82 94M118 94Q128 103 138 94` | `M95 121Q100 124 105 121` |
+| comfort | `M61 93Q72 104 83 93M117 93Q128 104 139 93` | `M89 118Q100 128 111 118` |
 
 El ánimo sale de los ojos y la postura. Un pandito cansado o con dolor se ve arropado y tierno, nunca triste ni enfermo: acompaña a quien lo mira.
 
+**comfort** es el consuelo, para el dolor alto y el mal ánimo: ojos cerrados con calma, sonrisa pequeña y un corazón rosa abrazado al pecho (`poses/consuelo.svg`). Serena y cercana: sin lágrimas, cejas caídas, boca hacia abajo ni «z». El corazón y los brazos van detrás de la cabeza y delante de la bufanda.
+
+Qué expresión toca cada día lo decide `src/lib/mood.ts`. Con `live`, `Pandito` lleva todas dentro y las funde con `opacity`; úsalo solo donde el ánimo cambia a la vista, no en la colección.
+
 Se pueden mezclar: ojos de happy con boca de calm dan un pandito a gusto.
+
+## Caritas de Ánimo
+
+`Carita`, en `Pandito.tsx`: solo la cabeza de la base, con `viewBox="16 16 168 126"`, para leerse a 34 px. Los mismos rasgos con trazo de 6, sin accesorios ni animación. Aquí sí se dibuja cómo se siente ella, también si está mal: el pandito entero, en cambio, la acompaña.
+
+| Nivel | Ojos | Boca |
+|---|---|---|
+| 1, mal | `M58 98Q74 104 84 89M142 98Q126 104 116 89` | `M93 127Q100 118 107 127` |
+| 2, flojo | Media luna: `M59 98L83 87A12.5 12.5 0 1 1 59 98ZM141 98L117 87A12.5 12.5 0 1 0 141 98Z`, con un punto blanco en cada una | `M89 125Q100 120 111 125` |
+| 3, normal | los de la base | `M90 119Q95 126 100 119Q105 126 110 119` |
+| 4, bien | los de la base | `M85 118Q100 135 115 118` |
+| 5, muy bien | `M58 98Q72 80 86 98M114 98Q128 80 142 98` | `M84 118Q100 144 116 118Z`, relleno `#8f2a18` |
 
 ## Poses y objetos
 
-- **Ejemplos:** `poses/taza.svg` y `poses/bolsa.svg` (abraza algo) y `poses/dormido.svg` (enroscado, cabeza girada con un `<g transform>`).
+- **Ejemplos:** `poses/taza.svg`, `poses/bolsa.svg` y `poses/consuelo.svg` (abraza algo) y `poses/dormido.svg` (enroscado, cabeza girada con un `<g transform>`).
 - **Orden de capas:** sombra, cola, cuerpo, patas, brazos, objeto, manos, orejas, cabeza, cara.
 - **Hueco para un objeto en brazos:** de y=138 a y=175. La cabeza se dibuja encima, así que el objeto va ancho y bajo.
 - **Brazos:** trazo curvo `#5c2a1d` de 15 con puntas redondas, por ejemplo `M67 132C53 143 59 157 80 157`. En un abrazo, brazo y mano son una pieza por encima del objeto. Deja pelaje naranja visible entre brazos y patas.

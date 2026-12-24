@@ -1,0 +1,72 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toDraft, type Draft } from './lib/drafts';
+import type { DayLog } from './lib/cycle';
+
+const KEY = 'panda-rojo:borradores';
+const DAY = '2026-05-01';
+const draft = (extra: Partial<Draft>): Draft => ({ ...toDraft(undefined), ...extra });
+const log = (extra: Partial<DayLog>): DayLog => ({ date: DAY, symptoms: [], updatedAt: 1, ...extra });
+
+/** Una ventana recién abierta, con lo que haya en el almacenamiento, que comparte con las demás. */
+async function open() {
+  vi.resetModules();
+  return import('./borradores');
+}
+
+describe('borradores entre ventanas', () => {
+  let store: Map<string, string>;
+  /** Lo que escribe otra ventana. */
+  const elsewhere = (drafts: Record<string, Draft>) => store.set(KEY, JSON.stringify(drafts));
+  const stored = () => JSON.parse(store.get(KEY) ?? '{}');
+
+  beforeEach(() => {
+    store = new Map();
+    vi.stubGlobal('BroadcastChannel', class { addEventListener() {} });
+    vi.stubGlobal('addEventListener', () => undefined);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    });
+  });
+
+  it('al cambiar un registro, parte de lo que otra ventana dejó escrito', async () => {
+    elsewhere({ [DAY]: draft({ notes: 'me duele' }) });
+    const mine = await open();
+    elsewhere({ [DAY]: draft({ notes: 'me duele mucho', pain: 7 }) });
+    mine.rebaseDrafts([], [log({ flow: 'some' })]);
+    expect(mine.drafts.get(DAY)).toMatchObject({ flow: 'some', notes: 'me duele mucho', pain: 7 });
+    expect(stored()[DAY]).toMatchObject({ notes: 'me duele mucho', pain: 7 });
+  });
+
+  it('también con un borrador que esta ventana no conocía', async () => {
+    const mine = await open();
+    elsewhere({ [DAY]: draft({ notes: 'cansada' }) });
+    mine.rebaseDrafts([], [log({ flow: 'some' })]);
+    expect(stored()[DAY]).toMatchObject({ flow: 'light', flowSome: true, notes: 'cansada' });
+  });
+
+  it('cambiar un campo no borra lo que otra ventana escribió en los demás', async () => {
+    const mine = await open();
+    mine.setDraftFor(DAY, draft({ pain: 3 }));
+    elsewhere({ [DAY]: draft({ pain: 3, notes: 'escrito fuera' }) });
+    mine.setDraftFor(DAY, { ...mine.latestDraft(DAY)!, pain: 4 });
+    expect(stored()[DAY]).toMatchObject({ pain: 4, notes: 'escrito fuera' });
+  });
+
+  it('lo que otra ventana guardó o descartó deja de estar pendiente; sin cambios, es el mismo objeto', async () => {
+    const mine = await open();
+    const own = draft({ pain: 3 });
+    mine.setDraftFor(DAY, own);
+    expect(mine.latestDraft(DAY)).toBe(own);
+    store.clear();
+    expect(mine.latestDraft(DAY)).toBeUndefined();
+  });
+
+  it('si no se pudo guardar, lo escrito aquí no se pierde', async () => {
+    const mine = await open();
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('lleno'); }, removeItem: () => undefined });
+    mine.setDraftFor(DAY, draft({ notes: 'aquí' }));
+    expect(mine.latestDraft(DAY)?.notes).toBe('aquí');
+  });
+});

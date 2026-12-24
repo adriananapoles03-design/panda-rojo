@@ -49,6 +49,16 @@ export function addByName(list: Symptom[], name: string, id: string): { result: 
   return { result: 'new', symptom: { id, name: clean, order: Math.max(-1, ...list.map((s) => s.order)) + 1 } };
 }
 
+/** ¿Se ofrece justo la lista de fábrica? Entonces no hay nada que restaurar. */
+export const isDefaultList = (list: Symptom[]) => {
+  const ids = (all: Symptom[]) => all.map((s) => s.id).sort().join();
+  return ids(symptomsFor(list, [])) === ids(DEFAULT_SYMPTOMS);
+};
+
+/** Ha marcado algo moderado o intenso en 3 días: ya sabe que los toques suben la intensidad. Decisión nuestra. */
+export const knowsTaps = (logs: { symptoms: { severity: number }[] }[]) =>
+  logs.filter((l) => l.symptoms.some((s) => s.severity > 1)).length >= 3;
+
 /** La lista de fábrica; los propios quedan ocultos. */
 export const restoreList = (list: Symptom[]) => withHidden(DEFAULT_SYMPTOMS, list);
 

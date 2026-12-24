@@ -69,3 +69,18 @@ describe('monthsBefore', () => {
     expect(monthsBefore('2026-01-15', 12)).toBe('2025-01-15');
   });
 });
+
+describe('regla sin detallar en el informe', () => {
+  it('cuenta como regla y no como sangrado abundante, y se dice cuántos días van sin detallar', () => {
+    const r = report(undefined, [...logs, ...bleed('2025-12-08', ['some', 'some', 'heavy', 'some'])]);
+    expect(r.cycles[0]).toMatchObject({ start: '2025-12-08', length: 28, days: 4, heavy: 1, vague: 3 });
+    expect(r.cycles[1].vague).toBeUndefined();
+  });
+});
+
+describe('regla de duración desconocida en el informe', () => {
+  it('se da como un mínimo', () => {
+    const all = [day('2026-03-02', { flow: 'some', atLeast: true }), ...bleed('2026-03-30', REGLA)];
+    expect(report(undefined, all).cycles.map((c) => [c.days, c.atLeast])).toEqual([[1, true], [5, undefined]]);
+  });
+});

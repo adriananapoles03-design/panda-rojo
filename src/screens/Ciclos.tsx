@@ -1,62 +1,90 @@
-import { useRef, useState } from 'preact/hooks';
-import { db, loadPauses } from '../db';
-import { useAsync } from '../hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { correct, db, loadPauses } from '../db';
+import { refresh, useAsync } from '../hooks';
+import { avisar } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
 import { Hoja, Opciones } from '../components/Hoja';
 import { Informe } from '../components/Informe';
 import { Pandito } from '../components/Pandito';
-import { counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, meanLength, missedText, overview, plural, untilToday, variationText, waitText, type DayLog } from '../lib/cycle';
+import { ReglaPasada } from '../components/ReglaPasada';
+import { counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, meanLength, missedText, overview, plural, unsureCycles, untilToday, vagueDays, variationText, waitText, type DayLog } from '../lib/cycle';
 import { outfit } from '../lib/collection';
 import { shortDate } from '../lib/dates';
-import { allMedications, medicationFact, sleepPainInsight } from '../lib/insights';
+import { sleepPainInsight } from '../lib/insights';
 import type { Pause } from '../lib/pause';
 import { buildReport } from '../lib/report';
 import type { Symptom } from '../lib/symptoms';
+import { settled } from '../navegacion';
 
 /** Panditas a la vista antes de «Ver todos». */
 const FEW = 10;
 
-export function Ciclos({ today }: { today: string }) {
+/** `aim`: se llega desde Hoy para ver el pandito recién ganado. */
+export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const [all] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
+  const panditas = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!aim) return;
+    panditas.current?.scrollIntoView({ block: 'center' });
+    panditas.current?.focus({ preventScroll: true });
+  }, []);
   const [everyone, setEveryone] = useState(false);
   const [fixing, setFixing] = useState('');
+  const [adding, setAdding] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [months, setMonths] = useState(6);
   // Las notas se piden cada vez: al cancelar, o tras imprimir, no quedan listas para salir en otra impresión.
   const [notes, setNotes] = useState(false);
   const sent = useRef(false);
   const print = () => {
-    sent.current = true;
     addEventListener('afterprint', () => setNotes(false), { once: true });
     window.print();
   };
   const logs = untilToday(all, today);
   const view = overview(all, pauses, today);
   const { lengths, said } = view;
-  const rows = view.cycles.map((c) => ({ ...c, unnoted: hasUnnoted(logs, c.start), tags: cycleTags(c), doubt: ['short', 'near'].includes(doubtOn(c.start, view)?.kind ?? '') })).reverse();
+  const rows = view.cycles.map((c) => ({ ...c, unnoted: hasUnnoted(logs, c.start), vague: vagueDays(logs, c), tags: cycleTags(c), doubt: ['short', 'near'].includes(doubtOn(c.start, view)?.kind ?? '') })).reverse();
   const dropped = logs.filter((l) => l.period === false && isBleeding(l));
   // Un ciclo con una regla sin anotar, o que se pidió no contar, se ve, pero no mueve las cuentas.
   const used = counted(lengths, said);
   const average = meanLength(lengths, said);
   const variation = average === null ? null : variationText(used);
-  const missed = missedText(lengths, said);
+  const missed = missedText(lengths, said, view.rest === 'paused');
   const apart = view.cycles.filter((c, i) => c.length && said[i] === false).length;
   const recent = lengths.slice(-12);
   const maxLen = Math.max(35, ...recent);
+  // El lienzo mide siempre lo mismo: con pocos ciclos, las barras van en el centro.
   const slot = 300 / Math.max(recent.length, 4);
   const barW = Math.min(28, slot * 0.6);
 
-  const insights = [sleepPainInsight(logs), ...allMedications(logs).map((m) => medicationFact(logs, m))].filter(
-    (x) => x !== null,
+  const addPast = <button class="btn btn--ghost" onClick={() => setAdding(true)}>Añadir una regla pasada</button>;
+
+  const unsure = unsureCycles(view).map((c) => c.start);
+  const one = unsure.length === 1;
+  const count = (counts?: boolean) => correct(unsure.map((start) => [start, { counts }])).then(() => refresh('logs'));
+  const confirm = (
+    <button
+      class="btn"
+      onClick={() =>
+        count(true).then(
+          () => avisar({ text: one ? 'Ese ciclo ya cuenta.' : 'Esos ciclos ya cuentan.', undo: () => count() }),
+          () => avisar({ text: 'No se pudo guardar. Prueba otra vez.' }),
+        )
+      }
+    >
+      {one ? 'Contar este ciclo' : 'Contar estos ciclos'}
+    </button>
   );
+
+  const pattern = sleepPainInsight(logs);
 
   return (
     <section class="screen has-report">
       <header class="screen__head">
         <h1 class="title">Ciclos</h1>
-        {logs.length > 0 && <button class="btn btn--ghost" onClick={() => { sent.current = false; setNotes(false); setPrinting(true); }}>Imprimir informe</button>}
+        {logs.length > 0 && <button class="btn btn--ghost" onClick={() => { sent.current = false; setNotes(false); setPrinting(true); }}>Informe para la consulta</button>}
       </header>
 
       {view.rest && (
@@ -72,14 +100,25 @@ export function Ciclos({ today }: { today: string }) {
               ? 'Ya tienes un periodo anotado. Cuando empiece el siguiente, aquí verás tu ciclo, su duración y tu primer pandito.'
               : 'Anota tus periodos en Hoy. Al completar un ciclo, aquí verás su duración, tu historial y tu primer pandito.'}
           </p>
+          {!rows.length && addPast}
         </div>
       )}
 
-      {lengths.length > 0 && (
+      {lengths.length === 1 && (
+        <div ref={panditas} class="card empty" tabIndex={-1}>
+          <Pandito mood={outfit(1).mood} size={132} accessory={outfit(1).wears} label="Pandito del ciclo 1" />
+          <h2 class="h2">{one ? '¿Falta una regla en medio?' : `Tu primer ciclo duró ${plural(lengths[0], 'día')}`}</h2>
+          <p class="muted">{one ? missed : 'Y con él llegó tu primer pandito. Cada ciclo completo suma otro.'}</p>
+          {one && confirm}
+          {apart > 0 && <p class="muted small">Este ciclo no cuenta para las estimaciones. Lo ves en el historial.</p>}
+        </div>
+      )}
+
+      {lengths.length > 1 && (
         <>
           <div class="card">
             <div class="stats">
-              <div><strong>{lengths.length}</strong><span>{lengths.length === 1 ? 'ciclo completo' : 'ciclos completos'}</span></div>
+              <div><strong>{lengths.length}</strong><span>ciclos completos</span></div>
               <div><strong>{average === null ? '–' : Math.round(average)}</strong><span>días de media</span></div>
               <div>
                 <strong>{used.length ? `${Math.min(...used)}–${Math.max(...used)}` : '–'}</strong>
@@ -88,12 +127,13 @@ export function Ciclos({ today }: { today: string }) {
             </div>
             {variation && <p class="muted small">{variation}</p>}
             {missed && <p class="muted small">{missed}</p>}
+            {unsure.length > 0 && confirm}
             {apart > 0 && <p class="muted small">{apart === 1 ? 'Un ciclo queda' : `${apart} ciclos quedan`} fuera de estas cuentas. Lo ves en el historial.</p>}
           </div>
 
           <div class="card">
             <h2 class="h2">Duración de los últimos ciclos</h2>
-            <svg class="bars" viewBox={`0 0 ${slot * recent.length} 140`} role="img"
+            <svg class="bars" viewBox={`${(slot * recent.length - 300) / 2} 0 300 140`} role="img"
               aria-label={`Duración de ${recent.length} ciclos`}>
               {recent.map((len, i) => {
                 const h = (len / maxLen) * 110;
@@ -110,8 +150,8 @@ export function Ciclos({ today }: { today: string }) {
 
           <div class="card">
             <h2 class="h2">Colección de panditas</h2>
-            <p class="muted small">Cada ciclo completo suma un pandito, y cada seis estrena conjunto. El último va primero.</p>
-            <div class="collection">
+            <p class="muted small">Cada ciclo completo suma un pandito, y cada seis estrena conjunto.</p>
+            <div ref={panditas} class="collection" tabIndex={-1}>
               {lengths.map((_, i) => {
                 const n = lengths.length - i;
                 const { mood, wears, milestone } = outfit(n);
@@ -133,15 +173,11 @@ export function Ciclos({ today }: { today: string }) {
         </>
       )}
 
-      {insights.length > 0 && (
+      {pattern && (
         <div class="card">
           <h2 class="h2">Patrones</h2>
-          <p class="muted small">Salen de lo que anotas. Dos cosas pueden coincidir sin que una cause la otra.</p>
-          <ul class="list">
-            {insights.map((ins) => (
-              <li key={ins.text}><span>{ins.text}</span></li>
-            ))}
-          </ul>
+          <p class="plain">{pattern}</p>
+          <p class="muted small">Que coincidan no significa que una cosa cause la otra.</p>
         </div>
       )}
 
@@ -159,10 +195,11 @@ export function Ciclos({ today }: { today: string }) {
                   <td>
                     <button class="link" aria-label={`Corregir la regla del ${shortDate(r.start, true)}`} onClick={() => setFixing(r.start)}>{shortDate(r.start, true)}</button>
                     {r.tags.map((t) => <small key={t}>{t}</small>)}
+                    {r.vague > 0 && <small>{r.vague === r.days ? 'Regla sin detallar' : 'Con días sin detallar'}</small>}
                     {r.doubt && <small>¿Es una regla?</small>}
                   </td>
                   <td>{r.length ? plural(r.length, 'día') : 'en curso'}</td>
-                  <td>{plural(r.days, 'día')}{r.unnoted && '*'}</td>
+                  <td>{r.atLeast && 'al menos '}<span class="nowrap">{plural(r.days, 'día')}{r.unnoted && '*'}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -170,6 +207,7 @@ export function Ciclos({ today }: { today: string }) {
           {rows.some((r) => r.unnoted) && (
             <p class="muted small">* Entre medias hay algún día con el sangrado sin anotar, que no es lo mismo que «Ninguno».</p>
           )}
+          {addPast}
         </div>
       )}
 
@@ -188,9 +226,10 @@ export function Ciclos({ today }: { today: string }) {
         </div>
       )}
 
+      {adding && <ReglaPasada logs={all} view={view} pauses={pauses} today={today} onClose={() => setAdding(false)} />}
       {fixing && <Corregir key={fixing} date={fixing} logs={all} view={view} onClose={() => setFixing('')} />}
       {printing && (
-        <Hoja title="Informe para la consulta" onClose={() => { setPrinting(false); if (!sent.current) setNotes(false); }}>
+        <Hoja title="Informe para la consulta" onClose={() => { setPrinting(false); if (sent.current) settled(print); else setNotes(false); }}>
           <p class="muted small">Fechas, sangrado, dolor, síntomas y medicación, tal como los anotaste. Sin colección ni patrones.</p>
           <Opciones
             legend="¿De cuánto tiempo?"
@@ -204,7 +243,7 @@ export function Ciclos({ today }: { today: string }) {
           </label>
           <form method="dialog" class="tabs-inline">
             <button class="btn">Cancelar</button>
-            <button type="button" class="btn btn--primary" onClick={(e) => { e.currentTarget.closest('dialog')!.close(); print(); }}>Imprimir</button>
+            <button type="button" class="btn btn--primary" onClick={(e) => { sent.current = true; e.currentTarget.closest('dialog')!.close(); }}>Imprimir</button>
           </form>
         </Hoja>
       )}

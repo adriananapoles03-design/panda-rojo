@@ -1,9 +1,11 @@
 // Corregir una regla o un ciclo. Se abre igual desde el día y desde el historial, y se aplica al tocar.
 import { useState } from 'preact/hooks';
-import { correct } from '../db';
+import { correct, db } from '../db';
+import { updateCare } from '../device';
 import { refresh } from '../hooks';
-import { cycleOf, doubtOn, isBleeding, longBefore, MIN_CYCLE_DAYS, plural, type DayLog, type Fix, type Overview } from '../lib/cycle';
-import { diffDays, shortDate } from '../lib/dates';
+import { recounted } from '../lib/care';
+import { countCycles, cycleOf, doubtOn, isBleeding, longBefore, MIN_CYCLE_DAYS, plural, type DayLog, type Fix, type Overview } from '../lib/cycle';
+import { diffDays, shortDate, todayISO } from '../lib/dates';
 import { Hoja, Opciones } from './Hoja';
 
 interface Props {
@@ -39,6 +41,8 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
   const fix = async (...changes: [string, Fix][]) => {
     try {
       await correct(changes);
+      const now = countCycles(await db.logs.toArray().catch(() => logs), todayISO());
+      updateCare((care) => recounted(care, view.lengths.length, now));
       setError('');
     } catch {
       setError('No se pudo corregir. Todo sigue como estaba: prueba otra vez.');
@@ -62,7 +66,7 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
           value={last.counts}
           onPick={(counts) => fix([last.start, { counts }])}
           options={[
-            { value: false, label: 'Puede que sí: no cuentes ese ciclo', hint: 'Si recuerdas cuándo fue, anótala desde el calendario.' },
+            { value: false, label: 'Puede que sí: no cuentes ese ciclo', hint: 'Si recuerdas cuándo fue, añádela en Ciclos, con «Añadir una regla pasada».' },
             { value: true, label: 'No, duró eso: cuéntalo' },
           ]}
         />

@@ -1,7 +1,9 @@
 // Base local en IndexedDB (Dexie). Todo se guarda en el dispositivo.
 import Dexie, { type Table } from 'dexie';
 import { readLog, writeLog, type Backup, type StoredLog } from './lib/backup';
-import { applyFix, bringBack, carryFix, settle, type DayLog, type Fix } from './lib/cycle';
+import { applyFix, bringBack, carryFix, isPeriodDay, settle, type DayLog, type Fix } from './lib/cycle';
+import { draftToLog, toDraft } from './lib/drafts';
+import { pastPeriod, type Kept } from './lib/past';
 import { mergePauses, readPauses, type Pause } from './lib/pause';
 import { addByName, DEFAULT_SYMPTOMS, mergeSymptoms, restoreList, type Symptom } from './lib/symptoms';
 
@@ -138,6 +140,52 @@ export const restoreLog = (log: DayLog, database: PandaDB = db) =>
     await putLogs(changed.filter((l) => l.date !== log.date), database);
     await putLogs(changed.filter((l) => l.date === log.date), database, log.updatedAt);
     return true;
+  });
+
+/** Un registro antes y después de añadir una regla pasada. */
+export interface Swap {
+  before?: DayLog;
+  after: DayLog;
+}
+
+/** Añade una regla pasada sobre lo que haya guardado en este momento. Si ya no cabe, no guarda nada ni devuelve nada. */
+export const addPast = (start: string, days: number, today: string, database: PandaDB = db): Promise<Swap[] | undefined> =>
+  database.transaction('rw', database.logs, database.outbox, async () => {
+    const logs = await database.logs.toArray();
+    const { changed, problem } = pastPeriod(logs, start, days, today);
+    if (problem) return;
+    await putLogs(changed, database);
+    // Se relee: al deshacer se compara con lo que quedó guardado de verdad.
+    const saved = await database.logs.bulkGet(changed.map((l) => l.date));
+    return saved.map((after) => ({ before: logs.find((l) => l.date === after!.date), after: after! }));
+  });
+
+/**
+ * Devuelve cada día a como estaba. Si ella cambió otra cosa de un día, solo se quita el sangrado que puso la hoja; si lo
+ * detalló, o borró un día que ya existía, manda lo suyo, y se dice qué días son.
+ */
+export const undoPast = (swaps: Swap[], database: PandaDB = db) =>
+  database.transaction('rw', database.logs, database.outbox, async () => {
+    const kept: Kept[] = [];
+    const drop = async (date: string) => {
+      await database.logs.delete(date);
+      await database.outbox.delete(date);
+    };
+    for (const { before, after } of swaps) {
+      const { date } = after;
+      const now = await database.logs.get(date);
+      if (JSON.stringify(now) === JSON.stringify(after)) {
+        if (before) await putLogs([before], database, before.updatedAt);
+        else await drop(date);
+      } else if (now?.flow === 'some' && !before?.flow) {
+        const { flow, atLeast, ...rest } = now;
+        const next = draftToLog(date, toDraft(rest)) ? rest : undefined;
+        const changed = carryFix(await database.logs.toArray(), date, next);
+        await putLogs(changed.map((l) => (l.date === date ? { ...l, atLeast: undefined } : l)), database);
+        if (!next) await drop(date);
+      } else if ((now || before) && !before?.flow) kept.push({ date, rule: !!now && isPeriodDay(now) });
+    }
+    return kept;
   });
 
 const MARKED = 'unset-marked';

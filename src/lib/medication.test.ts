@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayLog } from './cycle';
-import { hasMedication, recentMedications, splitMedication, toggleMedication } from './medication';
+import { hasMedication, joinTyped, recentMedications, splitMedication, splitTyped, toggleMedication } from './medication';
 
 const day = (date: string, ...medication: string[]): DayLog => ({ date, symptoms: [], medication, updatedAt: 0 });
 
@@ -15,6 +15,22 @@ describe('medicación', () => {
     expect(toggleMedication('manzanilla, ', 'Ibuprofeno')).toBe('manzanilla, Ibuprofeno');
     expect(hasMedication('manzanilla, ibuprofeno', 'Ibuprofeno')).toBe(true);
     expect(toggleMedication('manzanilla, ibuprofeno', 'Ibuprofeno')).toBe('manzanilla');
+  });
+
+  it('el campo enseña solo lo que no está en las píldoras, sin perder nada de lo anotado', () => {
+    const split = (text: string) => splitTyped(text, ['Ibuprofeno', 'paracetamol']);
+    expect(split('manzanilla, ibuprofeno')).toEqual({ kept: ['ibuprofeno'], text: 'manzanilla' });
+    expect(split('ibuprofeno')).toEqual({ kept: ['ibuprofeno'], text: '' });
+    expect(split(' tila,')).toEqual({ kept: [], text: ' tila,' }); // sin píldoras elegidas, tal como se escribió
+    expect(split('')).toEqual({ kept: [], text: '' });
+  });
+
+  it('escribir otra conserva las píldoras elegidas, también a medias', () => {
+    expect(joinTyped({ kept: ['ibuprofeno'], text: 'ti' })).toBe('ibuprofeno, ti');
+    expect(joinTyped({ kept: ['ibuprofeno'], text: '' })).toBe('ibuprofeno');
+    expect(joinTyped({ kept: [], text: 'tila, ' })).toBe('tila, ');
+    // Lo que se lleva escrito coincide un momento con una píldora ya elegida: ninguna de las dos se pierde.
+    expect(splitMedication(joinTyped({ kept: ['ibuprofeno'], text: 'ibuprofeno forte' }))).toEqual(['ibuprofeno', 'ibuprofeno forte']);
   });
 
   it('ofrece las 4 más usadas de los últimos 90 días, con el nombre como se escribió la última vez', () => {

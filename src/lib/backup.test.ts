@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeBackup, parseBackup, readLog } from './backup';
+import type { DayLog } from './cycle';
 import type { Pause } from './pause';
 
 const log = { date: '2026-01-05', flow: 'medium', symptoms: [{ id: 's-1', severity: 2 }], updatedAt: 1 };
@@ -115,5 +116,35 @@ describe('correcciones y pausas en la copia', () => {
     for (const bad of [{ logs: [{ ...log, period: 'no' }] }, { logs: [{ ...log, counts: 1 }] }, { logs: [{ ...log, instead: ['ayer'] }] }, { logs: [{ ...log, instead: 'x' }] }, { logs: [{ ...log, from: { period: 'x' } }] }, { logs: [{ ...log, off: { period: 1 } }] }, { logs: [{ ...log, off: 3 }] }, { pauses: {} }, { pauses: [{ from: 'ayer' }] }, { pauses: [{ from: '2026-01-01', reason: 'x' }] }, { pauses: [{ from: '2026-01-01' }, { from: '2026-02-01' }] }]) {
       expect(() => parseBackup(JSON.stringify({ ...copy, ...bad }))).toThrow(DAMAGED);
     }
+  });
+});
+
+describe('regla sin detallar en la copia', () => {
+  const some = { date: '2026-01-06', flow: 'some' as const, symptoms: [], updatedAt: 2 };
+
+  it('la versión publicada la lee como sangrado de regla: «leve» y una marca que no conoce', () => {
+    const { version, logs } = JSON.parse(JSON.stringify(makeBackup([some], [])));
+    expect(version).toBe(1);
+    expect(logs).toEqual([{ ...some, flow: 'light', flowSome: true }]);
+  });
+
+  it('va y vuelve sin confundirse con «Leve»', () => {
+    const light = { ...some, date: '2026-01-07', flow: 'light' as const };
+    const { logs } = parseBackup(JSON.stringify(makeBackup([some, light], [])));
+    expect(logs).toEqual([some, light]);
+    expect('flowSome' in logs[0]).toBe(false);
+  });
+
+  it('si después se detalló, manda lo detallado', () => {
+    expect(readLog({ ...some, flow: 'heavy', flowSome: true })).toEqual({ ...some, flow: 'heavy' });
+  });
+});
+
+describe('regla de duración desconocida en la copia', () => {
+  it('va y vuelve, y si viene dañada no se importa', () => {
+    const log: DayLog = { date: '2026-05-01', flow: 'some', atLeast: true, symptoms: [], updatedAt: 1 };
+    const copy = JSON.stringify(makeBackup([log], []));
+    expect(parseBackup(copy).logs).toEqual([log]);
+    expect(() => parseBackup(copy.replace('"atLeast":true', '"atLeast":"sí"'))).toThrow('dañada');
   });
 });

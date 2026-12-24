@@ -82,12 +82,19 @@ export function useAviso(): Notice | undefined {
 
 /**
  * `day`, en la franja de Hoy. `busy`, si allí también están Descartar y Guardar: solo queda sitio para «Deshacer»,
- * que entonces no caduca. Como no cabe decir qué deshace, el de otra cosa espera a que se guarde o se descarte.
+ * que entonces no caduca. El de otra cosa se lee unos segundos si aún no se había visto, y su botón espera a que se
+ * guarde o se descarte.
  */
 export function Aviso({ day, busy }: { day?: string; busy?: boolean }) {
   const inline = !!day;
   const latest = useAviso();
-  const notice = busy && latest?.undo && !latest.tag?.endsWith(day!) ? undefined : latest;
+  const waits = !!busy && !!latest?.undo && !latest.tag?.endsWith(day!);
+  const notice = waits ? undefined : latest;
+  const [told, setTold] = useState<Notice>();
+  useEffect(() => {
+    const t = setTimeout(() => setTold(latest), waits ? LASTS / 2 : 0);
+    return () => clearTimeout(t);
+  }, [latest, waits]);
   useEffect(() => {
     paused = !!busy;
     return () => void (paused = false);
@@ -114,7 +121,7 @@ export function Aviso({ day, busy }: { day?: string; busy?: boolean }) {
   return (
     <div class={`aviso ${inline ? 'aviso--inline' : ''} ${notice?.undo ? 'has-undo' : ''} ${notice ? '' : 'is-empty'}`}>
       {/* Siempre presente: así los lectores anuncian lo que llegue. */}
-      <div role="status" class={notice && !(busy && notice.undo) ? 'aviso__text' : 'sr'}>{notice?.text}</div>
+      <div role="status" class={(waits ? told !== latest : notice && !(busy && notice.undo)) ? 'aviso__text' : 'sr'}>{latest?.text}</div>
       {busy && !notice?.undo && <span class="savebar__note">Sin guardar</span>}
       {/* Al apoyar el dedo el tiempo vuelve a empezar: no caduca antes de levantarlo. */}
       {notice?.undo && (

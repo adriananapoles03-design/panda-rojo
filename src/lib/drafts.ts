@@ -49,7 +49,8 @@ export function mergeDraft(base: Draft, after: Draft, from: Draft): Draft {
   const added = splitMedication(after.medication).filter((m) => !hasMedication(from.medication, m));
   const written = after.notes !== from.notes && after.notes.trim();
   const notes = !written || !base.notes || base.notes === from.notes ? pick('notes')
-    : written === base.notes.trim() ? base.notes : `${base.notes}\n${after.notes}`;
+    : base.notes.includes(written) ? base.notes
+    : written.includes(base.notes.trim()) ? after.notes : `${base.notes}\n${after.notes}`;
   return {
     flow: pick('flow'),
     pain: pick('pain'),
@@ -69,7 +70,16 @@ export function mergeDraft(base: Draft, after: Draft, from: Draft): Draft {
 
 export const sameDraft = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
 
-export const stringifyDrafts = (drafts: Map<string, Draft>) => JSON.stringify(Object.fromEntries(drafts));
+/** El borrador cuando el registro cambia por debajo, de `from` a `to`: conserva solo lo que ella cambió. Nada, si ya no cambia nada. */
+export function rebase(draft: Draft, from?: DayLog, to?: DayLog): Draft | undefined {
+  if (sameDraft(toDraft(from), toDraft(to))) return draft;
+  const next = mergeDraft(toDraft(to), draft, toDraft(from));
+  return sameDraft(next, toDraft(to)) ? undefined : next;
+}
+
+/** «Sin detallar» lleva la misma marca que en la base: la versión publicada no perdería el sangrado. */
+export const stringifyDrafts = (drafts: Map<string, Draft>) =>
+  JSON.stringify(Object.fromEntries([...drafts].map(([date, d]) => [date, d.flow === 'some' ? { ...d, flow: 'light', flowSome: true } : d])));
 
 /** Lee los borradores guardados. De los datos dañados conserva lo que se entiende. */
 export function parseDrafts(text: string | null): Map<string, Draft> {
@@ -84,7 +94,7 @@ export function parseDrafts(text: string | null): Map<string, Draft> {
     if (!isISODate(date) || !d) continue;
     const scale = (v: unknown, min: number, max: number) => (inRange(v, min, max) ? (v as number) : undefined);
     drafts.set(date, {
-      flow: FLOWS.includes(d.flow) ? d.flow : undefined,
+      flow: d.flowSome && d.flow === 'light' ? 'some' : FLOWS.includes(d.flow) ? d.flow : undefined,
       pain: scale(d.pain, 0, 10),
       energy: scale(d.energy, 1, 5),
       mood: scale(d.mood, 1, 5),
