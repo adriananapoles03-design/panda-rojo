@@ -1,7 +1,7 @@
 // Borradores: cambios de un día que aún no se han guardado.
 import { FLOWS, inRange, isISODate, validSymptomEntry } from './backup';
 import type { DayLog, Flow, SymptomEntry } from './cycle';
-import { splitMedication } from './medication';
+import { hasMedication, splitMedication } from './medication';
 
 export interface Draft {
   flow?: Flow; // sin valor: sin anotar
@@ -33,6 +33,35 @@ export function draftToLog(date: string, { medication, notes, ...rest }: Draft):
   const taken = splitMedication(medication);
   const log = { date, ...rest, medication: taken.length ? taken : undefined, notes: notes.trim() || undefined };
   return sameDraft(toDraft(log as DayLog), toDraft(undefined)) ? null : log;
+}
+
+/**
+ * Lo recuperado al deshacer (`base`) más lo que cambió desde entonces, de `from` a `after`. Lo nuevo gana en su
+ * campo; síntomas, medicación y nota se suman para no perder nada de lo escrito.
+ */
+export function mergeDraft(base: Draft, after: Draft, from: Draft): Draft {
+  const pick = <K extends keyof Draft>(key: K) => (after[key] === from[key] ? base[key] : after[key]);
+  const severity = (d: Draft, id: string) => d.symptoms.find((s) => s.id === id)?.severity;
+  const touched = (id: string) => severity(after, id) !== severity(from, id);
+  const ids = [...new Set([...base.symptoms, ...after.symptoms].map((s) => s.id))];
+  const gone = splitMedication(from.medication).filter((m) => !hasMedication(after.medication, m));
+  const added = splitMedication(after.medication).filter((m) => !hasMedication(from.medication, m));
+  const keepsBoth = after.notes !== from.notes && after.notes && base.notes && base.notes !== from.notes;
+  return {
+    flow: pick('flow'),
+    pain: pick('pain'),
+    energy: pick('energy'),
+    mood: pick('mood'),
+    sleepHours: pick('sleepHours'),
+    symptoms: ids.flatMap((id) => {
+      const level = severity(touched(id) ? after : base, id);
+      return level ? { id, severity: level } : [];
+    }),
+    medication: gone.length || added.length
+      ? splitMedication([...splitMedication(base.medication).filter((m) => !hasMedication(gone.join(), m)), ...added].join()).join(', ')
+      : base.medication,
+    notes: keepsBoth ? `${base.notes}\n${after.notes}` : pick('notes'),
+  };
 }
 
 export const sameDraft = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);

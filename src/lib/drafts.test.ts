@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayLog } from './cycle';
-import { draftToLog, keepDraft, parseDrafts, pendingDrafts, sameDraft, stringifyDrafts, toDraft, withDraft } from './drafts';
+import { draftToLog, keepDraft, mergeDraft, parseDrafts, pendingDrafts, sameDraft, stringifyDrafts, toDraft, withDraft } from './drafts';
 
 const log = (date: string, extra: Partial<DayLog> = {}): DayLog => ({ date, flow: 'none', symptoms: [], updatedAt: 0, ...extra });
 
@@ -67,6 +67,37 @@ describe('borradores', () => {
     expect(draftToLog('2026-12-22', { ...empty, flow: 'none' })).not.toBeNull();
     expect(draftToLog('2026-12-22', { ...empty, pain: 0 })).not.toBeNull();
     expect(draftToLog('2026-12-22', { ...empty, sleepHours: 0 })).not.toBeNull();
+  });
+
+  describe('deshacer cuando ya se ha escrito algo más', () => {
+    const empty = toDraft(undefined);
+    const rich = toDraft(log('2026-12-22', { flow: 'medium', pain: 7, symptoms: [{ id: 's-1', severity: 2 }], medication: ['x'], notes: 'importante' }));
+
+    it('sin nada nuevo vuelve lo de antes, igual', () => {
+      expect(sameDraft(mergeDraft(rich, empty, empty), rich)).toBe(true);
+    });
+
+    it('tras borrar, lo recuperado gana solo los campos anotados después', () => {
+      const merged = mergeDraft(rich, { ...empty, energy: 3, pain: 0 }, empty);
+      expect(merged).toEqual({ ...rich, energy: 3, pain: 0 });
+      expect(Object.keys(merged)).toEqual(Object.keys(rich)); // sameDraft depende del orden
+    });
+
+    it('síntomas, medicación y nota se suman: nada de lo escrito se pierde', () => {
+      const after = { ...empty, symptoms: [{ id: 's-2', severity: 1 as const }, { id: 's-1', severity: 3 as const }], medication: 'X, y', notes: 'después' };
+      expect(mergeDraft(rich, after, empty)).toEqual({
+        ...rich,
+        symptoms: [{ id: 's-1', severity: 3 }, { id: 's-2', severity: 1 }],
+        medication: 'x, y',
+        notes: 'importante\ndespués',
+      });
+    });
+
+    it('tras descartar, compara con lo guardado: también cuenta lo que se quitó', () => {
+      const discarded = { ...rich, energy: 4, notes: 'importante y más' };
+      const after = { ...rich, pain: undefined, symptoms: [], medication: '' };
+      expect(mergeDraft(discarded, after, rich)).toEqual({ ...discarded, pain: undefined, symptoms: [], medication: '' });
+    });
   });
 
   it('avisa solo de los que cambian algo y se pueden abrir', () => {
