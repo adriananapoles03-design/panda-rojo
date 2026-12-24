@@ -72,7 +72,7 @@ export function addedText(before: Overview, after: Overview, today: string): str
   const day = after.day(today).cycleDay;
   if (after.rest === 'paused') return 'Regla anotada en tu historial.';
   return `Regla anotada. ${
-    !before.pred && after.pred ? 'Con un ciclo completo ya puedo estimar la próxima.'
+    !before.pred && after.pred && today <= after.pred.to ? 'Ya puedo estimar la próxima.'
     : n > before.lengths.length ? `Ya tienes ${n === 1 ? 'un ciclo completo' : `${n} ciclos completos`}.`
     : day ? `Hoy es el día ${day} del ciclo.`
     : 'Con la próxima empiezo a contar.'

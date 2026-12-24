@@ -76,6 +76,11 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .screen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .screen__head { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; justify-content: space-between; gap: 12px; padding: 4px 4px 0; }
 .title { margin: 0; font-size: 1.3125rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.2px; }
+/* El día de la semana arriba, en pequeño: así la fecha cabe en una línea junto a las flechas. */
+.day { flex: 1; }
+.day p { margin: 0; font-size: 0.875rem; line-height: 1.2; color: var(--muted); }
+/* 44px de zona táctil sin que la cabecera crezca. */
+.day .link { margin: -14px 0 -14px 4px; padding: 0 8px; }
 .title::first-letter { text-transform: uppercase; }
 .cap::first-letter { text-transform: uppercase; }
 
@@ -100,6 +105,7 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .hero__row .warn { margin: 0; }
 /* Al pie, en una línea: 44px de zona táctil que se apoyan en el relleno de la tarjeta para que el sangrado no baje. */
 .hero__links { display: flex; flex-wrap: wrap; gap: 0 20px; margin: -10px 0 -12px; }
+.hero__ask { display: flex; flex-wrap: wrap; gap: 4px; }
 .hero strong { color: var(--ink); font-size: 1rem; }
 .hero .pill { margin: 0 0 4px; }
 .phase + .muted { margin-top: 2px; }
@@ -206,6 +212,7 @@ textarea, .field input[type='text'], .field input[type='date'], .addrow input {
 }
 .field--row input[type='date'] { flex: 0 1 11rem; }
 .field--row input.num { max-width: max(64px, 3.5rem); padding: 10px 4px; text-align: center; }
+.step[aria-disabled='true'] { opacity: 0.45; transform: none; cursor: default; }
 .step { width: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); padding: 0; cursor: pointer; font-size: 1.125rem; }
 textarea { resize: vertical; }
 
@@ -319,6 +326,8 @@ textarea { resize: vertical; }
 .flow--none { background: var(--line); }
 .flow--none.is-on { border-color: var(--muted); }
 .flow--spotting { background: var(--flow-1); }
+/* Regla sin detallar: a rayas, que no es ningún escalón de la escala. */
+.flow--some { background: repeating-linear-gradient(135deg, var(--flow-1) 0 5px, var(--flow-2) 5px 8px); }
 .flow--light { background: var(--flow-2); }
 .flow--medium { background: var(--flow-3); color: var(--on); }
 .flow--heavy { background: var(--flow-4); color: var(--on); }
@@ -339,6 +348,23 @@ dialog .btn { flex: 1; }
 .hoja .h2:focus { outline: none; }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .h3 { margin: 14px 0 0; font-size: 0.875rem; }
+
+/* Añadir una regla pasada: alto fijo, para que nada se mueva bajo el dedo al cambiar de mes o al crecer el texto. */
+.past[open] { display: flex; flex-direction: column; height: 43.5rem; max-height: calc(100dvh - 28px - env(safe-area-inset-bottom)); padding-bottom: 12px; overflow: hidden; }
+.past__body { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -12px; padding: 0 12px; overscroll-behavior: contain; }
+.past .cal-nav { margin: 0; }
+.past .cal-nav .btn { flex: none; }
+.past .grid { margin: 0 -9px; }
+.past .cell { min-height: 2.75rem; }
+.cell:disabled { opacity: 0.4; cursor: default; }
+.cell.is-start { background: var(--rust); color: var(--on); font-weight: 700; }
+.cell.is-in { box-shadow: inset 0 0 0 2px var(--rust); }
+.past__label { margin: 8px 0; font-weight: 600; font-size: 0.875rem; }
+.past .scale { grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.past .dot:last-child { grid-column: span 2; }
+.past .link { font-weight: 600; }
+.past__plan { flex-shrink: 0; min-height: 3.75rem; padding-top: 8px; line-height: 1.4; border-top: 1px solid var(--line); }
+.past .tabs-inline { margin-top: 4px; }
 
 /* Guía: a pantalla completa, con «Cerrar» siempre a mano. */
 .guia { width: 100%; max-width: 520px; height: 100dvh; max-height: none; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 18px 0; border: 0; border-radius: 0; background: var(--bg); line-height: 1.5; }
@@ -371,6 +397,7 @@ dialog .btn { flex: 1; }
 @keyframes pop-in { from { transform: scale(0.9); } }
 .empty { display: grid; justify-items: center; text-align: center; padding: 28px 20px; }
 .empty .h2 { margin: 16px 0 0; font-size: 1.125rem; text-wrap: balance; }
+.card.empty > .btn--ghost { padding-left: 16px; }
 .empty .muted { text-wrap: pretty; }
 .collection:focus, .empty:focus { outline: none; }
 

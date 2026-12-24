@@ -135,7 +135,8 @@ describe('lo que se dice', () => {
   it('después, lo que ya se sabe', () => {
     const see = (...starts: string[]) => overview(starts.flatMap((s) => bleed(s, 4, 'some')), [], TODAY);
     expect(addedText(see(), see('2026-12-13'), TODAY)).toBe('Regla anotada. Hoy es el día 12 del ciclo.');
-    expect(addedText(see('2026-12-13'), see('2026-11-15', '2026-12-13'), TODAY)).toBe('Regla anotada. Con un ciclo completo ya puedo estimar la próxima.');
+    expect(addedText(see('2026-12-13'), see('2026-11-15', '2026-12-13'), TODAY)).toBe('Regla anotada. Ya puedo estimar la próxima.');
+    expect(addedText(see('2026-07-15'), see('2026-06-15', '2026-07-15'), TODAY)).toBe('Regla anotada. Ya tienes un ciclo completo.');
     expect(addedText(see('2026-11-15', '2026-12-13'), see('2026-10-18', '2026-11-15', '2026-12-13'), TODAY)).toBe('Regla anotada. Ya tienes 2 ciclos completos.');
     expect(addedText(see(), see('2026-08-01'), TODAY)).toBe('Regla anotada. Con la próxima empiezo a contar.');
     const paused = overview(bleed('2026-12-13', 4), [{ from: '2026-12-01' }], TODAY);

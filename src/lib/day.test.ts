@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkDay, moveMonth, showDay } from './day';
+import { checkDay, monthGrid, moveMonth, showDay } from './day';
 
 describe('cambio de día', () => {
   const hoy = showDay('2026-12-22', '2026-12-22');
@@ -36,5 +36,14 @@ describe('mes del calendario', () => {
   it('al volver al mes actual deja de estar elegido a mano', () => {
     expect(moveMonth({ y: 2026, m: 10 }, 1, '2026-12-31')).toBeNull();
     expect(moveMonth({ y: 2027, m: 0 }, -1, '2026-12-31')).toBeNull();
+  });
+});
+
+describe('celdas del mes', () => {
+  it('empieza en lunes y completa las semanas', () => {
+    const cells = monthGrid(2026, 11); // el 1 de diciembre de 2026 es martes
+    expect(cells.slice(0, 3)).toEqual([null, '2026-12-01', '2026-12-02']);
+    expect(cells).toHaveLength(35);
+    expect(cells.filter(Boolean)).toHaveLength(31);
   });
 });

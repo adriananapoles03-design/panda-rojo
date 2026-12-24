@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { drafts, Hoy } from './screens/Hoy';
+import { drafts } from './borradores';
+import { Hoy } from './screens/Hoy';
 import { Calendario } from './screens/Calendario';
 import { Ajustes } from './screens/Ajustes';
 import { Ciclos } from './screens/Ciclos';
@@ -8,7 +9,7 @@ import { Aviso } from './components/Aviso';
 import { useOnline } from './hooks';
 import { todayISO } from './lib/dates';
 import { checkDay, showDay, type Month } from './lib/day';
-import { toDay, toTab, type Tab } from './lib/nav';
+import { stepDay, toDay, toTab, type Tab } from './lib/nav';
 import { goTo, onPlace, remember, start } from './navegacion';
 
 const TEXT_FIELD = 'textarea, input:not([type=range])';
@@ -78,6 +79,7 @@ export function App() {
     goTo(() => toTab(next, next !== 'calendario' ? undefined : next === tab ? null : month), aimed);
   };
   const openDay = (d: string) => goTo((from) => toDay(from, d, todayISO()));
+  const step = (d: string) => goTo((from) => stepDay(from, d, todayISO()));
   const openPause = () => go('ajustes', true);
 
   return (
@@ -89,7 +91,7 @@ export function App() {
       </header>
 
       <main class="main">
-        {tab === 'hoy' && <Hoy date={date} today={today} onDate={openDay} onGuide={openGuide} onPause={openPause} onCollection={() => go('ciclos', true)} />}
+        {tab === 'hoy' && <Hoy date={date} today={today} onDate={openDay} onStep={step} onGuide={openGuide} onPause={openPause} onCollection={() => go('ciclos', true)} />}
         {tab === 'calendario' && <Calendario month={month} onMonth={(m) => { setMonth(m); remember({ month: m }); }} today={today} onPick={openDay} />}
         {tab === 'ciclos' && <Ciclos today={today} aim={!!aim} />}
         {tab === 'ajustes' && <Ajustes aim={aim} onGuide={openGuide} />}

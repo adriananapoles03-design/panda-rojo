@@ -5,7 +5,8 @@ import { Corregir } from '../components/Corregir';
 import { Hoja, Opciones } from '../components/Hoja';
 import { Informe } from '../components/Informe';
 import { Pandito } from '../components/Pandito';
-import { counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, meanLength, missedText, overview, plural, untilToday, variationText, waitText, type DayLog } from '../lib/cycle';
+import { ReglaPasada } from '../components/ReglaPasada';
+import { counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, meanLength, missedText, overview, plural, untilToday, vagueDays, variationText, waitText, type DayLog } from '../lib/cycle';
 import { outfit } from '../lib/collection';
 import { shortDate } from '../lib/dates';
 import { sleepPainInsight } from '../lib/insights';
@@ -30,6 +31,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   }, []);
   const [everyone, setEveryone] = useState(false);
   const [fixing, setFixing] = useState('');
+  const [adding, setAdding] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [months, setMonths] = useState(6);
   // Las notas se piden cada vez: al cancelar, o tras imprimir, no quedan listas para salir en otra impresión.
@@ -42,7 +44,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const logs = untilToday(all, today);
   const view = overview(all, pauses, today);
   const { lengths, said } = view;
-  const rows = view.cycles.map((c) => ({ ...c, unnoted: hasUnnoted(logs, c.start), tags: cycleTags(c), doubt: ['short', 'near'].includes(doubtOn(c.start, view)?.kind ?? '') })).reverse();
+  const rows = view.cycles.map((c) => ({ ...c, unnoted: hasUnnoted(logs, c.start), vague: vagueDays(logs, c), tags: cycleTags(c), doubt: ['short', 'near'].includes(doubtOn(c.start, view)?.kind ?? '') })).reverse();
   const dropped = logs.filter((l) => l.period === false && isBleeding(l));
   // Un ciclo con una regla sin anotar, o que se pidió no contar, se ve, pero no mueve las cuentas.
   const used = counted(lengths, said);
@@ -55,6 +57,8 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   // El lienzo mide siempre lo mismo: con pocos ciclos, las barras van en el centro.
   const slot = 300 / Math.max(recent.length, 4);
   const barW = Math.min(28, slot * 0.6);
+
+  const addPast = <button class="btn btn--ghost" onClick={() => setAdding(true)}>Añadir una regla pasada</button>;
 
   const pattern = sleepPainInsight(logs);
 
@@ -78,6 +82,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
               ? 'Ya tienes un periodo anotado. Cuando empiece el siguiente, aquí verás tu ciclo, su duración y tu primer pandito.'
               : 'Anota tus periodos en Hoy. Al completar un ciclo, aquí verás su duración, tu historial y tu primer pandito.'}
           </p>
+          {!rows.length && addPast}
         </div>
       )}
 
@@ -170,6 +175,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
                   <td>
                     <button class="link" aria-label={`Corregir la regla del ${shortDate(r.start, true)}`} onClick={() => setFixing(r.start)}>{shortDate(r.start, true)}</button>
                     {r.tags.map((t) => <small key={t}>{t}</small>)}
+                    {r.vague > 0 && <small>{r.vague === r.days ? 'Regla sin detallar' : 'Con días sin detallar'}</small>}
                     {r.doubt && <small>¿Es una regla?</small>}
                   </td>
                   <td>{r.length ? plural(r.length, 'día') : 'en curso'}</td>
@@ -181,6 +187,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
           {rows.some((r) => r.unnoted) && (
             <p class="muted small">* Entre medias hay algún día con el sangrado sin anotar, que no es lo mismo que «Ninguno».</p>
           )}
+          {addPast}
         </div>
       )}
 
@@ -199,6 +206,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
         </div>
       )}
 
+      {adding && <ReglaPasada logs={all} view={view} pauses={pauses} today={today} onClose={() => setAdding(false)} />}
       {fixing && <Corregir key={fixing} date={fixing} logs={all} view={view} onClose={() => setFixing('')} />}
       {printing && (
         <Hoja title="Informe para la consulta" onClose={() => { setPrinting(false); if (sent.current) settled(print); else setNotes(false); }}>

@@ -1,10 +1,11 @@
 import { useRef } from 'preact/hooks';
 import { db, loadPauses } from '../db';
 import { useAsync } from '../hooks';
-import { drafts, FLOWS } from './Hoy';
+import { drafts } from '../borradores';
+import { FLOWS } from './Hoy';
 import { dueUntil, isBleeding, overview, waitText, type DayLog } from '../lib/cycle';
-import { parseISO, toISO } from '../lib/dates';
-import { moveMonth, type Month } from '../lib/day';
+import { parseISO } from '../lib/dates';
+import { monthGrid, moveMonth, type Month } from '../lib/day';
 import { pendingDrafts } from '../lib/drafts';
 import type { Pause } from '../lib/pause';
 
@@ -13,17 +14,6 @@ interface Props {
   onMonth: (m: Month) => void;
   today: string;
   onPick: (date: string) => void;
-}
-
-/** Celdas del mes, con lunes como primer día (formato español). */
-function monthGrid(year: number, month: number): (string | null)[] {
-  const first = new Date(year, month, 1);
-  const offset = (first.getDay() + 6) % 7;
-  const days = new Date(year, month + 1, 0).getDate();
-  const cells: (string | null)[] = Array(offset).fill(null);
-  for (let d = 1; d <= days; d++) cells.push(toISO(new Date(year, month, d)));
-  while (cells.length % 7 !== 0) cells.push(null);
-  return cells;
 }
 
 export function Calendario({ month, onMonth, today, onPick }: Props) {
@@ -102,7 +92,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
                 aria-current={iso === today ? 'date' : undefined}
                 aria-label={[
                   parseISO(iso).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }),
-                  flow && `sangrado ${FLOWS.find((f) => f.value === flow)?.label.toLowerCase()}${info.outside ? ', fuera de la regla' : ''}`,
+                  flow && `sangrado ${FLOWS.find((f) => f.value === flow)?.label.toLowerCase() ?? 'de regla, sin detallar'}${info.outside ? ', fuera de la regla' : ''}`,
                   fixed && (log!.period ? 'corregido: aquí empieza la regla' : 'corregido: no es una regla'),
                   log && !flow && (log.flow ? 'sin sangrado' : 'sangrado sin anotar'),
                   log?.symptoms.length && 'con síntomas',
@@ -123,7 +113,8 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
           })}
         </div>
         <ul class="legend">
-          {shows((d) => d.flow) && (
+          {shows((d) => d.flow === 'some') && <li><i class="sw flow--some" /> Regla, sin detallar</li>}
+          {shows((d) => d.flow && d.flow !== 'some') && (
             <li>
               <span class="sw-flow">{FLOWS.slice(1).map((f) => <i key={f.value} class={`sw flow--${f.value}`} />)}</span>
               Sangrado, de menos a más
@@ -144,6 +135,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
         {(view.rest || (!pred && view.cycles.length > 0)) && (
           <p class="muted small">{view.rest === 'paused' ? `Sin estimaciones por ahora. ${waitText(view)}` : waitText(view)}</p>
         )}
+        {!view.cycles.length && <p class="muted small">Toca cualquier día pasado para anotarlo.</p>}
         {pred && !dates && (
           <p class="muted small">
             {today > pred.to
