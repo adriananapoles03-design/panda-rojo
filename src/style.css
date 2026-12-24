@@ -270,8 +270,10 @@ dialog .btn { flex: 1; }
 .table th:last-child, .table td:last-child { text-align: right; }
 .table th { color: var(--muted); font-weight: 600; font-size: 12px; }
 .collection { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.collection .pandito { background: var(--soft); border-radius: 14px; }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.collection span { display: grid; background: var(--soft); border: 1.5px solid transparent; border-radius: 14px; }
+.collection .is-milestone { border-color: var(--accent); }
+.collection :not(:first-child) > .pandito, .collection :not(:first-child) > .pandito * { animation: none; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: 8px; text-align: center; }
 .stats + .muted { margin-top: 12px; text-align: center; }
 .stats strong { display: block; font-size: 21px; }
 .stats span { font-size: 12px; color: var(--muted); }

@@ -2,7 +2,7 @@
 export type Mood = 'calm' | 'happy' | 'tired';
 export type Accessory = 'none' | 'flor' | 'bufanda' | 'gorro';
 
-export const ACCESSORIES: Accessory[] = ['flor', 'bufanda', 'gorro'];
+export { ACCESSORIES } from '../lib/collection';
 
 // Colores fijos: el personaje es el mismo en claro y en oscuro.
 const FUR = '#d9562f';
@@ -60,11 +60,12 @@ const Eyes = () => (
 interface Props {
   mood?: Mood;
   size?: number;
-  accessory?: Accessory;
+  accessory?: Accessory | Accessory[];
   label?: string;
 }
 
 export function Pandito({ mood = 'calm', size = 180, accessory = 'none', label }: Props) {
+  const wears = [accessory].flat();
   return (
     <svg
       class={`pandito pandito--${mood}`}
@@ -91,7 +92,7 @@ export function Pandito({ mood = 'calm', size = 180, accessory = 'none', label }
         <ellipse cx="75" cy="180" rx="7" ry="4.5" />
         <ellipse cx="125" cy="180" rx="7" ry="4.5" />
       </g>
-      {accessory === 'bufanda' && (
+      {wears.includes('bufanda') && (
         <g fill="#3b7d6b">
           <path d="M112 146L130 142L136 170Q127 175 118 173Z" />
           <path d="M60 126Q100 146 140 126L143 143Q100 166 57 143Z" />
@@ -133,7 +134,7 @@ export function Pandito({ mood = 'calm', size = 180, accessory = 'none', label }
         </>
       )}
 
-      {accessory === 'flor' && (
+      {wears.includes('flor') && (
         <g fill="#ff9fb0">
           <circle cx="50" cy="35" r="7.5" />
           <circle cx="59.5" cy="42" r="7.5" />
@@ -143,7 +144,7 @@ export function Pandito({ mood = 'calm', size = 180, accessory = 'none', label }
           <circle cx="50" cy="45" r="5.5" fill={GOLD} />
         </g>
       )}
-      {accessory === 'gorro' && (
+      {wears.includes('gorro') && (
         <g fill="#5a3b8c">
           <path d="M60 46C62 6 138 6 140 46Q100 30 60 46Z" />
           <path d="M60 46Q100 31 140 46" fill="none" stroke="#7d5fb0" stroke-width="12" stroke-linecap="round" />
