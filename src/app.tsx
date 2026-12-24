@@ -79,6 +79,7 @@ export function App() {
     <div class="app">
       <header class="topbar">
         <strong class="brand">Panda Rojo</strong>
+        <div id="pending" />
         {!online && <span class="pill pill--offline">Sin conexión: todo sigue aquí</span>}
       </header>
 

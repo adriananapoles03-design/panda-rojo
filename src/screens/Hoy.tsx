@@ -1,3 +1,4 @@
+import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { db, deleteLog, loadPauses, restoreLog, saveLog, type Deleted } from '../db';
 import { getCare, makeCopy, protect, updateCare } from '../device';
@@ -133,6 +134,22 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
 
   const pending = pendingDrafts(drafts, logs, today).filter((d) => d !== date);
   const last = pending[pending.length - 1];
+
+  // Va en la cabecera, junto al nombre de la app: siempre a la vista al abrir y sin bajar el sangrado.
+  useLayoutEffect(() => {
+    render(
+      last && (
+        <p class="pending">
+          Sin guardar:{' '}
+          <button class="link" aria-label={`Abrir el ${shortDate(last)}, sin guardar`} onClick={() => onDate(last)}>
+            {shortDate(last)}{pending.length > 1 && ` y ${pending.length - 1} más`}
+          </button>
+        </p>
+      ),
+      document.getElementById('pending')!,
+    );
+  });
+  useLayoutEffect(() => () => render(null, document.getElementById('pending')!), []);
 
   /** Cuando el control tocado desaparece, el foco sigue en la franja. */
   const focusBar = () => bar.current?.focus({ preventScroll: true });
@@ -271,6 +288,13 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
   };
 
   // Va tras el sangrado, que es lo que más se toca, o tras la tarjeta si ese día no se anota.
+  /** Lo que quedó dicho se ve al cerrar la hoja, aunque la franja lo tapara. */
+  const showFix = () =>
+    document.querySelector('.fix')?.scrollIntoView({
+      block: 'nearest',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+
   const advice = late && <p class="card advice">{lateNote(pred, today)}</p>;
 
   const dateTitle = parseISO(date).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -283,13 +307,6 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
           <button class="link" onClick={() => onDate(todayISO())}>Ir a hoy</button>
         )}
       </header>
-
-      {last && (
-        <p class="pending">
-          Dejaste el {shortDate(last)}{pending.length > 1 && ` y ${pending.length - 1} más`} sin guardar
-          <button class="link" aria-label={`Abrir el ${shortDate(last)}`} onClick={() => onDate(last)}>Abrir</button>
-        </p>
-      )}
 
       <div class="card hero">
         <Pandito mood={mood} size={128} />
@@ -580,7 +597,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
         </>
       )}
       {future && !current && <Aviso />}
-      {fixing && <Corregir key={fixing} date={fixing} logs={logs} view={view} back=".fix .link" onClose={() => setFixing('')} />}
+      {fixing && <Corregir key={fixing} date={fixing} logs={logs} view={view} back=".fix .link" onClose={() => { setFixing(''); showFix(); }} />}
     </section>
   );
 }
