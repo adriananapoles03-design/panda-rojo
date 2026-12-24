@@ -15,12 +15,12 @@ export interface Backup {
 export const FLOWS: Flow[] = ['none', 'spotting', 'light', 'medium', 'heavy'];
 
 /**
- * En la copia, un sangrado sin anotar va como 'none' con esta marca: la versión publicada antes de existir
- * «sin anotar» rechaza los registros sin sangrado, pero ignora los campos que no conoce.
+ * En la base y en la copia, un sangrado sin anotar va como 'none' con esta marca. La versión publicada antes de
+ * existir «sin anotar» toma un hueco por sangrado y rechaza su copia, pero ignora los campos que no conoce.
  */
-type StoredLog = DayLog & { flowUnset?: boolean };
+export type StoredLog = DayLog & { flowUnset?: boolean };
 
-const writeLog = (log: DayLog): StoredLog => (log.flow ? log : { ...log, flow: 'none', flowUnset: true });
+export const writeLog = (log: DayLog): StoredLog => (log.flow ? log : { ...log, flow: 'none', flowUnset: true });
 
 /** Deja el registro como lo entiende la app: con la marca, sin anotar. */
 export function readLog(log: StoredLog): DayLog {

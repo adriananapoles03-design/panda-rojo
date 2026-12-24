@@ -1,6 +1,7 @@
 // Sincronización offline first. Subir lo pendiente, bajar lo nuevo, y gana el cambio más reciente.
 // El servidor concreto se enchufa como un Remote; aquí no hay red ni cuentas.
 import type { PandaDB } from '../db';
+import { writeLog } from './backup';
 import type { DayLog } from './cycle';
 
 export interface Remote {
@@ -43,7 +44,7 @@ export async function syncOnce(database: PandaDB, remote: Remote): Promise<SyncR
     newest = Math.max(newest, remoteLog.updatedAt);
     const local = await database.logs.get(remoteLog.date);
     if (!local || remoteLog.updatedAt > local.updatedAt) {
-      await database.logs.put(remoteLog);
+      await database.logs.put(writeLog(remoteLog));
       pulled++;
     }
   }

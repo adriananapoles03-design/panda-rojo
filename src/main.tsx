@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { App } from './app';
-import { db, seedSymptoms } from './db';
+import { db, markUnset, seedSymptoms } from './db';
 import { isProtected } from './device';
 import { prime } from './hooks';
 import './style.css';
@@ -15,7 +15,9 @@ async function preload() {
 
 preload()
   .catch(() => undefined)
-  .then(() => render(<App />, document.getElementById('app')!));
+  .then(() => render(<App />, document.getElementById('app')!))
+  .then(() => markUnset())
+  .catch(() => undefined);
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

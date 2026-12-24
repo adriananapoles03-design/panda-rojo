@@ -1,6 +1,6 @@
 // Base local en IndexedDB (Dexie). Todo se guarda en el dispositivo.
 import Dexie, { type Table } from 'dexie';
-import { readLog, type Backup } from './lib/backup';
+import { readLog, writeLog, type Backup, type StoredLog } from './lib/backup';
 import type { DayLog } from './lib/cycle';
 import { addByName, DEFAULT_SYMPTOMS, mergeSymptoms, restoreList, type Symptom } from './lib/symptoms';
 
@@ -32,7 +32,7 @@ export class PandaDB extends Dexie {
       outbox: 'date',
       meta: 'key',
     });
-    // Una copia nueva importada con la versión anterior deja aquí la marca de «sin anotar».
+    // «Sin anotar» se guarda con una marca (ver StoredLog); al leer, vuelve a ser un hueco.
     this.logs.hook('reading', (log) => log && readLog(log));
   }
 }
@@ -74,14 +74,14 @@ export const restoreSymptoms = (database: PandaDB = db) =>
 
 export const importBackup = (backup: Backup, database: PandaDB = db) =>
   database.transaction('rw', database.logs, database.symptoms, async () => {
-    await database.logs.bulkPut(backup.logs);
+    await database.logs.bulkPut(backup.logs.map(writeLog));
     await database.symptoms.bulkPut(mergeSymptoms(await database.symptoms.toArray(), backup.symptoms));
   });
 
 export async function saveLog(log: Omit<DayLog, 'updatedAt'>, database: PandaDB = db): Promise<DayLog> {
   const full: DayLog = { ...log, updatedAt: Date.now() };
   await database.transaction('rw', database.logs, database.outbox, async () => {
-    await database.logs.put(full);
+    await database.logs.put(writeLog(full));
     await database.outbox.put({ date: full.date });
   });
   return full;
@@ -96,9 +96,22 @@ export const deleteLog = (date: string, database: PandaDB = db) =>
     return before;
   });
 
-/** Devuelve un registro borrado tal como estaba, también su hora. */
+/** Devuelve un registro borrado tal como estaba, también su hora. false si ese día ya tiene otro: ese manda. */
 export const restoreLog = (log: DayLog, database: PandaDB = db) =>
   database.transaction('rw', database.logs, database.outbox, async () => {
-    await database.logs.put(log);
+    if (await database.logs.get(log.date)) return false;
+    await database.logs.put(writeLog(log));
     await database.outbox.put({ date: log.date });
+    return true;
+  });
+
+const MARKED = 'unset-marked';
+
+/** Pone la marca de «sin anotar» a los registros que se guardaron sin ella. Solo hace falta una vez. */
+export const markUnset = (database: PandaDB = db) =>
+  database.transaction('rw', database.logs, database.meta, async () => {
+    if (await database.meta.get(MARKED)) return;
+    // Aquí el filtro ve lo guardado de verdad, antes de pasar por readLog.
+    await database.logs.filter((l) => !l.flow).modify({ flow: 'none', flowUnset: true } as Partial<StoredLog>);
+    await database.meta.put({ key: MARKED, value: 1 });
   });
