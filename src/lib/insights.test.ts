@@ -43,6 +43,17 @@ describe('sleepPainInsight', () => {
     );
   });
 
+  it('una relación pequeña no se afirma, aunque sea estable en muchos días', () => {
+    // Los dos valores coinciden en 6 de cada 10 días (r = 0,2) o en 7 (r = 0,4), en días que no se siguen.
+    const agree = (tenths: number) =>
+      days(400, (i) => 6 + (i % 2), (i) => 3 + ((i >> 1) % 10 < tenths ? i % 2 : 1 - (i % 2)), 20);
+    const r = (logs: DayLog[]) => pearson(logs.map((l) => l.sleepHours!), logs.map((l) => l.pain!))!;
+    expect(r(agree(6))).toBeCloseTo(0.2, 5);
+    expect(Math.atanh(r(agree(6)))).toBeGreaterThan(1.96 / Math.sqrt(400 - 3)); // el intervalo no incluye el 0
+    expect(sleepPainInsight(agree(6))!.text).toContain('Sin relación clara');
+    expect(sleepPainInsight(agree(7))!.text).toContain('más dolor');
+  });
+
   it('dos rachas no bastan: los días seguidos se parecen y valen por menos', () => {
     // Una temporada durmiendo más y con más dolor es un suceso, no 40 datos.
     const slow = (i: number) => (i < 20 ? 0 : 2);
