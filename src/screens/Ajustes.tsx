@@ -163,8 +163,13 @@ export function Ajustes({ aim, onGuide }: { aim: boolean; onGuide: () => void })
                   const from = e.currentTarget.value;
                   if (from >= first && from <= todayISO()) setPauses((all) => changePause(all, { from }, todayISO()));
                 }}
-                // Una fecha que no vale se ignora: queda la última buena.
-                onBlur={(e) => (e.currentTarget.value = pause.from)}
+                // Una fecha que no vale no se guarda: queda la última buena y se dice cuál sirve.
+                onBlur={(e) => {
+                  const from = e.currentTarget.value;
+                  if (from >= first && from <= todayISO()) return;
+                  e.currentTarget.value = pause.from;
+                  setPauseMsg(`Esa fecha no vale. Elige una entre el ${shortDate(first, true)} y hoy.`);
+                }}
               />
             </div>
             <Opciones<Reason | undefined>

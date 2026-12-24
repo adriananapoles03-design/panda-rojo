@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { db, loadPauses } from '../db';
 import { useAsync } from '../hooks';
 import { Corregir } from '../components/Corregir';
@@ -24,7 +24,14 @@ export function Ciclos({ today }: { today: string }) {
   const [fixing, setFixing] = useState('');
   const [printing, setPrinting] = useState(false);
   const [months, setMonths] = useState(6);
+  // Las notas se piden cada vez: al cancelar, o tras imprimir, no quedan listas para salir en otra impresión.
   const [notes, setNotes] = useState(false);
+  const sent = useRef(false);
+  const print = () => {
+    sent.current = true;
+    addEventListener('afterprint', () => setNotes(false), { once: true });
+    window.print();
+  };
   const logs = untilToday(all, today);
   const view = overview(all, pauses, today);
   const { lengths, said } = view;
@@ -49,7 +56,7 @@ export function Ciclos({ today }: { today: string }) {
     <section class="screen has-report">
       <header class="screen__head">
         <h1 class="title">Ciclos</h1>
-        {logs.length > 0 && <button class="btn btn--ghost" onClick={() => setPrinting(true)}>Imprimir informe</button>}
+        {logs.length > 0 && <button class="btn btn--ghost" onClick={() => { sent.current = false; setNotes(false); setPrinting(true); }}>Imprimir informe</button>}
       </header>
 
       {view.rest && (
@@ -183,7 +190,7 @@ export function Ciclos({ today }: { today: string }) {
 
       {fixing && <Corregir key={fixing} date={fixing} logs={all} view={view} onClose={() => setFixing('')} />}
       {printing && (
-        <Hoja title="Informe para la consulta" onClose={() => setPrinting(false)}>
+        <Hoja title="Informe para la consulta" onClose={() => { setPrinting(false); if (!sent.current) setNotes(false); }}>
           <p class="muted small">Fechas, sangrado, dolor, síntomas y medicación, tal como los anotaste. Sin colección ni patrones.</p>
           <Opciones
             legend="¿De cuánto tiempo?"
@@ -197,7 +204,7 @@ export function Ciclos({ today }: { today: string }) {
           </label>
           <form method="dialog" class="tabs-inline">
             <button class="btn">Cancelar</button>
-            <button type="button" class="btn btn--primary" onClick={(e) => { e.currentTarget.closest('dialog')!.close(); window.print(); }}>Imprimir</button>
+            <button type="button" class="btn btn--primary" onClick={(e) => { e.currentTarget.closest('dialog')!.close(); print(); }}>Imprimir</button>
           </form>
         </Hoja>
       )}

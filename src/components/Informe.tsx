@@ -37,8 +37,8 @@ export function Informe({ report: r, symptoms, notes, paused }: { report: Report
               {r.cycles.map((c) => (
                 <tr key={c.start}>
                   <td>{day(c.start)}{c.fixed && ' †'}</td>
-                  <td>{c.length ? plural(c.length, 'día') : 'en curso'}{!c.counts && ' ‡'}</td>
-                  <td>{c.days}{c.unnoted && ' *'}</td>
+                  <td class="nowrap">{c.length ? plural(c.length, 'día') : 'en curso'}{!c.counts && ' ‡'}</td>
+                  <td class="nowrap">{c.days}{c.unnoted && ' *'}</td>
                   <td>{c.heavy}</td>
                   <td>{c.pain ?? 'sin anotar'}</td>
                   <td>{c.other}</td>
