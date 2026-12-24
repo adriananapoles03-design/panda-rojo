@@ -58,7 +58,7 @@ Se pueden mezclar: ojos de happy con boca de calm dan un pandito a gusto.
 | Nivel | Ojos | Boca |
 |---|---|---|
 | 1, mal | `M58 98Q74 104 84 89M142 98Q126 104 116 89` | `M93 127Q100 118 107 127` |
-| 2, regular | Media luna: `M59 98L83 87A12.5 12.5 0 1 1 59 98ZM141 98L117 87A12.5 12.5 0 1 0 141 98Z`, con un punto blanco en cada una | `M89 125Q100 120 111 125` |
+| 2, flojo | Media luna: `M59 98L83 87A12.5 12.5 0 1 1 59 98ZM141 98L117 87A12.5 12.5 0 1 0 141 98Z`, con un punto blanco en cada una | `M89 125Q100 120 111 125` |
 | 3, normal | los de la base | `M90 119Q95 126 100 119Q105 126 110 119` |
 | 4, bien | los de la base | `M85 118Q100 135 115 118` |
 | 5, muy bien | `M58 98Q72 80 86 98M114 98Q128 80 142 98` | `M84 118Q100 144 116 118Z`, relleno `#8f2a18` |

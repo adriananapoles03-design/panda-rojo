@@ -25,3 +25,7 @@ Parte de una evaluación de diseño de 31/40. Tres PR: el pandito te escucha, m�
 17. **Se da por sabido cómo se marcan los síntomas tras 3 días con alguno moderado o intenso.** Sale del propio diario, así que no se guarda nada nuevo. Quien solo marca leve sigue viendo la explicación.
 18. **Círculos y casillas dibujados con CSS.** Siguen siendo controles nativos; `accent-color` solo cambia los marcados y en oscuro los demás salían grises.
 19. **Ánimo «flojo» es solo otra palabra:** el valor guardado no cambia.
+20. **Solo cuenta como visto lo que se pudo ver.** Con la pantalla apagada, la oferta de copia, su tarjeta y el pandito nuevo siguen pendientes hasta volver a la app. Si se cierra antes, salen en otro guardado.
+21. **Al recargar otro día, la app abre en Hoy.** Matiza la 14: seguir en el día de ayer invitaba a anotar en la fecha equivocada. El borrador de ese día se conserva y se anuncia en la cabecera.
+22. **El informe se imprime cuando el historial ya ha retrocedido.** Son milisegundos, así que el toque sigue valiendo para los navegadores que lo exigen. Si el retroceso no llega, se imprime al segundo.
+23. **El motivo de la pausa va plegado.** Cambiarlo pide un toque más, pero es opcional y se usa muy de vez en cuando.
