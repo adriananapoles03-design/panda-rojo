@@ -31,7 +31,7 @@ import { collected, copyAge, met, offerCopy, postponed, remindCopy, shown } from
 import { award, outfit } from '../lib/collection';
 import { addDays, parseISO, shortDate, todayISO } from '../lib/dates';
 import { draftToLog, keepDraft, mergeDraft, pendingDrafts, sameDraft, toDraft, type Draft } from '../lib/drafts';
-import { parseSleep, showSleep, stepSleep, toggle } from '../lib/fields';
+import { parseSleep, showSleep, stepSleep, toggle, usualSleep } from '../lib/fields';
 import { hasMedication, joinTyped, recentMedications, splitTyped, toggleMedication, type Typed } from '../lib/medication';
 import { panditoMood } from '../lib/mood';
 import type { Pause } from '../lib/pause';
@@ -212,6 +212,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     hush();
     setError('');
   };
+
+  const step = (dir: 1 | -1) => setField('sleepHours', stepSleep(draft.sleepHours, dir, usualSleep(logs, today)));
 
   const cycleSymptom = (id: string) => {
     const found = draft.symptoms.find((s) => s.id === id);
@@ -505,7 +507,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             <div class="field field--row">
               <label for="sleep">Horas de sueño</label>
               <div class="steps">
-                <button class="step" aria-label="Media hora menos" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, -1))}>−</button>
+                <button class="step" aria-label="Media hora menos" onClick={() => step(-1)}>−</button>
                 <input
                   id="sleep"
                   class="num"
@@ -513,6 +515,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                   inputMode="decimal"
                   autocomplete="off"
                   value={sleepText}
+                  placeholder="–"
                   onInput={(e) => {
                     const text = e.currentTarget.value;
                     const hours = parseSleep(text);
@@ -523,7 +526,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                   }}
                   onBlur={() => setTyped(undefined)}
                 />
-                <button class="step" aria-label="Media hora más" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, 1))}>+</button>
+                <button class="step" aria-label="Media hora más" onClick={() => step(1)}>+</button>
               </div>
             </div>
           </div>

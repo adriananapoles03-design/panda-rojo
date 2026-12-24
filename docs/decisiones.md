@@ -60,3 +60,4 @@ La evaluación siguiente da 32/40, sin fallos graves y con uno importante: en pl
 47. **El rebote se queda en botones y pandito, y sale de las hojas.** En piezas grandes distrae.
 48. **«Regla» es la palabra de la app.** Sustituye a «periodo» y «menstruación» en las pantallas; la guía puede usar «menstruación» para explicar.
 49. **Sin saber si la regla sigue, no se nombra fase.** Hasta el día 7, si desde el último sangrado no se ha dicho nada del sangrado, el titular es «Día 2 del ciclo» y debajo, solo hoy, «¿Sigue hoy tu regla?». Amplía la 37 a todas las reglas. Con «No lo sé» sigue como estaba.
+50. **El sueño vacío empieza en lo que ella suele dormir:** la mediana de las noches anotadas en los últimos 30 días, u 8 si no hay ninguna. Una sola noche ya vale: siempre orienta más que un número fijo.
