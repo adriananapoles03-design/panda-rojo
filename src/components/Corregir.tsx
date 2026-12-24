@@ -64,7 +64,7 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
           legend={`El ciclo anterior duró ${last.length ?? first.long!.length} días. ¿Faltó anotar alguna regla?`}
           disabled={dry}
           value={last.counts}
-          onPick={(counts) => fix([last.start, { counts }])}
+          onPick={(counts) => fix([last.start, { counts, gap: !counts }])}
           options={[
             { value: false, label: 'Puede que sí: no cuentes ese ciclo', hint: 'Si recuerdas cuándo fue, añádela en Ciclos, con «Añadir una regla pasada».' },
             { value: true, label: 'No, duró eso: cuéntalo' },

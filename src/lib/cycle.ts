@@ -25,9 +25,10 @@ export interface DayLog {
   period?: boolean; // corregido a mano: aquí empieza una regla, o este sangrado no lo es
   atLeast?: boolean; // inicio de una regla de la que no se sabe cuánto duró: al menos, lo anotado
   counts?: boolean; // corregido a mano, en el inicio: si el ciclo entra o no en las cuentas
+  gap?: boolean; // con `counts: false`: no cuenta por si falta una regla en medio. Al añadirla, deja de valer
   instead?: string[]; // al elegir esta regla dejaron de valer las elegidas estos días; vuelven si se restablece
   from?: { period?: string; counts?: string }; // el día en que se contestó, si la respuesta pasó de otro
-  off?: Pick<DayLog, 'period' | 'counts' | 'instead' | 'from'>; // lo que valía aquí antes de quitar el sangrado, por si vuelve
+  off?: Pick<DayLog, 'period' | 'counts' | 'gap' | 'instead' | 'from'>; // lo que valía aquí antes de quitar el sangrado, por si vuelve
   updatedAt: number; // marca de tiempo local, para sincronizar después
 }
 
@@ -104,7 +105,7 @@ export function periods(logs: DayLog[]): Period[] {
   return out;
 }
 
-export type Fix = Partial<Pick<DayLog, 'period' | 'counts' | 'instead' | 'from'>>;
+export type Fix = Partial<Pick<DayLog, 'period' | 'counts' | 'gap' | 'instead' | 'from'>>;
 
 /** Lo que se puede contestar: qué es ese sangrado y si el ciclo cuenta. */
 const ANSWERS = ['period', 'counts'] as const;
@@ -118,7 +119,7 @@ const near = (a: DayLog, b: DayLog) => !!a.period && !!b.period && isBleeding(a)
 /** Quita una respuesta; las demás siguen. */
 function without<T extends Fix>(fix: T, key: Answer): T {
   const { [key]: _, ...from } = fix.from ?? {};
-  return { ...fix, [key]: undefined, ...(key === 'period' && { instead: undefined }), from: Object.keys(from).length ? from : undefined };
+  return { ...fix, [key]: undefined, ...(key === 'period' ? { instead: undefined } : { gap: undefined }), from: Object.keys(from).length ? from : undefined };
 }
 
 /** Pone en un día la respuesta que venía de `origin`. */
@@ -127,7 +128,7 @@ function given<T extends Fix>(to: T, key: Answer, answer: Fix, date: string, ori
   return {
     ...clean,
     [key]: answer[key],
-    ...(key === 'period' && { instead: answer.instead }),
+    ...(key === 'period' ? { instead: answer.instead } : { gap: answer.gap }),
     ...(origin !== date && { from: { ...clean.from, [key]: origin } }),
   };
 }
@@ -154,15 +155,18 @@ const changedFrom = (logs: DayLog[], days: Days) => {
   return [...days.values()].filter((l) => old.get(l.date) !== l);
 };
 
-/** Lo que cambia, sin que un ciclo confirmado que se parte deje su «cuenta» al trozo: se confirmó otro más largo. */
+/**
+ * Lo que cambia, sin que un ciclo que se parte deje al trozo lo que se dijo del entero: si se confirmó, era otro más
+ * largo; si no contaba por si faltaba una regla, ya está. Un «no contar» por otra razón, o sin decir cuál, se queda.
+ */
 function settled(logs: DayLog[], days: Days): DayLog[] {
   const found = periods(logs);
-  if (!found.some((p) => p.said)) return changedFrom(logs, days);
+  if (!found.some((p) => p.said !== undefined)) return changedFrom(logs, days);
   const starts = periodStarts([...days.values()]);
   for (const [i, p] of found.entries()) {
     const next = found[i + 1]?.start;
-    if (!p.said || !next || ![p.start, next].every((s) => starts.includes(s)) || !starts.some((s) => s > p.start && s < next)) continue;
-    for (const l of days.values()) if (l.counts && within(l.date, p)) days.set(l.date, without(l, 'counts'));
+    if (p.said === undefined || !next || ![p.start, next].every((s) => starts.includes(s)) || !starts.some((s) => s > p.start && s < next)) continue;
+    for (const l of days.values()) if ((l.counts || l.gap) && within(l.date, p)) days.set(l.date, without(l, 'counts'));
   }
   return changedFrom(logs, days);
 }
@@ -182,7 +186,7 @@ export function applyFix(logs: DayLog[], date: string, change: Fix): DayLog[] {
   for (const key of ANSWERS) {
     if (!(key in change)) continue;
     recall(now, key, originOf(day!, key, date));
-    now.set(date, { ...without(now.get(date)!, key), [key]: change[key] });
+    now.set(date, { ...without(now.get(date)!, key), [key]: change[key], ...(key === 'counts' && change.gap && { gap: true }) });
   }
   if (change.period) {
     // Dos reglas no caben en menos de 10 días: la última elegida sustituye a la otra, y se apunta cuál era.
@@ -226,7 +230,7 @@ export function carryFix(logs: DayLog[], date: string, next?: DayLog): DayLog[] 
   const was = !!old && inPeriods(old);
   now.delete(date);
   const rest = all();
-  if (next) now.set(date, { ...next, period: old?.period, counts: old?.counts, instead: old?.instead, from: old?.from, off: old?.off, atLeast: next.atLeast ?? old?.atLeast });
+  if (next) now.set(date, { ...next, period: old?.period, counts: old?.counts, gap: old?.gap, instead: old?.instead, from: old?.from, off: old?.off, atLeast: next.atLeast ?? old?.atLeast });
   const is = all().some((l) => l.date === date && inPeriods(l));
 
   if (old && !is) {

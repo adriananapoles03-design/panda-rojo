@@ -46,9 +46,10 @@ export function validSymptomEntry(x: unknown): x is SymptomEntry {
 
 const optionalDate = (v: unknown) => v === undefined || isISODate(v);
 
-const validFix = ({ period, counts, instead, from }: Fix) =>
+const validFix = ({ period, counts, gap, instead, from }: Fix) =>
   optionalBoolean(period) &&
   optionalBoolean(counts) &&
+  optionalBoolean(gap) &&
   (instead === undefined || (Array.isArray(instead) && instead.every(isISODate))) &&
   (from === undefined || (!!from && typeof from === 'object' && optionalDate(from.period) && optionalDate(from.counts)));
 

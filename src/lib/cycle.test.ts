@@ -1310,6 +1310,35 @@ describe('ciclo confirmado que se parte', () => {
     expect(fixed).toHaveLength(2);
   });
 
+  it('«No contar» por si falta una regla se va al añadirla; por otra razón, se respeta', () => {
+    const other = '2026-05-20';
+    const plain = starts.flatMap((s) => bleed(s, 3));
+    const mark = (change: Parameters<typeof applyFix>[2]) => {
+      const changed = applyFix(plain, starts[0], change);
+      return plain.map((l) => changed.find((c) => c.date === l.date) ?? l);
+    };
+    const gap = mark({ counts: false, gap: true });
+    expect(see(gap)[0]).toEqual([starts[0], false]);
+    expect(see(put(gap, other, bleed(other, 1)[0]))[0]).toEqual([starts[0], undefined]);
+    expect(put(gap, other, bleed(other, 1)[0]).find((l) => l.date === starts[0])?.gap).toBeUndefined();
+    // Las de antes de existir la marca no dicen por qué: se quedan.
+    expect(see(put(mark({ counts: false }), other, bleed(other, 1)[0]))[0]).toEqual([starts[0], false]);
+    // Si no se parte, sigue; y contestar otra cosa, o quitarla, se lleva la marca.
+    expect(see(put(gap, '2026-03-04', bleed('2026-03-04', 1)[0]))[0]).toEqual([starts[0], false]);
+    for (const change of [{ counts: false }, { counts: true }, { counts: undefined }])
+      expect(applyFix(gap, starts[0], change).find((l) => l.date === starts[0])?.gap).toBeUndefined();
+  });
+
+  it('esa marca va con la respuesta: pasa al nuevo inicio, se guarda apagada y vuelve', () => {
+    const gap = starts.flatMap((s) => bleed(s, 3)).map((l) => (l.date === starts[0] ? { ...l, counts: false, gap: true } : l));
+    const moved = put(gap, starts[0], bleed(starts[0], 1, 'none')[0]);
+    expect(moved.find((l) => l.date === '2026-03-02')).toMatchObject({ counts: false, gap: true });
+    expect(moved.find((l) => l.date === starts[0])).toMatchObject({ off: { counts: false, gap: true } });
+    const back = put(moved, starts[0], bleed(starts[0], 1)[0]);
+    expect(back.find((l) => l.date === starts[0])).toMatchObject({ counts: false, gap: true });
+    expect(back.find((l) => l.date === '2026-03-02')?.gap).toBeUndefined();
+  });
+
   it('si no se parte, sigue confirmado: al completar la regla o mover un inicio', () => {
     expect(see(put(logs, '2026-03-04', bleed('2026-03-04', 1)[0]))[0]).toEqual(['2026-03-01', true]);
     expect(see(put(logs, '2026-08-07', bleed('2026-08-07', 1)[0]))).toEqual([['2026-03-01', true], ['2026-08-07', undefined]]);
