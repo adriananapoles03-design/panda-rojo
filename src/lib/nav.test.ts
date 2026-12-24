@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOME, readPlace, reopen, toDay, toTab } from './nav';
+import { HOME, readPlace, reopen, stepDay, toDay, toTab } from './nav';
 
 const TODAY = '2026-12-24';
 const calendar = toTab('calendario', { y: 2026, m: 10 });
@@ -36,5 +36,18 @@ describe('navegación', () => {
   it('lee la entrada tras recargar y, si no la entiende, empieza en Hoy', () => {
     expect(readPlace(calendar)).toEqual(calendar);
     for (const bad of [null, 7, {}, { n: -1, tab: 'hoy' }, { n: 1, tab: 'otra' }, { n: 1, tab: 'hoy', date: 'ayer' }]) expect(readPlace(bad)).toEqual(HOME);
+  });
+});
+
+describe('día anterior y siguiente', () => {
+  it('no apilan: se queda a la misma altura, y al llegar a hoy «Atrás» lleva a donde llevaba', () => {
+    const yesterday = stepDay(HOME, '2026-12-23', TODAY);
+    expect(yesterday).toEqual({ n: 1, tab: 'hoy', date: '2026-12-23' });
+    expect(stepDay(yesterday, '2026-12-22', TODAY).n).toBe(1);
+    expect(stepDay(yesterday, TODAY, TODAY)).toEqual(HOME);
+    // Abierto desde el calendario, sigue encima de él.
+    const day = toDay(calendar, '2026-12-23', TODAY);
+    expect(stepDay(day, TODAY, TODAY)).toEqual({ n: 2, tab: 'hoy' });
+    expect(stepDay({ n: 2, tab: 'hoy' }, '2026-12-23', TODAY)).toEqual(day);
   });
 });

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { addSymptom, changePauses, correct, createDb, deleteLog, hideSymptom, importBackup, loadPauses, restoreLog, restoreSymptom, markUnset, restoreSymptoms, saveLog, seedSymptoms } from './db';
+import { addPast, addSymptom, changePauses, correct, createDb, deleteLog, hideSymptom, importBackup, loadPauses, restoreLog, restoreSymptom, markUnset, restoreSymptoms, saveLog, seedSymptoms, undoPast } from './db';
 import { makeBackup } from './lib/backup';
 import { startPause } from './lib/pause';
 import { symptomsFor } from './lib/symptoms';
@@ -258,6 +258,56 @@ describe('base local', () => {
     expect(database.verno).toBe(2); // la versión publicada abre la misma base
     await importBackup(makeBackup([], [], [{ from: '2026-05-01', to: '2026-05-09' }]), database);
     expect(await loadPauses(database)).toEqual([{ from: '2026-05-01', to: '2026-05-09' }]);
+    await database.delete();
+  });
+});
+
+describe('añadir una regla pasada', () => {
+  const TODAY = '2026-05-30';
+  const all = async (database: ReturnType<typeof createDb>) => (await database.logs.toArray()).map(({ date, flow }) => [date, flow]);
+
+  it('se guarda como la entiende la versión publicada y queda pendiente de enviar', async () => {
+    const database = createDb('test-past');
+    await addPast('2026-05-01', 2, TODAY, database);
+    const raw: unknown[] = [];
+    await database.logs.toCollection().filter((l) => !!raw.push({ ...l })).count();
+    expect(raw).toMatchObject([{ date: '2026-05-01', flow: 'light', flowSome: true }, { date: '2026-05-02', flow: 'light', flowSome: true }]);
+    expect(await all(database)).toEqual([['2026-05-01', 'some'], ['2026-05-02', 'some']]);
+    expect(await database.outbox.count()).toBe(2);
+    await database.delete();
+  });
+
+  it('deshacer devuelve exactamente lo que había', async () => {
+    const database = createDb('test-past-undo');
+    await saveLog({ date: '2026-05-02', pain: 6, symptoms: [], notes: 'x' }, database);
+    await saveLog({ date: '2026-05-03', flow: 'none', symptoms: [] }, database);
+    const before = await database.logs.toArray();
+    const swaps = await addPast('2026-05-01', 4, TODAY, database);
+    expect(await all(database)).toEqual([['2026-05-01', 'some'], ['2026-05-02', 'some'], ['2026-05-03', 'none'], ['2026-05-04', 'some']]);
+    expect((await database.logs.get('2026-05-02'))).toMatchObject({ pain: 6, notes: 'x' });
+    expect(await undoPast(swaps!, database)).toEqual([]);
+    expect(await database.logs.toArray()).toEqual(before);
+    expect(await database.outbox.count()).toBe(2);
+    await database.delete();
+  });
+
+  it('deshacer no pisa lo que cambió después, tampoco si ese día se borró', async () => {
+    const database = createDb('test-past-late');
+    await saveLog({ date: '2026-05-03', pain: 2, symptoms: [] }, database);
+    const swaps = await addPast('2026-05-01', 4, TODAY, database);
+    await saveLog({ date: '2026-05-02', flow: 'heavy', symptoms: [] }, database);
+    await deleteLog('2026-05-03', database);
+    await deleteLog('2026-05-04', database);
+    expect(await undoPast(swaps!, database)).toEqual(['2026-05-02', '2026-05-03']);
+    expect(await all(database)).toEqual([['2026-05-02', 'heavy']]);
+    await database.delete();
+  });
+
+  it('si entretanto otra ventana anotó algo que choca, no guarda nada', async () => {
+    const database = createDb('test-past-clash');
+    await saveLog({ date: '2026-05-08', flow: 'light', symptoms: [] }, database);
+    expect(await addPast('2026-05-01', 3, TODAY, database)).toBeUndefined();
+    expect(await database.logs.count()).toBe(1);
     await database.delete();
   });
 });

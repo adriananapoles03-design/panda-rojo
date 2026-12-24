@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collected, copied, copyAge, imported, met, offerCopy, oldestSave, parseCare, postponed, recounted, remindCopy, shouldAsk, shown } from './care';
+import { collected, copied, copyAge, imported, joined, met, offerCopy, oldestSave, parseCare, postponed, recounted, remindCopy, shouldAsk, shown } from './care';
 
 const TODAY = '2026-12-24';
 const at = (iso: string) => new Date(`${iso}T12:00`).getTime();
@@ -115,5 +115,20 @@ describe('cuidado de los datos', () => {
     expect(remindCopy(shown({}, TODAY), logs, TODAY)).toBe(true); // la tarjeta sigue
     expect(offerCopy(postponed({}, TODAY), logs, TODAY)).toBe(false);
     expect(offerCopy({ last: TODAY }, logs, TODAY)).toBe(false);
+  });
+});
+
+describe('reglas añadidas del pasado', () => {
+  it('sus panditos se dan por conocidos, y el que estaba pendiente sigue pendiente', () => {
+    expect(joined({}, 0, 1).pandas).toBe(1);
+    expect(joined({ pandas: 3 }, 3, 4).pandas).toBe(4);
+    expect(joined({ pandas: 2 }, 3, 4).pandas).toBe(3);
+    expect(joined({ pandas: 5 }, 3, 4).pandas).toBe(5);
+  });
+
+  it('«No me acuerdo» se recuerda, también tras hacer una copia', () => {
+    expect(parseCare('{"forgot":true}')).toEqual({ forgot: true });
+    expect(parseCare('{"forgot":"x"}')).toEqual({});
+    expect(copied({ forgot: true }, TODAY, TODAY).forgot).toBe(true);
   });
 });

@@ -34,6 +34,9 @@ export function reopen(state: unknown, today: string): { place: Place; extra: nu
 
 export const toTab = (tab: Tab, month?: Month): Place => (tab === 'hoy' ? HOME : { n: 1, tab, ...(month !== undefined && { month }) });
 
+/** El día anterior o el siguiente, con las flechas: a la misma altura, sin apilar. En un hoy abierto desde el calendario se sigue sobre él. */
+export const stepDay = (from: Place, date: string, today: string): Place => (date === today && from.n > 1 ? { n: from.n, tab: 'hoy' } : toDay(from, date, today));
+
 export function toDay(from: Place, date: string, today: string): Place {
   const inCalendar = from.tab === 'calendario';
   if (date === today) return inCalendar ? { n: from.n + 1, tab: 'hoy' } : HOME;

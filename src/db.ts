@@ -2,6 +2,7 @@
 import Dexie, { type Table } from 'dexie';
 import { readLog, writeLog, type Backup, type StoredLog } from './lib/backup';
 import { applyFix, bringBack, carryFix, settle, type DayLog, type Fix } from './lib/cycle';
+import { pastPeriod } from './lib/past';
 import { mergePauses, readPauses, type Pause } from './lib/pause';
 import { addByName, DEFAULT_SYMPTOMS, mergeSymptoms, restoreList, type Symptom } from './lib/symptoms';
 
@@ -138,6 +139,42 @@ export const restoreLog = (log: DayLog, database: PandaDB = db) =>
     await putLogs(changed.filter((l) => l.date !== log.date), database);
     await putLogs(changed.filter((l) => l.date === log.date), database, log.updatedAt);
     return true;
+  });
+
+/** Un registro antes y después de añadir una regla pasada. */
+export interface Swap {
+  before?: DayLog;
+  after: DayLog;
+}
+
+/** Añade una regla pasada sobre lo que haya guardado en este momento. Si ya no cabe, no guarda nada ni devuelve nada. */
+export const addPast = (start: string, days: number, today: string, database: PandaDB = db): Promise<Swap[] | undefined> =>
+  database.transaction('rw', database.logs, database.outbox, async () => {
+    const logs = await database.logs.toArray();
+    const { changed, problem } = pastPeriod(logs, start, days, today);
+    if (problem) return;
+    await putLogs(changed, database);
+    // Se relee: al deshacer se compara con lo que quedó guardado de verdad.
+    const saved = await database.logs.bulkGet(changed.map((l) => l.date));
+    return saved.map((after) => ({ before: logs.find((l) => l.date === after!.date), after: after! }));
+  });
+
+/** Devuelve cada día a como estaba, salvo los que hayan cambiado después: esos se quedan, y se dice cuáles son. */
+export const undoPast = (swaps: Swap[], database: PandaDB = db) =>
+  database.transaction('rw', database.logs, database.outbox, async () => {
+    const kept: string[] = [];
+    for (const { before, after } of swaps) {
+      const { date } = after;
+      const now = await database.logs.get(date);
+      if (JSON.stringify(now) !== JSON.stringify(after)) {
+        if (now || before) kept.push(date);
+      } else if (before) await putLogs([before], database, before.updatedAt);
+      else {
+        await database.logs.delete(date);
+        await database.outbox.delete(date);
+      }
+    }
+    return kept;
   });
 
 const MARKED = 'unset-marked';
