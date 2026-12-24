@@ -51,3 +51,11 @@ Parte de una evaluación de diseño de 31/40. Tres PR: el pandito te escucha, m�
 43. **El consejo no depende de la predicción.** Desde 45 días tras la última regla anotada se ve siempre, salvo en pausa. A quien tiene ciclos más largos le saldrá en cada uno: es preferible a callar cuando de verdad falta.
 44. **Las ventanas comparten los borradores al momento.** Lo que se escribe en una aparece en la otra, y antes de escribir se relee: la última no borra lo que no ha visto. Completa la 42.
 45. **Confirmar un ciclo vale para ese ciclo.** Si luego se añade una regla en medio, el trozo vuelve a preguntarse. Deshacer devuelve la confirmación. «No contar» sí se mantiene.
+
+## Ciclo 2 · 24 de diciembre de 2026
+
+La evaluación siguiente da 32/40, sin fallos graves y con uno importante: en plena regla el titular decía «Fase folicular» hasta anotar el sangrado del día. Tres PR cortos: el titular no se equivoca, hojas que se van bien y Ciclos más corta.
+
+46. **La noche no se toca más por ahora.** La evaluación duda de si «Abundante» en salmón pálido parece menos que «Medio». Depende de quien la usa: que lo diga ella antes de cambiarlo.
+47. **El rebote se queda en botones y pandito, y sale de las hojas.** En piezas grandes distrae.
+48. **«Regla» es la palabra de la app.** Sustituye a «periodo» y «menstruación» en las pantallas; la guía puede usar «menstruación» para explicar.
