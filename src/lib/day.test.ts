@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkDay, monthGrid, moveMonth, showDay } from './day';
+import { arrowDay, checkDay, monthGrid, moveMonth, showDay } from './day';
 
 describe('cambio de día', () => {
   const hoy = showDay('2026-12-22', '2026-12-22');
@@ -45,5 +45,20 @@ describe('celdas del mes', () => {
     expect(cells.slice(0, 3)).toEqual([null, '2026-12-01', '2026-12-02']);
     expect(cells).toHaveLength(35);
     expect(cells.filter(Boolean)).toHaveLength(31);
+  });
+});
+
+describe('flechas en el calendario', () => {
+  it('un día o una semana, también a otro mes', () => {
+    expect(arrowDay('2026-12-24', 'ArrowLeft')).toBe('2026-12-23');
+    expect(arrowDay('2026-12-31', 'ArrowRight')).toBe('2027-01-01');
+    expect(arrowDay('2026-12-03', 'ArrowUp')).toBe('2026-11-26');
+    expect(arrowDay('2026-12-24', 'ArrowDown')).toBe('2026-12-31');
+    expect(arrowDay('2026-12-24', 'Enter')).toBeUndefined();
+  });
+
+  it('no pasa del último día que se puede elegir', () => {
+    expect(arrowDay('2026-12-22', 'ArrowDown', '2026-12-24')).toBe('2026-12-24');
+    expect(arrowDay('2026-12-24', 'ArrowRight', '2026-12-24')).toBe('2026-12-24');
   });
 });

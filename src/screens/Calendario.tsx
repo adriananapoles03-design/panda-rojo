@@ -1,11 +1,10 @@
-import { useRef } from 'preact/hooks';
 import { db, loadPauses } from '../db';
 import { useAsync } from '../hooks';
 import { drafts } from '../borradores';
+import { Mes } from '../components/Mes';
 import { FLOWS } from './Hoy';
 import { dueUntil, isBleeding, overview, waitText, type DayLog } from '../lib/cycle';
-import { parseISO } from '../lib/dates';
-import { monthGrid, moveMonth, type Month } from '../lib/day';
+import { monthGrid, shownMonth, type Month } from '../lib/day';
 import { pendingDrafts } from '../lib/drafts';
 import type { Pause } from '../lib/pause';
 
@@ -17,8 +16,6 @@ interface Props {
 }
 
 export function Calendario({ month, onMonth, today, onPick }: Props) {
-  const now = parseISO(today);
-  const cursor = month ?? { y: now.getFullYear(), m: now.getMonth() };
   const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
 
@@ -28,18 +25,8 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
   const dates = pred && !pred.wide && today <= pred.to ? pred : null;
   const unsaved = pendingDrafts(drafts, logs, today);
   const byDate = new Map(logs.map((l) => [l.date, l]));
-  const cells = monthGrid(cursor.y, cursor.m);
-  const title = new Date(cursor.y, cursor.m, 1).toLocaleDateString('es', { month: 'long', year: 'numeric' });
-
-  // El mes nuevo entra por el lado hacia el que se va; al abrir el calendario, por ninguno.
-  const at = cursor.y * 12 + cursor.m;
-  const shown = useRef({ at, dir: 0 });
-  if (shown.current.at !== at) shown.current = { at, dir: Math.sign(at - shown.current.at) };
-  const { dir } = shown.current;
-
-  const move = (delta: number) => onMonth(moveMonth(month, delta, today));
-
-  const days = cells.map((iso) => {
+  const { y, m } = shownMonth(month, today);
+  const days = monthGrid(y, m).map((iso) => {
     if (!iso) return null;
     const log = byDate.get(iso);
     return {
@@ -56,6 +43,32 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
   /** La leyenda solo explica lo que se ve este mes. */
   const shows = (test: (d: Day) => unknown) => days.some((d) => d && test(d));
 
+  const cell = (date: string) => {
+    const { log, flow, draft, inPred, fixed, info } = days.find((d) => d?.iso === date)!;
+    return {
+      class: [flow && `flow--${flow}`, inPred && 'cell--pred', info.fertile && 'cell--fertile'].filter(Boolean).join(' '),
+      label: [
+        flow && `sangrado ${FLOWS.find((f) => f.value === flow)?.label.toLowerCase() ?? 'de regla, sin detallar'}${info.outside ? ', fuera de la regla' : ''}`,
+        fixed && (log!.period ? 'corregido: aquí empieza la regla' : 'corregido: no es una regla'),
+        log && !flow && (log.flow ? 'sin sangrado' : 'sangrado sin anotar'),
+        log?.symptoms.length && 'con síntomas',
+        draft && 'cambios sin guardar',
+        inPred && 'predicción de periodo',
+        info.fertile && 'ventana fértil estimada',
+      ]
+        .filter(Boolean)
+        .join(', '),
+      children: (
+        <>
+          {draft && <span class="cell__draft" />}
+          {fixed && <span class="cell__fixed" />}
+          {log && !flow && <span class={log.flow ? 'cell__none' : 'cell__unset'} />}
+          {log && log.symptoms.length > 0 && <span class="cell__dot" />}
+        </>
+      ),
+    };
+  };
+
   return (
     <section class="screen">
       <header class="screen__head">
@@ -63,55 +76,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
       </header>
 
       <div class="card card--cal">
-        <div class="cal-nav">
-          <button class="btn btn--ghost" aria-label="Mes anterior" onClick={() => move(-1)}>‹</button>
-          <h2 class="h2 cap">{title}</h2>
-          <button class="btn btn--ghost" aria-label="Mes siguiente" onClick={() => move(1)}>›</button>
-        </div>
-        <div class="grid" key={title} style={dir ? `--x:${dir * 16}px;--y:0` : undefined}>
-          {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((w) => (
-            <span class="wk" key={w}>{w}</span>
-          ))}
-          {days.map((day, i) => {
-            if (!day) return <span class="cell cell--empty" key={`e${i}`} />;
-            const { iso, log, flow, draft, inPred, fixed, info } = day;
-            const classes = [
-              'cell',
-              flow && `flow--${flow}`,
-              inPred && 'cell--pred',
-              info.fertile && 'cell--fertile',
-              iso === today && 'cell--today',
-            ]
-              .filter(Boolean)
-              .join(' ');
-            return (
-              <button
-                key={iso}
-                class={classes}
-                onClick={() => onPick(iso)}
-                aria-current={iso === today ? 'date' : undefined}
-                aria-label={[
-                  parseISO(iso).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }),
-                  flow && `sangrado ${FLOWS.find((f) => f.value === flow)?.label.toLowerCase() ?? 'de regla, sin detallar'}${info.outside ? ', fuera de la regla' : ''}`,
-                  fixed && (log!.period ? 'corregido: aquí empieza la regla' : 'corregido: no es una regla'),
-                  log && !flow && (log.flow ? 'sin sangrado' : 'sangrado sin anotar'),
-                  log?.symptoms.length && 'con síntomas',
-                  draft && 'cambios sin guardar',
-                  inPred && 'predicción de periodo',
-                  info.fertile && 'ventana fértil estimada',
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-              >
-                {parseISO(iso).getDate()}
-                {draft && <span class="cell__draft" />}
-                {fixed && <span class="cell__fixed" />}
-                {log && !flow && <span class={log.flow ? 'cell__none' : 'cell__unset'} />}
-                {log && log.symptoms.length > 0 && <span class="cell__dot" />}
-              </button>
-            );
-          })}
-        </div>
+        <Mes month={month} today={today} day={cell} onMonth={onMonth} onPick={onPick} />
         <ul class="legend">
           {shows((d) => d.flow === 'some') && <li><i class="sw flow--some" /> Regla, sin detallar</li>}
           {shows((d) => d.flow && d.flow !== 'some') && (
