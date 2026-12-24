@@ -142,7 +142,7 @@ El informe impreso sale siempre en claro, sobre blanco y sin avisos, también co
 
 ## Shapes
 
-Todo redondeado, y más cuanto más grande: celda 10px, control 12px, botón 14px, tarjeta 18px. Bordes de 1px. El trazo discontinuo significa «estimado» o «fuera de lo habitual».
+Todo redondeado, y más cuanto más grande: celda 10px, control 12px, botón 14px, tarjeta 18px. Las píldoras que se tocan redondean 22px, media altura: con un nombre largo en varias líneas, el borde no pisa el texto. Bordes de 1px. El trazo discontinuo significa «estimado» o «fuera de lo habitual».
 
 ## Components
 
