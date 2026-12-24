@@ -23,6 +23,7 @@
   --bar: calc(49px + 1.125rem + env(safe-area-inset-bottom)); /* alto de la barra inferior */
   --strip: 52px; /* alto de la barra de guardar */
   --spring: cubic-bezier(0.34, 1.7, 0.5, 1);
+  --out: cubic-bezier(0.23, 1, 0.32, 1); /* hojas: llegan y se van sin rebote */
   --shadow: 0 1px 2px rgb(59 31 23 / 0.06), 0 6px 18px rgb(59 31 23 / 0.06);
   color-scheme: light dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -148,7 +149,7 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 @keyframes twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
 @keyframes float { 0% { opacity: 0; transform: translateY(4px); } 50% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation: none !important; transition: none !important; }
+  *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; }
 }
 
 /* Sangrado */
@@ -353,8 +354,17 @@ textarea { resize: vertical; }
 .list .btn, .btn.delete--day { flex-shrink: 0; color: var(--muted); }
 .addrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
 .addrow input { flex: 1 1 8rem; width: 0; }
-dialog { width: calc(100% - 28px); max-width: 492px; margin-bottom: calc(14px + env(safe-area-inset-bottom)); color: inherit; }
-dialog[open] { animation: rise 0.28s var(--spring); }
+/* Entra en 240 ms y se va en 170, siempre desde donde esté. Mientras se va no recibe toques. Si el navegador no sabe animar
+   la salida, se cierra al instante; si no la mantiene sobre lo demás (`overlay`), el sitio y la capa ya están puestos. */
+dialog { position: fixed; inset: 0; z-index: 3; width: calc(100% - 28px); max-width: 492px; max-height: calc(100% - 6px - 2em); margin-bottom: calc(14px + env(safe-area-inset-bottom)); color: inherit; }
+dialog, dialog::backdrop { opacity: 0; transition: opacity 0.17s var(--out), transform 0.17s var(--out), display 0.17s allow-discrete, overlay 0.17s allow-discrete; }
+dialog:not([open]) { transform: translateY(24px); }
+dialog:not([open]), dialog:not([open])::backdrop { pointer-events: none; }
+dialog[open], dialog[open]::backdrop { opacity: 1; transition-duration: 0.24s; }
+@starting-style {
+  dialog[open], dialog[open]::backdrop { opacity: 0; }
+  dialog[open] { transform: translateY(24px); }
+}
 dialog::backdrop { background: rgb(13 17 34 / 0.5); }
 dialog p { margin: 0; }
 dialog .btn { flex: 1; }
@@ -364,7 +374,8 @@ dialog .btn { flex: 1; }
 .h3 { margin: 14px 0 0; font-size: 0.875rem; }
 
 /* Añadir una regla pasada: alto fijo, para que nada se mueva bajo el dedo al cambiar de mes o al crecer el texto. */
-.past[open] { display: flex; flex-direction: column; height: 43.5rem; max-height: calc(100dvh - 28px - env(safe-area-inset-bottom)); padding-bottom: 0; overflow-y: auto; scroll-padding-bottom: 9rem; }
+.past[open] { display: flex; }
+.past { flex-direction: column; height: 43.5rem; max-height: calc(100dvh - 28px - env(safe-area-inset-bottom)); padding-bottom: 0; overflow-y: auto; scroll-padding-bottom: 9rem; }
 .past__body { flex: 1 0 auto; }
 /* El pie se queda a la vista; con letra muy grande o poco alto no se fija, y la hoja se desplaza entera. */
 .past__foot { position: sticky; bottom: min(0px, (100dvh - 36rem) * 999); margin: 8px -16px 0; padding: 0 16px 12px; background: var(--card); border-top: 1px solid var(--line); }

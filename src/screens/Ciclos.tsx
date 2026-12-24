@@ -229,7 +229,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
       {adding && <ReglaPasada logs={all} view={view} pauses={pauses} today={today} onClose={() => setAdding(false)} />}
       {fixing && <Corregir key={fixing} date={fixing} logs={all} view={view} onClose={() => setFixing('')} />}
       {printing && (
-        <Hoja title="Informe para la consulta" onClose={() => { setPrinting(false); if (sent.current) settled(print); else setNotes(false); }}>
+        <Hoja title="Informe para la consulta" held={notes} onClose={() => { setPrinting(false); if (sent.current) settled(print); else setNotes(false); }}>
           <p class="muted small">Fechas, sangrado, dolor, síntomas y medicación, tal como los anotaste. Sin colección ni patrones.</p>
           <Opciones
             legend="¿De cuánto tiempo?"

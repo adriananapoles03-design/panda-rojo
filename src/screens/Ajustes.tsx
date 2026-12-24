@@ -161,7 +161,7 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
           </label>
         </div>
         {backup && (
-          <Hoja title="Importar copia" onClose={() => setBackup(undefined)}>
+          <Hoja title="Importar copia" held onClose={() => setBackup(undefined)}>
             <p>
               ¿Importar {backup.logs.length} días y {backup.symptoms.length} síntomas? Los días con la misma fecha se sustituyen.
               {activePause(backup.pauses) && ' La copia trae las estimaciones en pausa.'}
