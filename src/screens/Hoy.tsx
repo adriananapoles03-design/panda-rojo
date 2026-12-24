@@ -8,6 +8,7 @@ import { Corregir } from '../components/Corregir';
 import { Carita, FEELINGS, Pandito } from '../components/Pandito';
 import {
   basisText,
+  countCycles,
   cycleOf,
   dayTitle,
   fixNote,
@@ -18,11 +19,12 @@ import {
   savedText,
   waitText,
   type DayLog,
+  type DayPhase,
   type Flow,
   type SymptomEntry,
 } from '../lib/cycle';
-import { collected, copyAge, postponed, remindCopy, shown } from '../lib/care';
-import { earned, outfit } from '../lib/collection';
+import { collected, copyAge, met, postponed, remindCopy, shown } from '../lib/care';
+import { award, outfit } from '../lib/collection';
 import { parseISO, shortDate, todayISO } from '../lib/dates';
 import { draftToLog, keepDraft, mergeDraft, parseDrafts, pendingDrafts, sameDraft, toDraft, withDraft, type Draft } from '../lib/drafts';
 import { parseSleep, showSleep, stepSleep, toggle } from '../lib/fields';
@@ -88,8 +90,8 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
   const [logs, reloadLogs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
-  // Lo que dice la franja tras guardar y, si se acaba de ganar, el número del pandito nuevo.
-  const [done, setDone] = useState<{ text: string; won?: number }>();
+  // Tras guardar: cómo estaba el día, para decir qué cambió, y el número del pandito nuevo si toca enseñarlo.
+  const [done, setDone] = useState<{ was: DayPhase; won?: number }>();
   const [error, setError] = useState('');
   const notice = useAviso();
   const timer = useRef<number | undefined>(undefined);
@@ -129,9 +131,19 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
   // Con dolor o mal ánimo, ni al confirmar está contento.
   const cheer = mood === 'comfort' ? mood : 'happy';
   const count = view.lengths.length;
-  // Al abrir, importar, corregir o deshacer se dan por conocidos: solo se enseña el que se gana guardando.
-  useEffect(() => updateCare((care) => collected(care, count)), [count]);
-  const won = done?.won && done.won <= count ? outfit(done.won) : undefined;
+  useEffect(() => updateCare((care) => met(care, count)), []);
+  // Si ese ciclo ya no está, porque se corrigió o se borró en otra ventana, la franja vuelve a su estado normal.
+  const lost = !!done?.won && done.won > count;
+  const won = done?.won && !lost ? outfit(done.won) : undefined;
+  // Un aviso toma la franja: lo que hubiera antes no vuelve, y «Ver» no aparece donde estaba «Deshacer».
+  useEffect(() => {
+    if (lost || notice) setDone(undefined);
+  }, [lost, notice]);
+  const openFix = () => {
+    clearTimeout(timer.current);
+    setDone(undefined);
+    setFixing(date);
+  };
   const sleepText = typed !== undefined && parseSleep(typed) === draft.sleepHours ? typed : showSleep(draft.sleepHours);
   // También los ya guardados: uno quitado de la lista no desaparece de golpe al desmarcarlo.
   const chips = symptomsFor(symptoms, [...new Set([...(current?.symptoms ?? []), ...draft.symptoms].map((s) => s.id))]);
@@ -246,6 +258,9 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
     setDone(undefined);
     setTyped(undefined);
     await refresh('logs');
+    // Quitar un día puede partir un ciclo en dos: eso no gana otro pandito.
+    const now = countCycles(await db.logs.toArray().catch(() => []), today);
+    if (now > count) updateCare((care) => collected(care, now));
     avisar({
       text,
       tag: `borrado ${date}`,
@@ -270,7 +285,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
     // Si algo cambia mientras se guarda, ese cambio sigue pendiente.
     const settle = (log?: DayLog) => setDraftFor(date, keepDraft(drafts.get(date), draft, log));
     const held = !!bar.current?.contains(document.activeElement);
-    const known = Math.max(getCare().pandas ?? 0, count);
+    const known = getCare().pandas ?? count;
     let after = view;
     saving.push(date);
     try {
@@ -292,12 +307,12 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
     if (drafts.has(date)) return setDone(undefined);
     // Guardar ya ha desaparecido: si tenía el foco, sigue en la barra, salvo que ya esté en otra parte.
     if (held && (document.activeElement === document.body || bar.current?.contains(document.activeElement))) focusBar();
-    const text = savedText(info, after.day(date));
-    const won = earned(after, date, known);
-    setDone({ text, won });
+    const prize = award(count, after, date, known, !!notice);
+    updateCare((care) => collected(care, prize.known));
+    setDone({ was: info, won: prize.won });
     navigator.vibrate?.(12);
     // Lo que lleva un botón no se va solo: nada cambia bajo el dedo.
-    if (!won) timer.current = window.setTimeout(() => setDone(undefined), text === 'Guardado' ? 1800 : 4000);
+    if (!prize.won) timer.current = window.setTimeout(() => setDone(undefined), savedText(info, after.day(date)) === 'Guardado' ? 1800 : 4000);
   };
 
   // Va tras el sangrado, que es lo que más se toca, o tras la tarjeta si ese día no se anota.
@@ -393,7 +408,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
             {fix && (
               <p class="fix">
                 <span>{fix.text}</span>
-                <button class="link" onClick={() => setFixing(date)}>{fix.action}</button>
+                <button class="link" onClick={openFix}>{fix.action}</button>
               </p>
             )}
           </div>
@@ -554,7 +569,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
           )}
 
           {!future && !fix && isBleeding(current) && (
-            <button class="btn btn--ghost delete" onClick={() => setFixing(date)}>
+            <button class="btn btn--ghost delete" onClick={openFix}>
               {cycleOf(date, view) ? 'Corregir esta regla' : '¿Es tu regla?'}
             </button>
           )}
@@ -588,7 +603,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
                   <button key="won" class="btn btn--ghost" aria-label="Ver tu pandito nuevo" onClick={onCollection}>Ver</button>
                   <div class="savebar__won" role="status">
                     <Pandito mood={mood === 'comfort' ? mood : won.mood} accessory={won.wears} size={40} label="" />
-                    <span><strong>¡Un pandito nuevo!</strong>Guardado · Día 1</span>
+                    <span><strong>¡Un pandito nuevo!</strong>Guardado{info.cycleDay && ` · Día ${info.cycleDay}`}</span>
                   </div>
                 </>
               )}
@@ -606,10 +621,10 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
               )}
             </div>
             {!dirty && !notice && !offer && !won && (
-              done ? (
+              done && !lost ? (
                 <div class="savebar__done" role="status">
                   <Pandito mood={cheer} size={38} label="" />
-                  {done.text}
+                  {savedText(done.was, info)}
                 </div>
               ) : (
                 <p class="savebar__idle">{current ? 'Todo guardado.' : 'Anota solo lo que quieras.'}</p>

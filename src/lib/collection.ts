@@ -17,12 +17,17 @@ export function outfit(n: number): Outfit {
 }
 
 /**
- * El pandito que se gana al guardar un día, si ese día empieza una regla y con ella hay más de los `known` que ya se
- * conocían. Calla si la app duda de que sea una regla, y en pausa: un sangrado puede ser entonces una mala noticia.
+ * Los panditos que quedan por conocidos tras guardar un día, y el que toca enseñar. `before` son los ciclos que había y
+ * `known`, los que ya se conocían. Con la franja ocupada (`busy`), o si la app duda de que sea una regla, sigue pendiente
+ * para otro guardado. Si el ciclo que empieza o el que termina toca una pausa no se celebra nunca: un sangrado puede ser
+ * entonces una mala noticia.
  */
-export function earned(view: Overview, date: string, known: number): number | undefined {
-  const n = view.lengths.length;
-  if (n <= known || view.rest === 'paused' || !view.cycles.some((c) => c.start === date)) return;
-  const doubt = doubtOn(date, view);
-  return !doubt || doubt.kind === 'long' ? n : undefined;
+export function award(before: number, view: Overview, date: string, known: number, busy = false): { known: number; won?: number } {
+  const { cycles, rest, lengths: { length: n } } = view;
+  if (n <= known) return { known };
+  // Si no hay ninguno nuevo, es uno que quedó pendiente: el del último inicio.
+  const i = n > before ? cycles.findIndex((c) => c.start === date) : cycles.length - 1;
+  if (i < 0 || rest === 'paused' || cycles[i].paused || cycles[i - 1]?.paused) return { known: n };
+  const doubt = doubtOn(cycles[i].start, view);
+  return busy || (doubt && doubt.kind !== 'long') ? { known } : { known: n, won: n };
 }

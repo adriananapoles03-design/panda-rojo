@@ -5,7 +5,8 @@ import { avisar, retirarAviso } from '../components/Aviso';
 import { Opciones } from '../components/Hoja';
 import { refresh, useAsync, useConfirm } from '../hooks';
 import { parseBackup, type Backup } from '../lib/backup';
-import { copyAge, imported } from '../lib/care';
+import { collected, copyAge, imported } from '../lib/care';
+import { countCycles } from '../lib/cycle';
 import { shortDate, todayISO } from '../lib/dates';
 import { activePause, changePause, endPause, FIRST_DAY, REASONS, restorePause, startPause, type Pause, type Reason } from '../lib/pause';
 import { symptomsFor, type Symptom } from '../lib/symptoms';
@@ -111,7 +112,8 @@ export function Ajustes({ aim, onGuide }: { aim: boolean; onGuide: () => void })
       const wasEmpty = (await db.logs.count()) === 0;
       await importBackup(backup);
       avisar(); // deshacer algo de antes ya no viene a cuento
-      updateCare((care) => imported(care, backup, wasEmpty, todayISO()));
+      const count = countCycles(await db.logs.toArray().catch(() => []), todayISO());
+      updateCare((care) => collected(imported(care, backup, wasEmpty, todayISO()), count));
       await Promise.all(['symptoms', 'logs', 'pauses'].map(refresh));
       setMsg(`Importados ${backup.logs.length} días.${activePause(await loadPauses()) ? ' Las estimaciones están en pausa.' : ''}`);
     } catch {

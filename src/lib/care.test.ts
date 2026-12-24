@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collected, copied, copyAge, imported, oldestSave, parseCare, postponed, remindCopy, shouldAsk, shown } from './care';
+import { collected, copied, copyAge, imported, met, oldestSave, parseCare, postponed, recounted, remindCopy, shouldAsk, shown } from './care';
 
 const TODAY = '2026-12-24';
 const at = (iso: string) => new Date(`${iso}T12:00`).getTime();
@@ -13,14 +13,32 @@ describe('cuidado de los datos', () => {
     for (const text of [null, '', '{mal', 'null', '7']) expect(parseCare(text)).toEqual({});
   });
 
-  it('recuerda cuántos panditos se conocen, sin bajar nunca ni perderse al hacer una copia', () => {
-    expect(parseCare('{"pandas":3}')).toEqual({ pandas: 3 });
+  it('recuerda cuántos panditos se conocen, sin perderlo al hacer una copia', () => {
+    for (const pandas of [0, 3]) expect(parseCare(`{"pandas":${pandas}}`)).toEqual({ pandas });
     for (const bad of ['"3"', '-1', '1.5', 'null']) expect(parseCare(`{"pandas":${bad}}`)).toEqual({});
-    const three = collected({ asked: TODAY }, 3);
-    expect(three).toEqual({ asked: TODAY, pandas: 3 });
+    expect(copied({ asked: TODAY, pandas: 3 }, TODAY, TODAY)).toEqual({ last: TODAY, asked: TODAY, pandas: 3 });
+    expect(copied({ pandas: 0 }, TODAY, TODAY).pandas).toBe(0);
+  });
+
+  it('la primera vez da por conocidos los que haya; después, uno pendiente sigue pendiente', () => {
+    expect(met({}, 5)).toEqual({ pandas: 5 });
+    expect(met({}, 0)).toEqual({ pandas: 0 });
+    const one = { pandas: 1 };
+    expect(met(one, 2)).toBe(one);
+  });
+
+  it('guardar, importar y borrar nunca bajan la cuenta', () => {
+    expect(collected({ asked: TODAY }, 3)).toEqual({ asked: TODAY, pandas: 3 });
+    const three = { pandas: 3 };
     expect(collected(three, 2)).toBe(three);
-    expect(collected({}, 0)).toEqual({});
-    expect(copied(three, TODAY, TODAY)).toEqual({ last: TODAY, asked: TODAY, pandas: 3 });
+  });
+
+  it('corregir deja la cuenta que resulta, aunque baje: la regla de verdad se anunciará', () => {
+    expect(recounted({ pandas: 2 }, 2, 1)).toEqual({ pandas: 1 });
+    expect(recounted({ pandas: 1 }, 1, 2)).toEqual({ pandas: 2 }); // corregir tampoco gana uno
+    expect(recounted({ pandas: 1 }, 2, 1)).toEqual({ pandas: 1 }); // el dudoso no se había dado por conocido
+    const waiting = { pandas: 1 };
+    expect(recounted(waiting, 2, 2)).toBe(waiting); // nada cambia: lo pendiente sigue pendiente
   });
 
   it('dice con palabras cuándo fue la última copia', () => {
@@ -71,7 +89,7 @@ describe('cuidado de los datos', () => {
   });
 
   it('una copia importada cuenta como última solo si trae datos y el dispositivo estaba vacío', () => {
-    const copy = { exportedAt: '2026-12-01T12:00:00Z', logs: [1] };
+    const copy = { exportedAt: new Date(at('2026-12-01')).toISOString(), logs: [1] }; // mediodía de aquí, en cualquier zona
     expect(imported({}, copy, true, TODAY).last).toBe('2026-12-01');
     expect(imported({}, copy, false, TODAY)).toEqual({});
     expect(imported({}, { ...copy, logs: [] }, true, TODAY)).toEqual({});

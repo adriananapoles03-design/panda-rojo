@@ -15,5 +15,6 @@ Parte de una evaluación de diseño de 31/40. Tres PR: el pandito te escucha, m�
 7. **La medicación, el motivo de la pausa y las notas** siguen sin salir del dispositivo salvo que se pida.
 8. **Con dolor alto y buen ánimo, el pandito consuela.** El ánimo manda, pero nunca se le ve contento con un dolor de 7 o más. Con ánimo «normal» está tranquilo, sea cual sea la energía.
 9. **Sin predicción, el día del ciclo se cuenta hasta el 45.** Después es más probable que falte una regla por anotar que un ciclo tan largo.
-10. **El pandito nuevo no se celebra en pausa ni si hay duda de que sea una regla.** En un embarazo, un sangrado puede ser una mala noticia. Está igualmente en Ciclos.
-11. **Cada pandito se enseña una vez en cada dispositivo.** Se apunta cuántos se conocen junto a los avisos de copia, fuera del diario y de la copia. Si una corrección quita un ciclo, el siguiente que se complete repite número y no se anuncia.
+10. **El pandito nuevo no se celebra si el ciclo que empieza o el que termina toca una pausa**, aunque ya haya acabado: tras un embarazo, un sangrado puede ser una mala noticia. Está igualmente en Ciclos. Si solo hay duda de que sea una regla, espera a que se resuelva.
+11. **Cada pandito se enseña una vez en cada dispositivo.** Se apunta cuántos se conocen junto a los avisos de copia, fuera del diario y de la copia. Borrar y deshacer no bajan esa cuenta; corregir sí, para que la regla de verdad anuncie el suyo. Uno pendiente, por una duda o por un aviso en la franja, sale en el siguiente guardado.
+12. **Con retraso, el titular es «Aún no ha llegado».** El día del ciclo va debajo y se deja de contar en el 45, como sin predicción.
