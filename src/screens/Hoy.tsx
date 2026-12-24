@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
 import { drafts, latestDraft, saving, setDraftFor } from '../borradores';
 import { getCare, makeCopy, protect, updateCare } from '../device';
@@ -90,6 +90,29 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     // Se rehace solo al cambiar de día o al recargar los registros.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, logs]);
+  const page = useRef<HTMLElement>(null);
+  /** Dónde estaba cada tarjeta justo antes de guardar. */
+  const before = useRef<Map<HTMLElement, DOMRect> | undefined>(undefined);
+  const blocks = () => [...page.current!.querySelectorAll<HTMLElement>(':scope > .card:not(.remind), :scope > .foot')];
+  const measure = () => {
+    before.current = new Map(blocks().map((b) => [b, b.getBoundingClientRect()]));
+  };
+  // Cada visita a un día empieza con su alto justo.
+  useLayoutEffect(() => {
+    before.current = undefined;
+    for (const b of blocks()) b.style.minHeight = '';
+  }, [date]);
+  // Al guardar, nada se mueve bajo el dedo: lo que mengua guarda su alto hasta la próxima visita, y lo que crece por
+  // encima de lo que se ve se compensa. La primera tarjeta no cuenta: lo que se toca empieza en el sangrado.
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = undefined;
+    if (!was) return;
+    const all = blocks();
+    for (const b of all) if (was.has(b)) b.style.minHeight = `${was.get(b)!.height}px`;
+    const first = all.slice(1).find((b) => (was.get(b)?.top ?? -1) >= 0);
+    if (first) scrollBy(0, first.getBoundingClientRect().top - was.get(first)!.top);
+  }, [logs]);
   /** La franja deja de hablar de lo que se guardó. */
   const hush = () => {
     clearTimeout(timer.current);
@@ -116,6 +139,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const dayBelow = !!info.cycleDay && (!!late || info.phase !== 'sin estimar');
   // Si no, ese renglón pregunta por el sangrado de hoy: al anotarlo, nada cambia de alto.
   const asks = info.open && date === today;
+  // Lo que más se consulta es la fecha; con retraso, en plena regla o si quizá sigue, manda el titular.
+  const dateFirst = pred && !late && note === undefined && info.phase !== 'menstrual' && !info.open;
   const painLabel = `El peor dolor ${date === today ? 'de hoy' : 'del día'}`;
   const mood = panditoMood(draft);
   // Con dolor o mal ánimo, ni al confirmar está contento.
@@ -141,9 +166,9 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const sleepText = typed !== undefined && parseSleep(typed) === draft.sleepHours ? typed : showSleep(draft.sleepHours);
   // También los ya guardados: uno quitado de la lista no desaparece de golpe al desmarcarlo.
   const chips = symptomsFor(symptoms, [...new Set([...(current?.symptoms ?? []), ...draft.symptoms].map((s) => s.id))]);
-  const usual = recentMedications(logs, today);
+  // Las dos cosas se deciden al abrir: al guardar, nada cambia de sitio.
+  const usual = useMemo(() => recentMedications(logs, today), [date]);
   const meds = typedMeds && joinTyped(typedMeds) === draft.medication ? typedMeds : splitTyped(draft.medication, usual);
-  // Se decide al abrir: al guardar, nada cambia de sitio.
   const [taps] = useState(() => !knowsTaps(logs));
   const picked = draft.flow === 'some' ? undefined : draft.flow;
   const dirty = !sameDraft(draft, toDraft(current));
@@ -261,6 +286,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     setDraftFor(date);
     hush();
     setTyped(undefined);
+    measure();
     await refresh('logs');
     // Quitar un día puede partir un ciclo en dos: eso no gana otro pandito.
     const now = countCycles(await db.logs.toArray().catch(() => []), today);
@@ -296,6 +322,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     try {
       const log = await saveLog(next);
       settle(log);
+      measure();
       await reloadLogs().catch(() => undefined);
       const all = await db.logs.toArray().catch(() => undefined);
       if (all) {
@@ -337,12 +364,14 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     });
 
   const adviceText = lateAdvice(view, today, date);
-  const advice = adviceText && <p class="card advice">{adviceText}</p>;
+  // Se decide al abrir el día: ni aparece ni desaparece al guardar, que movería todo lo de debajo.
+  const advised = useMemo(() => !!adviceText, [date]);
+  const advice = advised && <p class="card advice">{adviceText ?? 'Con lo que has anotado, este consejo ya no hace falta.'}</p>;
 
   const inWords = (options: Intl.DateTimeFormatOptions) => parseISO(date).toLocaleDateString('es', options);
 
   return (
-    <section class="screen">
+    <section ref={page} class="screen">
       <header class="screen__head">
         <div class="day">
           <p class="cap">
@@ -358,7 +387,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
         </div>
       </header>
 
-      <div class="card hero">
+      <div class={`card hero ${dateFirst ? 'hero--date' : ''}`}>
         <Pandito mood={mood} size={128} live />
         <div class="hero__text">
           <p class="phase">{view.rest === 'paused' ? 'Sin estimaciones por ahora' : ask ? '¿Recuerdas tu última regla?' : view.cycles.length ? dayTitle(info, !!late) : 'Empezamos cuando quieras'}</p>
@@ -380,9 +409,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           ) : pred ? (
             <p class="muted">
               {due ? 'Puede llegar estos días' : 'Próxima regla'}
-              <br />
               <strong>{due ?? <><span class="nowrap">{shortDate(pred.from)} –</span> <span class="nowrap">{shortDate(pred.to)}</span></>}</strong>
-              <br />
               {pred.wide ? 'Tus ciclos varían mucho; aún no puedo afinar.' : basisText(pred)}
             </p>
           ) : (
@@ -412,8 +439,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
         ) : (view.rest !== 'paused' || date === today) && (
           <div class="hero__row hero__links">
             {view.rest !== 'paused' && <button class="link" onClick={onGuide}>¿Cómo lo calculo?</button>}
-            {date === today && (advice || view.rest === 'paused') && (
-              <button class="link" onClick={onPause}>{advice ? 'Ahora no estimar' : 'Cambiar en Ajustes'}</button>
+            {date === today && (adviceText || view.rest === 'paused') && (
+              <button class="link" onClick={onPause}>{adviceText ? 'Ahora no estimar' : 'Cambiar en Ajustes'}</button>
             )}
           </div>
         )}
@@ -618,19 +645,21 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             </div>
           )}
 
-          {!future && !fix && isBleeding(current) && (
-            <button class="btn btn--ghost delete" onClick={openFix}>
-              {cycleOf(date, view) ? 'Corregir esta regla' : '¿Es tu regla?'}
-            </button>
-          )}
-          {current && (
-            <button
-              class={`btn btn--ghost delete delete--day ${asking === date ? 'is-asking' : ''}`}
-              onClick={() => confirm(date) && remove(`Borrado el ${shortDate(date)}.`, dirty ? draft : undefined)}
-            >
-              {asking === date ? '¿Borrar todo lo de este día?' : 'Borrar este día'}
-            </button>
-          )}
+          <div class="foot">
+            {!future && !fix && isBleeding(current) && (
+              <button class="btn btn--ghost delete" onClick={openFix}>
+                {cycleOf(date, view) ? 'Corregir esta regla' : '¿Es tu regla?'}
+              </button>
+            )}
+            {current && (
+              <button
+                class={`btn btn--ghost delete delete--day ${asking === date ? 'is-asking' : ''}`}
+                onClick={() => confirm(date) && remove(`Borrado el ${shortDate(date)}.`, dirty ? draft : undefined)}
+              >
+                {asking === date ? '¿Borrar todo lo de este día?' : 'Borrar este día'}
+              </button>
+            )}
+          </div>
 
           <div
             ref={bar}

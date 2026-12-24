@@ -42,8 +42,9 @@ typography:
     letterSpacing: "-0.2px"
   phase:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "1.125rem"
+    fontSize: "1.125rem" # 1rem si la tarjeta da la fecha de la próxima regla, que toma este tamaño
     fontWeight: 650
+    lineHeight: "1.375rem"
   heading:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
     fontSize: "1rem"
@@ -184,7 +185,9 @@ Todo redondeado, y más cuanto más grande: celda 10px, control 12px, botón 14p
 - **Borradores de otros días:** «Sin guardar: 19 dic y 2 más» en la cabecera, junto al nombre de la app: se ve al abrir y no baja el sangrado. La fecha es el enlace. Si no cabe, salta de línea.
 - **Días pasados:** la fase sale del ciclo de ese día y, si ya terminó, de lo que duró de verdad. En vez de la próxima menstruación, la tarjeta cuenta cuánto duró ese ciclo. Fuera de 21 a 35 días solo se nombra la menstruación, también en el ciclo actual si esa es su duración típica: estimar la ovulación sería falsa precisión.
 - **Días de menstruación:** del inicio al último sangrado leve o mayor, con sus huecos. Lo que vuelve en los días 8 a 10 conserva su color, pero no es de la regla: Hoy dice «Sangrado fuera de la regla», en `muted`, sin alarma. El manchado se ve en su color, pero no abre ciclo ni la alarga. Hoy, calendario y Ciclos usan la misma cuenta.
-- **Fases:** todas llevan «estimada» menos la menstrual, que es lo único anotado. Sin fase que decir, el titular es «Día 12 del ciclo», no «Fase sin estimar».
+- **Fases:** todas llevan «estimada» menos la menstrual, que es lo único anotado. Hasta el día 7, si desde el último sangrado no se ha dicho nada del sangrado, no se nombra ninguna: el titular es «Día 2 del ciclo» y debajo, solo hoy, «¿Sigue hoy tu regla?», en el renglón que luego dice el día. Sin fase que decir, el titular es «Día 12 del ciclo», no «Fase sin estimar».
+- **La fecha manda:** cuando la tarjeta da la próxima regla, la fecha va a 18px y la fase a 16px. Con retraso, durante la regla, si quizá sigue y en días pasados, al revés: manda el titular. Los dos renglones miden lo mismo con cualquiera de los dos tamaños.
+- **Al guardar, nada se mueve bajo el dedo:** en Hoy, una tarjeta que mengua conserva su alto hasta la próxima visita al día, y si algo crece por encima de lo primero que se ve, la página se desplaza lo mismo. El consejo y las píldoras de medicación se deciden al abrir el día: el consejo que ya no hace falta lo dice en su sitio. Solo una duda o una corrección nueva, bajo el sangrado, baja lo que tiene debajo si el sangrado está a la vista.
 - **Próxima regla:** el rango y «Según tus últimos N ciclos», sin niveles de confianza. Dentro de esas fechas, «Puede llegar estos días» y «hasta el N», también en el calendario; al mirar otro día, el rango de siempre. Si el margen pasa de 7 días a cada lado, lo dice («Tus ciclos varían mucho; aún no puedo afinar») y el calendario no marca nada. Sin ningún ciclo con que estimar, Hoy y el calendario dicen qué falta: «Con tu próxima regla sabré cuánto dura tu ciclo y podré estimar fechas». Pasado el día 45, dejan de contar días y lo dicen sin culpar.
 - **Retraso:** solo al pasar el final del margen. El titular es «Aún no ha llegado», con «Día 40 del ciclo» debajo hasta el 45. «La esperaba entre el…» sustituye a la predicción, en su sitio y en seminegrita. El consejo va en su propia tarjeta, justo después del sangrado, y sale también desde 45 días tras la última regla anotada aunque no haya predicción (con ciclos más largos por costumbre, cuando pasa su margen), con «Ahora no estimar» arriba. Nunca en rojo. El calendario deja de marcarla y lo explica en una línea.
 - **Ventana fértil:** solo en el ciclo actual, en Hoy y en el calendario. En ciclos terminados ya no orienta ninguna decisión, llenaría de verde los meses pasados y parecería un dato comprobado. Siempre que se ve, justo bajo la etiqueta o bajo la leyenda va, a 14px y en `ink`, que es una estimación por calendario y no sirve para evitar un embarazo.
