@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { overview, type DayLog } from './cycle';
+import { addDays } from './dates';
+import { buildReport, monthsBefore } from './report';
+
+const day = (date: string, extra: Partial<DayLog> = {}): DayLog => ({ date, flow: 'none', symptoms: [], updatedAt: 0, ...extra });
+const bleed = (start: string, flows: DayLog['flow'][]) => flows.map((flow, i) => day(addDays(start, i), { flow }));
+const REGLA: DayLog['flow'][] = ['light', 'heavy', 'heavy', 'medium', 'light'];
+
+const logs = [
+  ...['2026-01-05', '2026-02-02', '2026-03-02', '2026-03-31'].flatMap((s) => bleed(s, REGLA)),
+  day('2026-02-20', { flow: 'spotting', pain: 8 }),
+  day('2026-03-10', { flow: 'none', pain: 2, symptoms: [{ id: 's-1', severity: 3 }], medication: ['Ibuprofeno'], notes: 'privado' }),
+  day('2026-04-08', { symptoms: [{ id: 's-1', severity: 1 }, { id: 's-2', severity: 2 }], medication: ['ibuprofeno', 'Hierro'] }),
+];
+const today = '2026-04-10';
+const report = (months?: number, all = logs, pauses = [] as { from: string; to?: string }[]) => buildReport(all, overview(all, pauses, today), today, months);
+
+describe('informe', () => {
+  it('por ciclo da inicio, duración, días de regla, abundantes, peor dolor y sangrados fuera de la regla', () => {
+    expect(report().cycles).toEqual([
+      { start: '2026-01-05', length: 28, days: 5, heavy: 2, pain: undefined, other: 0, counts: true, fixed: false, unnoted: false },
+      { start: '2026-02-02', length: 28, days: 5, heavy: 2, pain: 8, other: 1, counts: true, fixed: false, unnoted: false },
+      { start: '2026-03-02', length: 29, days: 5, heavy: 2, pain: 2, other: 0, counts: true, fixed: false, unnoted: false },
+      { start: '2026-03-31', length: undefined, days: 5, heavy: 2, pain: undefined, other: 0, counts: true, fixed: false, unnoted: false },
+    ]);
+    expect(report().other).toEqual([{ date: '2026-02-20', flow: 'spotting' }]);
+  });
+
+  it('el periodo elegido manda en todo: ciclos que empiezan en él, días, síntomas y notas', () => {
+    const short = report(1);
+    expect(short).toMatchObject({ from: '2026-03-10', to: today, days: 7, span: 32, other: [] });
+    expect(short.cycles.map((c) => c.start)).toEqual(['2026-03-31']);
+    expect(short.summary).toBeNull();
+    expect(report().from).toBe('2026-01-05');
+    expect(report().summary).toEqual({ n: 3, mean: 28, min: 28, max: 29 });
+  });
+
+  it('cuenta síntomas con su intensidad y medicación sin distinguir mayúsculas', () => {
+    expect(report().symptoms).toEqual([{ id: 's-1', days: 2, levels: [1, 0, 1] }, { id: 's-2', days: 1, levels: [0, 1, 0] }]);
+    expect(report().medication).toEqual([{ name: 'ibuprofeno', days: 2 }, { name: 'Hierro', days: 1 }]);
+    expect(report().notes).toEqual([{ date: '2026-03-10', text: 'privado' }]);
+  });
+
+  it('respeta lo corregido y las pausas', () => {
+    const fixed = logs.map((l) => (l.date === '2026-03-02' ? { ...l, period: false } : l));
+    expect(report(undefined, fixed).cycles.map((c) => c.start)).toEqual(['2026-01-05', '2026-02-02', '2026-03-31']);
+    expect(report(undefined, fixed).other).toHaveLength(6);
+    expect(report(undefined, logs, [{ from: '2026-02-10', to: '2026-02-12' }]).cycles[1].counts).toBe(false);
+  });
+
+  it('el manchado pegado a la regla va aparte: no parece un sangrado entre reglas', () => {
+    const spots = ['2026-02-01', '2026-01-31', '2026-02-07', '2026-02-15'].map((d) => day(d, { flow: 'spotting' }));
+    const r = report(undefined, [...logs, ...spots]);
+    expect(r.other.map((o) => o.date)).toEqual(['2026-02-15', '2026-02-20']);
+    expect(r.edge).toBe(3);
+    expect(r.cycles.map((c) => c.other)).toEqual([0, 2, 0, 0]);
+  });
+
+  it('no cuenta días futuros y sin datos no falla', () => {
+    expect(report(undefined, [...logs, day('2026-05-01', { flow: 'heavy' })]).days).toBe(logs.length);
+    expect(report(undefined, [])).toMatchObject({ from: today, cycles: [], days: 0, span: 1, summary: null });
+  });
+});
+
+describe('monthsBefore', () => {
+  it('no se pasa al mes siguiente cuando el día no existe', () => {
+    expect(monthsBefore('2026-05-31', 3)).toBe('2026-02-28');
+    expect(monthsBefore('2026-01-15', 12)).toBe('2025-01-15');
+  });
+});

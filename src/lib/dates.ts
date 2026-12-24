@@ -26,4 +26,11 @@ export function diffDays(a: string, b: string): number {
   return Math.round((utc(b) - utc(a)) / 86_400_000);
 }
 
+export const isISODate = (s: unknown): s is string =>
+  typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(parseISO(s)) === s; // el 31 de febrero no existe
+
+/** Fecha corta en español: «26 dic», o «26 dic 2026» con el año. */
+export const shortDate = (iso: string, year?: boolean) =>
+  parseISO(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: year ? 'numeric' : undefined });
+
 export const todayISO = (): string => toISO(new Date());

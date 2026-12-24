@@ -1,21 +1,31 @@
+import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { db, saveLog } from '../db';
-import { arrowKeys, useAsync } from '../hooks';
+import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
+import { getCare, makeCopy, protect, updateCare } from '../device';
+import { arrowKeys, refresh, useAsync, useConfirm } from '../hooks';
+import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
+import { Corregir } from '../components/Corregir';
 import { Carita, FEELINGS, Pandito, type Mood } from '../components/Pandito';
 import {
+  basisText,
+  cycleOf,
+  fixNote,
+  isBleeding,
+  lateNote,
+  overview,
   pastNote,
-  periodStarts,
-  phaseOn,
-  plural,
-  predictNext,
-  untilToday,
+  phaseName,
+  waitText,
   type DayLog,
   type Flow,
   type SymptomEntry,
 } from '../lib/cycle';
-import { parseISO, todayISO } from '../lib/dates';
-import { keepDraft, parseDrafts, pendingDrafts, sameDraft, toDraft, withDraft, type Draft } from '../lib/drafts';
+import { copyAge, postponed, remindCopy, shown } from '../lib/care';
+import { parseISO, shortDate, todayISO } from '../lib/dates';
+import { draftToLog, keepDraft, mergeDraft, parseDrafts, pendingDrafts, sameDraft, toDraft, withDraft, type Draft } from '../lib/drafts';
 import { parseSleep, showSleep, stepSleep, toggle } from '../lib/fields';
+import { hasMedication, recentMedications, toggleMedication } from '../lib/medication';
+import type { Pause } from '../lib/pause';
 import { zeroEdge } from '../lib/slider';
 import { symptomsFor, type Symptom } from '../lib/symptoms';
 
@@ -69,21 +79,25 @@ export function moodFromEnergy(energy?: number): Mood {
   return 'calm';
 }
 
-/** Texto corto de fecha en español, por ejemplo "26 dic". */
-export const shortDate = (iso: string) =>
-  parseISO(iso).toLocaleDateString('es', { day: 'numeric', month: 'short' });
-
 interface Props {
   date: string;
   today: string;
   onDate: (d: string) => void;
+  onGuide: () => void;
+  onPause: () => void;
 }
 
-export function Hoy({ date, today, onDate }: Props) {
+export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
   const [logs, reloadLogs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
+  const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
-  const [status, setStatus] = useState<'idle' | 'saved' | 'leaving' | 'error'>('idle');
+  const [status, setStatus] = useState<'idle' | 'saved'>('idle');
+  const [error, setError] = useState('');
+  const notice = useAviso();
   const timer = useRef<number | undefined>(undefined);
+  const bar = useRef<HTMLDivElement>(null);
+  const [asking, confirm] = useConfirm();
+  const removing = useRef(false);
   // Lo tecleado en las horas de sueño hasta salir del campo: «7,» vale 7, pero aún se está escribiendo.
   const [typed, setTyped] = useState<string>();
   const painBefore = useRef<number | undefined>(undefined);
@@ -100,28 +114,83 @@ export function Hoy({ date, today, onDate }: Props) {
     return () => clearTimeout(timer.current);
   }, [date]);
 
-  const past = untilToday(logs, today);
-  const starts = periodStarts(past);
-  const pred = predictNext(starts);
-  const info = phaseOn(date, past, starts, pred);
+  const view = overview(logs, pauses, today);
+  const { pred } = view;
+  const info = view.day(date);
   // En un día pasado la próxima menstruación no viene a cuento.
-  const note = pred && date < today ? pastNote(info) : undefined;
+  const note = date < today && (pred || info.length) ? pastNote(info) : undefined;
   const future = date > today;
+  const [fixing, setFixing] = useState(''); // el día de la hoja abierta: no cambia aunque pase la medianoche
+  const fix = future ? null : fixNote(current, view);
+  // La estimación caducó: también al mirar un día futuro.
+  const late = pred && info.late && today > pred.to;
+  const painLabel = `El peor dolor ${date === today ? 'de hoy' : 'del día'}`;
   const mood = moodFromEnergy(draft.energy);
   const sleepText = typed !== undefined && parseSleep(typed) === draft.sleepHours ? typed : showSleep(draft.sleepHours);
   // También los ya guardados: uno quitado de la lista no desaparece de golpe al desmarcarlo.
   const chips = symptomsFor(symptoms, [...new Set([...(current?.symptoms ?? []), ...draft.symptoms].map((s) => s.id))]);
+  const usual = recentMedications(logs, today);
   const dirty = !sameDraft(draft, toDraft(current));
 
   const pending = pendingDrafts(drafts, logs, today).filter((d) => d !== date);
   const last = pending[pending.length - 1];
 
+  // Va en la cabecera, junto al nombre de la app: siempre a la vista al abrir y sin bajar el sangrado.
+  useLayoutEffect(() => {
+    render(
+      last && (
+        <p class="pending">
+          Sin guardar:{' '}
+          <button class="link" aria-label={`Abrir el ${shortDate(last)}, sin guardar`} onClick={() => onDate(last)}>
+            {shortDate(last)}{pending.length > 1 && ` y ${pending.length - 1} más`}
+          </button>
+        </p>
+      ),
+      document.getElementById('pending')!,
+    );
+  });
+  useLayoutEffect(() => () => render(null, document.getElementById('pending')!), []);
+
+  /** Cuando el control tocado desaparece, el foco sigue en la franja. */
+  const focusBar = () => bar.current?.focus({ preventScroll: true });
+
+  const lastCopy = getCare().last ? `Tu última copia es de ${copyAge(getCare().last, today)}` : 'Aún no tienes ninguna copia';
+  const [, repaint] = useState({});
+  // Va al final: solo cuenta como visto si se llega hasta él y no lo tapan la franja ni las pestañas.
+  const [copyMsg, setCopyMsg] = useState('');
+  const reminder = useRef<HTMLDivElement>(null);
+  const remind = date === today && (!!copyMsg || remindCopy(getCare(), logs, today));
+  useEffect(() => {
+    if (!remind || !reminder.current || !bar.current) return;
+    const covered = Math.ceil(innerHeight - bar.current.getBoundingClientRect().top);
+    const seen = new IntersectionObserver(([e]) => e.isIntersecting && updateCare((care) => shown(care, today)), {
+      threshold: 0.5,
+      rootMargin: `0px 0px -${covered}px`,
+    });
+    seen.observe(reminder.current);
+    return () => seen.disconnect();
+  }, [remind, today]);
+  // Quien solo anota el sangrado no baja hasta él: también se ofrece en la franja, solo al abrir y hasta que
+  // haya algo más que decir allí. Así nunca aparece bajo un dedo que iba a otro botón.
+  const used = useRef(false);
+  used.current ||= dirty || !!notice;
+  const offer = remind && !copyMsg && !used.current;
+  useEffect(() => {
+    if (offer) updateCare((care) => shown(care, today));
+  }, [offer, today]);
+
+  /** El dedo se apoyó en un botón y, al levantarlo, hay otro en su sitio: ese toque no cuenta. */
+  const pressed = useRef<Element | null>(null);
+  const buttonOf = (e: Event) => (e.target as Element).closest('button');
+
   const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     const next = { ...(drafts.get(date) ?? draft), [key]: value };
     setDraftFor(date, !saving.includes(date) && sameDraft(next, toDraft(current)) ? undefined : next);
     setDraft(next);
+    retirarTexto();
     clearTimeout(timer.current);
     setStatus('idle');
+    setError('');
   };
 
   const cycleSymptom = (id: string) => {
@@ -134,47 +203,98 @@ export function Hoy({ date, today, onDate }: Props) {
     setField('symptoms', next);
   };
 
+  /** Recupera un borrador sin perder lo anotado desde entonces, que partía de `from`. */
+  const recover = (saved: Draft, from: Draft, log?: DayLog) => {
+    const merged = mergeDraft(saved, drafts.get(date) ?? from, from);
+    setDraftFor(date, sameDraft(merged, toDraft(log)) ? undefined : merged);
+    return refresh('logs');
+  };
+
+  const discard = () => {
+    setDraftFor(date);
+    setDraft(toDraft(current));
+    setTyped(undefined);
+    setStatus('idle');
+    setError('');
+    // Lo borrado importa más que lo anotado después: su aviso sigue, con el tiempo a cero.
+    if (notice?.undo && notice.tag === `borrado ${date}`) return avisar({ ...notice });
+    avisar({ text: `Cambios del ${shortDate(date)} descartados.`, tag: `cambios ${date}`, undo: () => recover(draft, toDraft(current), current) });
+  };
+
+  /** Borra el día. Deshacer devuelve el registro exacto, los cambios sin guardar que tuviera y lo anotado después. */
+  const remove = async (text: string, unsaved?: Draft) => {
+    if (removing.current) return;
+    removing.current = true;
+    let before: DayLog | undefined;
+    try {
+      before = await deleteLog(date);
+    } catch {
+      return setError('No se pudo borrar. Todo sigue como estaba.');
+    } finally {
+      removing.current = false;
+    }
+    // Ya lo había borrado otra copia abierta de la app: basta con ponerse al día.
+    if (!before) return refresh('logs');
+    const log = before;
+    setDraftFor(date);
+    setTyped(undefined);
+    await refresh('logs');
+    avisar({
+      text,
+      tag: `borrado ${date}`,
+      undo: async () => {
+        if (await restoreLog(log)) return recover(unsaved ?? toDraft(log), toDraft(undefined), log);
+        await refresh('logs');
+        return `El ${shortDate(date)} ya tiene algo nuevo guardado y lo he dejado como está.`;
+      },
+    });
+  };
+
   const save = async () => {
-    const medication = draft.medication
-      .split(',')
-      .map((m) => m.trim())
-      .filter(Boolean);
+    const next = draftToLog(date, draft);
     clearTimeout(timer.current);
+    if (!next) {
+      if (current) return remove(`El ${shortDate(date)} quedó vacío y lo he quitado.`);
+      setDraftFor(date);
+      setDraft(toDraft(undefined));
+      focusBar();
+      return avisar({ text: 'Aún no hay nada que guardar.' });
+    }
     // Si algo cambia mientras se guarda, ese cambio sigue pendiente.
     const settle = (log?: DayLog) => setDraftFor(date, keepDraft(drafts.get(date), draft, log));
     saving.push(date);
     try {
-      const log = await saveLog({
-        date,
-        flow: draft.flow,
-        pain: draft.pain,
-        energy: draft.energy,
-        mood: draft.mood,
-        sleepHours: draft.sleepHours,
-        symptoms: draft.symptoms,
-        medication: medication.length ? medication : undefined,
-        notes: draft.notes.trim() || undefined,
-      });
+      const log = await saveLog(next);
       settle(log);
       await reloadLogs().catch(() => undefined);
       settle(log);
     } catch {
-      setStatus('error');
-      return;
+      return setError('No se pudo guardar. Tus cambios siguen aquí: prueba otra vez.');
     } finally {
       saving.splice(saving.indexOf(date), 1);
     }
+    // Guardado lo nuevo, deshacer lo de antes ya no viene a cuento.
+    retirarAviso(`borrado ${date}`);
+    retirarAviso(`cambios ${date}`);
+    setError('');
+    protect();
     if (drafts.has(date)) return setStatus('idle');
+    // Guardar desaparece: el foco se queda en la barra.
+    if (bar.current?.contains(document.activeElement)) focusBar();
     setStatus('saved');
     navigator.vibrate?.(12);
-    timer.current = window.setTimeout(() => {
-      // Al final de la página la barra ya está en su sitio: no hace falta retirarla.
-      const atEnd = innerHeight + scrollY > document.documentElement.scrollHeight - 80;
-      if (atEnd) return setStatus('idle');
-      setStatus('leaving');
-      timer.current = window.setTimeout(() => setStatus('idle'), 200);
-    }, 1800);
+    timer.current = window.setTimeout(() => setStatus('idle'), 1800);
   };
+
+  // Va tras el sangrado, que es lo que más se toca, o tras la tarjeta si ese día no se anota.
+  /** Lo que quedó dicho se ve al cerrar la hoja, aunque la franja lo tapara. */
+  const showFix = () =>
+    document.querySelector('.fix')?.scrollIntoView({
+      block: 'nearest',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+
+  const advice = late && <p class="card advice">{lateNote(pred, today)}</p>;
 
   const dateTitle = parseISO(date).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -187,23 +307,23 @@ export function Hoy({ date, today, onDate }: Props) {
         )}
       </header>
 
-      {last && (
-        <p class="pending">
-          Dejaste el {shortDate(last)}{pending.length > 1 && ` y ${pending.length - 1} más`} sin guardar
-          <button class="link" aria-label={`Abrir el ${shortDate(last)}`} onClick={() => onDate(last)}>Abrir</button>
-        </p>
-      )}
-
       <div class="card hero">
         <Pandito mood={mood} size={128} />
         <div class="hero__text">
-          <p class="phase">
-            {info.phase === 'sin estimar' ? 'Fase sin estimar' : `Fase ${info.phase}`}
-          </p>
-          {info.cycleDay && <p class="muted">Día {info.cycleDay} del ciclo</p>}
-          {info.fertile && <p class="pill pill--fertile">Ventana fértil estimada</p>}
-          {info.late && !future && <p class="pill pill--late">Retraso posible: el periodo no llegó en la fecha estimada</p>}
-          {note !== undefined ? (
+          <p class="phase">{view.rest === 'paused' ? 'Sin estimaciones por ahora' : phaseName(info.phase)}</p>
+          {(info.cycleDay || info.outside) && (
+            <p class="muted">
+              {info.cycleDay && `Día ${info.cycleDay} del ciclo`}
+              {info.cycleDay && info.outside && <br />}
+              {info.outside && 'Sangrado fuera de la regla'}
+            </p>
+          )}
+          {late ? (
+            <p class="hero__late">
+              La esperaba entre el {pred.from.slice(0, 7) === pred.to.slice(0, 7) ? parseISO(pred.from).getDate() : shortDate(pred.from)} y el{' '}
+              {shortDate(pred.to)}.
+            </p>
+          ) : note !== undefined ? (
             note && <p class="muted">{note}</p>
           ) : pred ? (
             <p class="muted">
@@ -211,15 +331,21 @@ export function Hoy({ date, today, onDate }: Props) {
               <br />
               <strong class="nowrap">{shortDate(pred.from)} – {shortDate(pred.to)}</strong>
               <br />
-              Confianza {pred.confidence} · <span class="nowrap">{plural(pred.cyclesUsed, 'ciclo')}</span>
+              {pred.wide ? 'Tus ciclos varían mucho; aún no puedo afinar.' : basisText(pred)}
             </p>
           ) : (
-            <p class="muted">
-              {starts.length
-                ? 'Primer periodo anotado. Con el siguiente podré estimar fechas.'
-                : 'Anota el sangrado de cada día. Con dos periodos podré estimar el siguiente.'}
-            </p>
+            <p class="muted">{waitText(view)}</p>
           )}
+        </div>
+        {info.fertile && (
+          <div class="hero__row">
+            <p class="pill pill--fertile">Ventana fértil estimada</p>
+            <p class="warn">Es una estimación por calendario: no sirve para evitar un embarazo.</p>
+          </div>
+        )}
+        <div class="hero__row hero__links">
+          <button class="link" onClick={onGuide}>¿Cómo lo calculo?</button>
+          {date === today && <button class="link" onClick={onPause}>{view.rest === 'paused' ? 'Cambiar en Ajustes' : 'Ahora no estimar'}</button>}
         </div>
       </div>
 
@@ -230,11 +356,12 @@ export function Hoy({ date, today, onDate }: Props) {
             : 'Este día aún no ha llegado. Cuando llegue, aquí podrás anotar cómo te sientes.'}
         </p>
       )}
+      {future && !current && advice}
 
       {(!future || current) && (
         <>
           <div class="card">
-            <h2 class="h2">Sangrado</h2>
+            <h2 class="h2">Sangrado{!draft.flow && <span class="unset"> · sin anotar</span>}</h2>
             <div class="segmented" role="radiogroup" aria-label="Sangrado" onKeyDown={arrowKeys}>
               {FLOWS.map((f) => (
                 <button
@@ -242,21 +369,29 @@ export function Hoy({ date, today, onDate }: Props) {
                   class={`seg ${draft.flow === f.value ? `is-on flow--${f.value}` : ''}`}
                   role="radio"
                   aria-checked={draft.flow === f.value}
-                  tabIndex={draft.flow === f.value ? 0 : -1}
-                  onClick={() => setField('flow', f.value)}
+                  tabIndex={f.value === (draft.flow ?? 'none') ? 0 : -1}
+                  onClick={() => setField('flow', toggle(draft.flow, f.value))}
                 >
                   {f.label}
                 </button>
               ))}
             </div>
+            {fix && (
+              <p class="fix">
+                <span>{fix.text}</span>
+                <button class="link" onClick={() => setFixing(date)}>{fix.action}</button>
+              </p>
+            )}
           </div>
+
+          {advice}
 
           <div class="card">
             <div class="field">
               <span class="field__head">
-                {draft.pain === undefined ? 'Dolor · sin anotar' : (
+                {draft.pain === undefined ? `${painLabel} · sin anotar` : (
                   <>
-                    <span>Dolor <strong>{draft.pain}</strong>/10</span>
+                    <span>{painLabel}: <strong>{draft.pain}</strong>/10</span>
                     <button
                       class="link"
                       aria-label="Quitar el dolor anotado"
@@ -274,7 +409,7 @@ export function Hoy({ date, today, onDate }: Props) {
               <input
                 type="range"
                 class={draft.pain === undefined ? 'is-unset' : ''}
-                aria-label="Dolor"
+                aria-label={painLabel}
                 aria-valuetext={draft.pain === undefined ? 'sin anotar' : `${draft.pain} de 10`}
                 min="0"
                 max="10"
@@ -300,25 +435,27 @@ export function Hoy({ date, today, onDate }: Props) {
             <Scale label="Ánimo" faces value={draft.mood} onPick={(v) => setField('mood', toggle(draft.mood, v))} />
             <div class="field field--row">
               <label for="sleep">Horas de sueño</label>
-              <button class="step" aria-label="Media hora menos" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, -1))}>−</button>
-              <input
-                id="sleep"
-                class="num"
-                type="text"
-                inputMode="decimal"
-                autocomplete="off"
-                value={sleepText}
-                onInput={(e) => {
-                  const text = e.currentTarget.value;
-                  const hours = parseSleep(text);
-                  // Lo que no vale se ignora: queda lo último válido.
-                  if (hours === null) return void (e.currentTarget.value = sleepText);
-                  setTyped(text);
-                  setField('sleepHours', hours);
-                }}
-                onBlur={() => setTyped(undefined)}
-              />
-              <button class="step" aria-label="Media hora más" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, 1))}>+</button>
+              <div class="steps">
+                <button class="step" aria-label="Media hora menos" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, -1))}>−</button>
+                <input
+                  id="sleep"
+                  class="num"
+                  type="text"
+                  inputMode="decimal"
+                  autocomplete="off"
+                  value={sleepText}
+                  onInput={(e) => {
+                    const text = e.currentTarget.value;
+                    const hours = parseSleep(text);
+                    // Lo que no vale se ignora: queda lo último válido.
+                    if (hours === null) return void (e.currentTarget.value = sleepText);
+                    setTyped(text);
+                    setField('sleepHours', hours);
+                  }}
+                  onBlur={() => setTyped(undefined)}
+                />
+                <button class="step" aria-label="Media hora más" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, 1))}>+</button>
+              </div>
             </div>
           </div>
 
@@ -353,16 +490,29 @@ export function Hoy({ date, today, onDate }: Props) {
           </div>
 
           <div class="card">
-            <label class="field">
-              <span>Medicación (separada por comas)</span>
+            <div class="field">
+              <label for="medication">Medicación (separada por comas)</label>
+              {usual.length > 0 && (
+                <div class="chips" role="group" aria-label="Las que más usas">
+                  {usual.map((m) => {
+                    const on = hasMedication(draft.medication, m);
+                    return (
+                      <button key={m} class={`chip ${on ? 'is-on' : ''}`} aria-pressed={on} onClick={() => setField('medication', toggleMedication(draft.medication, m))}>
+                        {m}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <input
+                id="medication"
                 type="text"
                 value={draft.medication}
-                placeholder="ibuprofeno, anticonceptivo"
+                placeholder={usual.length ? 'Escribe otra' : 'Escribe el nombre'}
                 maxLength={120}
                 onInput={(e) => setField('medication', (e.target as HTMLInputElement).value)}
               />
-            </label>
+            </div>
             <label class="field">
               <span>Nota</span>
               <textarea
@@ -374,19 +524,79 @@ export function Hoy({ date, today, onDate }: Props) {
             </label>
           </div>
 
-          <div class={`savebar ${dirty || status !== 'idle' ? 'is-floating' : ''} ${status === 'leaving' ? 'is-leaving' : ''}`}>
-            {status === 'error' && <p class="savebar__error" role="alert">No se pudo guardar. Tus cambios siguen aquí: prueba otra vez.</p>}
-            {status === 'saved' || status === 'leaving' ? (
-              <div class="btn savebar__done" role="status">
-                <Pandito mood="happy" size={38} label="" />
-                Guardado
-              </div>
-            ) : (
-              <button class="btn btn--primary" onClick={save}>Guardar día</button>
+          {remind && (
+            <div ref={reminder} class="card remind">
+              <p role="status">
+                {copyMsg ||
+                  `${lastCopy}. El archivo lleva datos de salud sin cifrar.`}
+              </p>
+              {!copyMsg && (
+                <div class="remind__row">
+                  <button class="btn btn--ghost" onClick={() => { updateCare((care) => postponed(care, today)); repaint({}); focusBar(); }}>Ahora no</button>
+                  <button class="btn" onClick={async () => { const said = await makeCopy(); if (said) { setCopyMsg(said); focusBar(); } }}>Hacer copia</button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {!future && !fix && isBleeding(current) && (
+            <button class="btn btn--ghost delete" onClick={() => setFixing(date)}>
+              {cycleOf(date, view) ? 'Corregir esta regla' : '¿Es tu regla?'}
+            </button>
+          )}
+          {current && (
+            <button
+              class={`btn btn--ghost delete ${asking === date ? 'is-asking' : ''}`}
+              onClick={() => confirm(date) && remove(`Borrado el ${shortDate(date)}.`, dirty ? draft : undefined)}
+            >
+              {asking === date ? '¿Borrar todo lo de este día?' : 'Borrar este día'}
+            </button>
+          )}
+
+          <div
+            ref={bar}
+            class="savebar"
+            tabIndex={-1}
+            onPointerDownCapture={(e) => (pressed.current = buttonOf(e))}
+            onClickCapture={(e) => e.detail > 0 && buttonOf(e) !== pressed.current && e.stopPropagation()}
+          >
+            {error && <p class="savebar__error" role="alert">{error}</p>}
+            <div class="savebar__row">
+              <Aviso day={date} busy={dirty} />
+              {dirty && (
+                <>
+                  <button key="discard" class="btn" onClick={discard}>Descartar</button>
+                  <button key="save" class="btn btn--primary" onClick={save}>Guardar</button>
+                </>
+              )}
+              {offer && (
+                <>
+                  <button
+                    key="copy"
+                    class="btn btn--ghost savebar__copy"
+                    onClick={async () => { const said = await makeCopy(); if (said) { avisar({ text: said }); focusBar(); } }}
+                  >
+                    Hacer copia
+                  </button>
+                  <span class="savebar__note">{lastCopy}.</span>
+                </>
+              )}
+            </div>
+            {!dirty && !notice && !offer && (
+              status === 'saved' ? (
+                <div class="savebar__done" role="status">
+                  <Pandito mood="happy" size={38} label="" />
+                  Guardado
+                </div>
+              ) : (
+                <p class="savebar__idle">{current ? 'Todo guardado.' : 'Anota solo lo que quieras.'}</p>
+              )
             )}
           </div>
         </>
       )}
+      {future && !current && <Aviso />}
+      {fixing && <Corregir key={fixing} date={fixing} logs={logs} view={view} back=".fix .link" onClose={() => { setFixing(''); showFix(); }} />}
     </section>
   );
 }

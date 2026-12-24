@@ -30,6 +30,19 @@ describe('syncOnce', () => {
     await db.delete();
   });
 
+  it('sube «sin anotar» con su marca, y al bajarlo sigue sin anotar', async () => {
+    const db = createDb('sync-unset');
+    const other = createDb('sync-unset-b');
+    const remote = memoryRemote();
+    await saveLog({ date: '2026-06-01', pain: 3, symptoms: [] }, db);
+    await syncOnce(db, remote);
+    expect(remote.store.get('2026-06-01')).toMatchObject({ flow: 'none', flowUnset: true });
+    await syncOnce(other, remote);
+    expect((await other.logs.get('2026-06-01'))?.flow).toBeUndefined();
+    await db.delete();
+    await other.delete();
+  });
+
   it('baja cambios de otro dispositivo cuando son más recientes', async () => {
     const db = createDb('sync-pull');
     const remote = memoryRemote();

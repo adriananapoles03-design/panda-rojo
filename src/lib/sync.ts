@@ -1,6 +1,7 @@
 // Sincronización offline first. Subir lo pendiente, bajar lo nuevo, y gana el cambio más reciente.
 // El servidor concreto se enchufa como un Remote; aquí no hay red ni cuentas.
 import type { PandaDB } from '../db';
+import { writeLog } from './backup';
 import type { DayLog } from './cycle';
 
 export interface Remote {
@@ -18,7 +19,7 @@ export interface SyncResult {
 const CURSOR_KEY = 'pulled-until';
 
 export async function getCursor(database: PandaDB): Promise<number> {
-  return (await database.meta.get(CURSOR_KEY))?.value ?? 0;
+  return ((await database.meta.get(CURSOR_KEY))?.value as number) ?? 0;
 }
 
 export async function syncOnce(database: PandaDB, remote: Remote): Promise<SyncResult> {
@@ -27,7 +28,7 @@ export async function syncOnce(database: PandaDB, remote: Remote): Promise<SyncR
   const toPush: DayLog[] = [];
   for (const item of pending) {
     const log = await database.logs.get(item.date);
-    if (log) toPush.push(log);
+    if (log) toPush.push(writeLog(log));
   }
   if (toPush.length) await remote.push(toPush);
   if (pending.length) {
@@ -43,7 +44,7 @@ export async function syncOnce(database: PandaDB, remote: Remote): Promise<SyncR
     newest = Math.max(newest, remoteLog.updatedAt);
     const local = await database.logs.get(remoteLog.date);
     if (!local || remoteLog.updatedAt > local.updatedAt) {
-      await database.logs.put(remoteLog);
+      await database.logs.put(writeLog(remoteLog));
       pulled++;
     }
   }

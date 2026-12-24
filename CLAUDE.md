@@ -10,7 +10,7 @@ PWA offline para registrar el ciclo menstrual. Preact + TypeScript + Vite + Dexi
 
 ## Ligera ante todo
 
-- Tope de build: **50 KB gzip de JS y 5 KB de CSS** (partimos de 44,5 y 2,7). Compara el tamaño que imprime el build antes y después.
+- Tope de build: **100 KB gzip en total, entre JS y CSS**. No es un objetivo: cada KB se justifica. Compara el tamaño que imprime el build antes y después.
 - Sin dependencias de ejecución nuevas: primero la plataforma (CSS, SVG, APIs web). Si una parece imprescindible, pregunta antes e indica cuánto pesa.
 - Sin fuentes web, imágenes de mapa de bits (salvo `apple-touch-icon.png`, que iOS exige) ni librerías de iconos o animación.
 
@@ -33,6 +33,10 @@ Colores, tipografía, formas y sus reglas están en `DESIGN.md`. Léelo antes de
 ## Reglas del producto
 
 - Los datos de salud no salen del dispositivo: sin analíticas, terceros ni peticiones externas.
+- Todo lo que las pantallas dicen del ciclo sale de `overview` (`src/lib/cycle.ts`), con lo corregido y las pausas ya aplicadas: no lo recalcules aparte.
+- La versión publicada debe poder abrir la misma base y la misma copia: campos nuevos opcionales, sin cambiar los que ya hay.
+- Los textos de la guía salen de `docs/rigor.md`. Los enlaces externos se abren aparte (`noopener noreferrer`) y nunca se piden solos.
 - Las predicciones son estimaciones con margen y los patrones son asociaciones; nunca diagnósticos.
+- Cada cálculo, umbral y afirmación sobre salud está en `docs/rigor.md` con su referencia o como decisión nuestra. Si cambias uno, actualiza ese archivo en el mismo commit.
 - La lógica vive en `src/lib`, pura y con tests. Las pantallas solo la muestran.
 - Al cambiar tablas o índices en `src/db.ts`, añade una `version(n)` nueva; no edites las publicadas.

@@ -1,7 +1,8 @@
 // Base local en IndexedDB (Dexie). Todo se guarda en el dispositivo.
 import Dexie, { type Table } from 'dexie';
-import type { Backup } from './lib/backup';
-import type { DayLog } from './lib/cycle';
+import { readLog, writeLog, type Backup, type StoredLog } from './lib/backup';
+import { applyFix, bringBack, carryFix, settle, type DayLog, type Fix } from './lib/cycle';
+import { mergePauses, readPauses, type Pause } from './lib/pause';
 import { addByName, DEFAULT_SYMPTOMS, mergeSymptoms, restoreList, type Symptom } from './lib/symptoms';
 
 /** Días modificados que aún no se han enviado al servidor. */
@@ -11,7 +12,7 @@ export interface OutboxItem {
 
 export interface Meta {
   key: string;
-  value: number;
+  value: unknown;
 }
 
 export class PandaDB extends Dexie {
@@ -32,6 +33,8 @@ export class PandaDB extends Dexie {
       outbox: 'date',
       meta: 'key',
     });
+    // «Sin anotar» se guarda con una marca (ver StoredLog); al leer, vuelve a ser un hueco.
+    this.logs.hook('reading', (log) => log && readLog(log));
   }
 }
 
@@ -48,8 +51,15 @@ export async function seedSymptoms(database: PandaDB = db): Promise<void> {
   }
 }
 
-/** Deja de ofrecer un síntoma, sin borrarlo. */
-export const hideSymptom = (id: string, database: PandaDB = db) => database.symptoms.update(id, { hidden: true });
+/** Deja de ofrecer un síntoma, sin borrarlo. Devuelve cómo estaba, para poder deshacerlo. */
+export const hideSymptom = (id: string, database: PandaDB = db) =>
+  database.transaction('rw', database.symptoms, async () => {
+    const before = await database.symptoms.get(id);
+    await database.symptoms.update(id, { hidden: true });
+    return before;
+  });
+
+export const restoreSymptom = (symptom: Symptom, database: PandaDB = db) => database.symptoms.put(symptom);
 
 export const addSymptom = (name: string, database: PandaDB = db) =>
   database.transaction('rw', database.symptoms, async () => {
@@ -63,17 +73,80 @@ export const restoreSymptoms = (database: PandaDB = db) =>
     await database.symptoms.bulkPut(restoreList(await database.symptoms.toArray()));
   });
 
+/**
+ * Las pausas van en `meta`, que ya existía: así no cambia la versión de la base y la versión publicada, que no las
+ * conoce, sigue pudiendo abrirla.
+ */
+const PAUSES = 'pauses';
+
+export const loadPauses = async (database: PandaDB = db): Promise<Pause[]> => readPauses((await database.meta.get(PAUSES))?.value);
+
+/** Cambia las que haya guardadas en este momento: otra ventana puede haberlas tocado. */
+export const changePauses = (change: (pauses: Pause[]) => Pause[], database: PandaDB = db) =>
+  database.transaction('rw', database.meta, async () => {
+    await database.meta.put({ key: PAUSES, value: change(await loadPauses(database)) });
+  });
+
 export const importBackup = (backup: Backup, database: PandaDB = db) =>
-  database.transaction('rw', database.logs, database.symptoms, async () => {
-    await database.logs.bulkPut(backup.logs);
+  database.transaction('rw', database.logs, database.symptoms, database.meta, async () => {
+    if (backup.pauses.length) await changePauses((pauses) => mergePauses(pauses, backup.pauses), database);
+    await database.logs.bulkPut(backup.logs.map(writeLog));
+    await database.logs.bulkPut(settle(await database.logs.toArray()).map(writeLog));
     await database.symptoms.bulkPut(mergeSymptoms(await database.symptoms.toArray(), backup.symptoms));
   });
 
+/** Escribe unos registros y los deja pendientes de enviar. Va siempre dentro de una transacción. */
+async function putLogs(logs: DayLog[], database: PandaDB, updatedAt = Date.now()) {
+  await database.logs.bulkPut(logs.map((log) => writeLog({ ...log, updatedAt })));
+  await database.outbox.bulkPut(logs.map((log) => ({ date: log.date })));
+}
+
+/** Guarda lo anotado. Lo corregido a mano no viene del formulario: se conserva, o pasa a otro día del mismo sangrado. */
 export async function saveLog(log: Omit<DayLog, 'updatedAt'>, database: PandaDB = db): Promise<DayLog> {
   const full: DayLog = { ...log, updatedAt: Date.now() };
   await database.transaction('rw', database.logs, database.outbox, async () => {
-    await database.logs.put(full);
-    await database.outbox.put({ date: full.date });
+    await putLogs(carryFix(await database.logs.toArray(), full.date, full), database, full.updatedAt);
   });
   return full;
 }
+
+/** Corrige reglas o ciclos sobre lo que haya guardado en este momento, sin tocar nada más. O entra todo, o nada. */
+export const correct = (changes: [date: string, change: Fix][], database: PandaDB = db) =>
+  database.transaction('rw', database.logs, database.outbox, async () => {
+    for (const [date, change] of changes) await putLogs(applyFix(await database.logs.toArray(), date, change), database);
+  });
+
+/** Borra un día y devuelve lo que había, para poder deshacerlo. */
+export const deleteLog = (date: string, database: PandaDB = db) =>
+  database.transaction('rw', database.logs, database.outbox, async () => {
+    const logs = await database.logs.toArray();
+    await putLogs(carryFix(logs, date), database);
+    await database.logs.delete(date);
+    await database.outbox.delete(date);
+    return logs.find((l) => l.date === date);
+  });
+
+/**
+ * Devuelve un registro borrado tal como estaba, también su hora, y con él la corrección que pasó a otro día. false si
+ * ese día ya tiene otro: ese manda. Lo que se haya corregido después tampoco se pisa.
+ */
+export const restoreLog = (log: DayLog, database: PandaDB = db) =>
+  database.transaction('rw', database.logs, database.outbox, async () => {
+    const logs = await database.logs.toArray();
+    if (logs.some((l) => l.date === log.date)) return false;
+    const changed = bringBack(logs, log);
+    await putLogs(changed.filter((l) => l.date !== log.date), database);
+    await putLogs(changed.filter((l) => l.date === log.date), database, log.updatedAt);
+    return true;
+  });
+
+const MARKED = 'unset-marked';
+
+/** Pone la marca de «sin anotar» a los registros que se guardaron sin ella. Solo hace falta una vez. */
+export const markUnset = (database: PandaDB = db) =>
+  database.transaction('rw', database.logs, database.meta, async () => {
+    if (await database.meta.get(MARKED)) return;
+    // Aquí el filtro ve lo guardado de verdad, antes de pasar por readLog.
+    await database.logs.filter((l) => !l.flow).modify({ flow: 'none', flowUnset: true } as Partial<StoredLog>);
+    await database.meta.put({ key: MARKED, value: 1 });
+  });
