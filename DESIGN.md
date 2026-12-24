@@ -36,30 +36,30 @@ colors:
 typography:
   title:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "21px"
+    fontSize: "1.3125rem"
     fontWeight: 700
     lineHeight: 1.2
     letterSpacing: "-0.2px"
   phase:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "18px"
+    fontSize: "1.125rem"
     fontWeight: 650
   heading:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "16px"
+    fontSize: "1rem"
     fontWeight: 700
   body:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "16px"
+    fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.45
   label:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "14px"
+    fontSize: "0.875rem"
     fontWeight: 400
   caption:
     fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "12px"
+    fontSize: "0.75rem"
     fontWeight: 400
 rounded:
   cell: "10px"
@@ -127,15 +127,15 @@ Un rincón tranquilo donde apuntar cómo ha ido el día. El pandito acompaña; l
 
 ## Typography
 
-Solo la fuente del sistema: carga al instante y se siente nativa. La jerarquía sale del peso y de cinco tamaños: 12, 14, 16, 18 y 21px; no se añaden intermedios. Los campos de texto nunca bajan de 16px, para que el iPhone no haga zoom.
+Solo la fuente del sistema: carga al instante y se siente nativa. La jerarquía sale del peso y de cinco tamaños, en rem para que sigan la letra que se elija en el navegador: 0,75, 0,875, 1, 1,125 y 1,3125 (12, 14, 16, 18 y 21px con la letra de fábrica); no se añaden intermedios. Las alturas con texto son mínimas o van en rem, y aguantan la letra al 200 %. Dos textos tienen tope para no pisarse: los de la barra inferior y los números del gráfico. Los campos de texto nunca bajan de 16px, para que el iPhone no haga zoom.
 
 ## Layout
 
-Una columna de 520px como máximo. 12px entre tarjetas y 16px dentro. Zonas táctiles de 44px o más. La navegación y Guardar quedan al alcance del pulgar. El alto de la barra inferior es `--bar`: de él salen el espacio reservado al final de la página, la posición de Guardar y el margen al enfocar un campo. El calendario reduce relleno y huecos para que cada día ronde los 44px.
+Una columna de 520px como máximo. 12px entre tarjetas y 16px dentro. Zonas táctiles de 44px o más. La navegación y Guardar quedan al alcance del pulgar. El alto de la barra inferior es `--bar` y el de la de guardar, `--strip`: de ellos salen el espacio reservado al final de la página, la posición de los avisos y el margen al enfocar un campo. El calendario reduce relleno y huecos para que cada día ronde los 44px.
 
 ## Elevation & Depth
 
-De día, una sombra suave y cálida bajo las tarjetas. De noche no hay sombras: la profundidad es el escalón de luz entre superficies. Solo flota la barra de guardar.
+De día, una sombra suave y cálida bajo las tarjetas. De noche no hay sombras: la profundidad es el escalón de luz entre superficies. Solo flotan los avisos.
 
 ## Shapes
 
@@ -146,13 +146,20 @@ Todo redondeado, y más cuanto más grande: celda 10px, control 12px, botón 14p
 - **Botones:** se hunden al instante (escala 0,94; el principal 0,97) y vuelven con un rebote de 280ms.
 - **Selectores y escalas:** la opción elegida se rellena de color. En Energía y Ánimo, tocarla otra vez la quita.
 - **Ánimo:** cinco caritas del pandito, sin animación y con el trazo más grueso para leerse a 34px. La elegida crece, gana un fondo suave y un borde de 2px, y se nombra junto al título.
-- **Quitar:** en tono `muted`; solo destaca al pedir confirmación.
+- **Energía y Ánimo elegidos:** fondo `soft` y borde `rust` de 2px. El óxido lleno queda para el sangrado y la acción principal.
+- **Quitar y borrar:** en tono discreto; solo destacan al pedir confirmación, en el mismo botón. La pregunta dura hasta tocar fuera o 8 s.
+- **Aviso:** una línea al pie, en `soft`, con «Deshacer» si se puede. Uno a la vez, 8 s (4 si no hay nada que deshacer), y sobrevive al cambiar de pestaña. El foco pasa a «Deshacer» y luego a donde sigue la tarea; con teclado no caduca mientras se está en él.
 - **Confirmar:** lo que cambia muchos datos pregunta en un `<dialog>` al pie de la pantalla, con «Cancelar» a la izquierda.
 - **Barra inferior:** iconos propios de 24px, trazo de 1,8 y puntas redondas, sobre el texto de 12px.
 - **Síntomas:** píldoras; tres puntos marcan la intensidad. Quitar uno lo oculta: deja de ofrecerse, pero se ve y se puede cambiar en los días que lo tienen. Si su nombre se perdió con una versión anterior, es «Síntoma quitado».
-- **Guardar:** aparece flotando al haber cambios, y el pandito confirma.
+- **Guardar:** una franja fija sobre la barra inferior, con su hueco siempre reservado. Sin cambios dice cómo está el día; con cambios lleva «Descartar» y «Guardar», y al guardar el pandito confirma. Nada se mueve ni queda tapado al aparecer los botones: quien toca varias veces seguidas no pulsa Guardar sin querer.
+- **Borrar este día:** al final, solo en días guardados. Guardar un día vaciado también lo borra. Las dos cosas se pueden deshacer.
+- **Sangrado sin anotar:** un día nuevo no trae nada elegido y lo dice con palabras. «Ninguno» es un dato; «sin anotar», no. Tocar la opción elegida la quita.
+- **Medicación:** hasta 4 píldoras con las más usadas en 90 días, sin dosis ni consejos. El campo sigue para lo demás.
+- **Copia:** Ajustes dice si el navegador protege los datos y cuándo fue la última copia. Tras 30 días sin copia, Hoy lo recuerda con una tarjeta más, sin color de aviso: vuelve a la semana si no se toca y a los 30 días con «Ahora no». Estos plazos son decisión nuestra.
+- **Colección:** el último pandito va primero y es el único que se mueve. Se ven 10 y «Ver todos». Los accesorios se turnan, cada tres ciclos cambia la expresión y cada seis hay un conjunto con borde `accent`.
 - **Dolor sin anotar:** tirador hueco y neutro, y lo dice con palabras. Un 0 es un dato; «sin anotar», no.
-- **Calendario:** el punto neutro y tenue de la esquina superior marca un día anotado sin sangrado ni síntomas. El punto de abajo es solo para síntomas.
+- **Calendario:** la esquina superior derecha habla del sangrado: un punto tenue es «Ninguno» y una raya, sin anotar. El aro hueco de la izquierda son cambios sin guardar. El punto de abajo es solo para síntomas.
 - **Borradores de otros días:** una sola línea discreta bajo la fecha, con el más reciente, cuántos más hay y su enlace para abrirlo.
 - **Días pasados:** la fase sale del ciclo de ese día y, si ya terminó, de lo que duró de verdad. En vez de la próxima menstruación, la tarjeta cuenta cuánto duró ese ciclo. Fuera de 21 a 35 días solo se nombra la menstruación, también en el ciclo actual si esa es su duración típica: estimar la ovulación sería falsa precisión.
 - **Días de menstruación:** del inicio al último sangrado leve o mayor, con sus huecos. Lo que vuelve en los días 8 a 10 conserva su color, pero no es de la regla: Hoy dice «Sangrado fuera de la regla», en `muted`, sin alarma. El manchado se ve en su color, pero no abre ciclo ni la alarga. Hoy, calendario y Ciclos usan la misma cuenta.
