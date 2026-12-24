@@ -64,8 +64,8 @@ export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
         <>
           {draft && <span class="cell__draft" />}
           {fixed && <span class="cell__fixed" />}
-          {log && !flow && <span class={log.flow ? 'cell__none' : 'cell__unset'} />}
-          {log && log.symptoms.length > 0 && <span class="cell__dot" />}
+          {log?.flow === 'none' && <span class="cell__none" />}
+          {log && log.symptoms.length > 0 && <span class="cell__dots" />}
         </>
       ),
     };
@@ -89,9 +89,8 @@ export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
           )}
           {shows((d) => d.inPred) && <li><i class="sw sw--pred" /> Regla prevista</li>}
           {shows((d) => d.info.fertile) && <li><i class="sw sw--fertile" /> Ventana fértil estimada</li>}
-          {shows((d) => d.log?.symptoms.length) && <li><i class="sw sw--dot" /> Síntomas</li>}
+          {shows((d) => d.log?.symptoms.length) && <li><i class="sw sw--mark"><b class="cell__dots" /></i> Síntomas</li>}
           {shows((d) => d.log?.flow === 'none') && <li><i class="sw sw--mark"><b class="cell__none" /></i> Sin sangrado</li>}
-          {shows((d) => d.log && !d.log.flow) && <li><i class="sw sw--mark"><b class="cell__unset" /></i> Sangrado sin anotar</li>}
           {shows((d) => d.fixed) && <li><i class="sw sw--mark"><b class="cell__fixed" /></i> Corregido por ti</li>}
           {shows((d) => d.draft) && <li><i class="sw sw--mark"><b class="cell__draft" /></i> Cambios sin guardar</li>}
         </ul>
