@@ -140,7 +140,7 @@ export function Ajustes() {
         <p class="copyage">Última copia: <strong>{copyAge(getCare().last, todayISO())}</strong></p>
         <p class="muted small">La copia lleva datos de salud sin cifrar: guárdala donde solo tú la veas.</p>
         <div class="tabs-inline">
-          <button class="btn btn--primary" onClick={async () => setMsg((await makeCopy()) ?? msg)}>Exportar copia</button>
+          <button class="btn btn--primary" onClick={async () => { const said = await makeCopy(); if (said) setMsg(said); }}>Exportar copia</button>
           <label class="btn">
             Importar copia
             <input type="file" accept="application/json" class="sr" onChange={readBackup} />

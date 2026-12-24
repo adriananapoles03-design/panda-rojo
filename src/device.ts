@@ -61,7 +61,7 @@ async function send(file: File): Promise<boolean> {
       return true;
     } catch (err) {
       if ((err as Error).name === 'AbortError') return false;
-      // El sistema no admite este archivo: se descarga.
+      // El sistema no admite este archivo, o sigue con otro que no contesta: se descarga.
     }
   }
   const url = URL.createObjectURL(file);
@@ -73,22 +73,25 @@ async function send(file: File): Promise<boolean> {
   return true;
 }
 
-let copying = false;
+/** Hay navegadores en los que compartir no contesta nunca: pasado este tiempo, otro toque empieza de nuevo. */
+const STUCK = 3000;
+let copying = 0; // cuándo empezó la que está en marcha
 
 /** Hace la copia y devuelve lo que hay que decir; nada si ya hay otra en marcha. */
 export async function makeCopy(): Promise<string | undefined> {
-  if (copying) return;
-  copying = true;
+  if (copying && performance.now() - copying < STUCK) return;
+  const mine = (copying = performance.now());
+  const say = (text: string) => (copying === mine ? text : undefined); // una abandonada ya no opina
   try {
     const backup = makeBackup(await db.logs.toArray(), await db.symptoms.toArray());
     const today = todayISO();
     const file = new File([JSON.stringify(backup, null, 2)], `panda-rojo-${today}.json`, { type: 'application/json' });
-    if (!(await send(file))) return 'No se ha hecho ninguna copia. Puedes hacerla cuando quieras.';
+    if (!(await send(file))) return say('No se ha hecho ninguna copia. Puedes hacerla cuando quieras.');
     updateCare((care) => copied(care, today, today));
-    return 'Copia hecha. Guárdala donde solo tú la veas.';
+    return say('Copia hecha. Guárdala donde solo tú la veas.');
   } catch {
-    return 'No se pudo hacer la copia. Tus datos siguen aquí: prueba otra vez.';
+    return say('No se pudo hacer la copia. Tus datos siguen aquí: prueba otra vez.');
   } finally {
-    copying = false;
+    if (copying === mine) copying = 0;
   }
 }
