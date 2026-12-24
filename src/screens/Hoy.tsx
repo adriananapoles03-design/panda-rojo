@@ -204,6 +204,7 @@ export function Hoy({ date, today, onDate }: Props) {
         <div class="hero__text">
           <p class="phase">{phaseName(info.phase)}</p>
           {info.cycleDay && <p class="muted">Día {info.cycleDay} del ciclo</p>}
+          {info.outside && <p class="muted">Sangrado fuera de la regla</p>}
           {info.fertile && (
             <>
               <p class="pill pill--fertile">Ventana fértil estimada</p>

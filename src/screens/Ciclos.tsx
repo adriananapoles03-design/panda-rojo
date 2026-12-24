@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { useAsync } from '../hooks';
 import { ACCESSORIES, Pandito } from '../components/Pandito';
-import { counted, cycleLengths, isUsual, mean, missedText, periodLength, periodStarts, plural, untilToday, variationText, type DayLog } from '../lib/cycle';
+import { counted, cycleLengths, isUsual, meanLength, missedText, periodLength, periodStarts, plural, untilToday, variationText, type DayLog } from '../lib/cycle';
 import { parseISO } from '../lib/dates';
 import { allMedications, medicationFact, sleepPainInsight } from '../lib/insights';
 
@@ -19,7 +19,8 @@ export function Ciclos({ today }: { today: string }) {
   })).reverse();
   // Un ciclo con una regla sin anotar se ve, pero no mueve las cuentas.
   const used = counted(lengths);
-  const variation = variationText(used);
+  const average = meanLength(lengths);
+  const variation = average === null ? null : variationText(used);
   const missed = missedText(lengths);
   const recent = lengths.slice(-12);
   const maxLen = Math.max(35, ...recent);
@@ -56,7 +57,7 @@ export function Ciclos({ today }: { today: string }) {
           <div class="card">
             <div class="stats">
               <div><strong>{lengths.length}</strong><span>{lengths.length === 1 ? 'ciclo completo' : 'ciclos completos'}</span></div>
-              <div><strong>{Math.round(mean(used))}</strong><span>días de media</span></div>
+              <div><strong>{average === null ? '–' : Math.round(average)}</strong><span>días de media</span></div>
               <div>
                 <strong>{Math.min(...used)}–{Math.max(...used)}</strong>
                 <span>rango (días)</span>
@@ -113,7 +114,7 @@ export function Ciclos({ today }: { today: string }) {
           <h2 class="h2">Historial</h2>
           <table class="table">
             <thead>
-              <tr><th>Inicio</th><th>Ciclo</th><th>Sangrado</th></tr>
+              <tr><th>Inicio</th><th>Ciclo</th><th>Regla</th></tr>
             </thead>
             <tbody>
               {rows.map((r) => (

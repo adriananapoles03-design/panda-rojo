@@ -4,8 +4,10 @@ import {
   basisText,
   counted,
   cycleLengths,
+  isOutside,
   lateNote,
   likelyMissed,
+  meanLength,
   median,
   missedText,
   periodLength,
@@ -84,22 +86,49 @@ describe('periodStarts', () => {
     expect(periodStarts(logs)).toEqual(['2026-01-05', '2026-01-19']);
   });
 
-  it('un sangrado que vuelve antes de 10 días sigue siendo la misma menstruación', () => {
-    // Días 8 y 9 (a 7 y 8 días del inicio): ni parte el ciclo ni se pierde.
+  // Días contados desde 1. El corte en 7 es decisión nuestra (docs/rigor.md).
+  it('un sangrado que vuelve hasta el día 7 es la misma menstruación', () => {
+    const logs = [...bleed('2026-01-05', 4), ...bleed('2026-01-11', 1, 'light'), ...bleed('2026-02-02', 4)];
+    expect(periods(logs)).toEqual([{ start: '2026-01-05', days: 7 }, { start: '2026-02-02', days: 4 }]);
+  });
+
+  it('si vuelve en los días 8 a 10, ni abre ciclo ni alarga la regla', () => {
     for (const day of [8, 9, 10]) {
-      const back = bleed(addDays('2026-01-05', day - 1), 1, 'light');
-      const logs = [...bleed('2026-01-05', 4), ...back, ...bleed('2026-02-02', 4)];
-      expect(periods(logs)).toEqual([{ start: '2026-01-05', days: day }, { start: '2026-02-02', days: 4 }]);
-      expect(phaseOn(back[0].date, logs, periodStarts(logs), null).phase).toBe('menstrual');
+      const date = addDays('2026-01-05', day - 1);
+      const logs = [...bleed('2026-01-05', 4), ...bleed(date, 1, 'light'), ...bleed('2026-02-02', 4)];
+      expect(periods(logs)).toEqual([{ start: '2026-01-05', days: 4 }, { start: '2026-02-02', days: 4 }]);
+      expect(isOutside(date, logs)).toBe(true);
+      expect(phaseOn(date, logs, periodStarts(logs), null)).toMatchObject({ phase: 'folicular', outside: true, cycleDay: day });
+      expect(phaseOn('2026-01-06', logs, periodStarts(logs), null)).toMatchObject({ phase: 'menstrual', outside: false });
     }
   });
 
-  it('a 10 días del inicio, tras dos sin regla, ya es otro ciclo', () => {
+  it('el episodio entero queda fuera, aunque pase del día 10', () => {
+    const logs = [...bleed('2026-01-05', 4), ...bleed('2026-01-12', 6), ...bleed('2026-01-19', 1)]; // días 8 a 13 y 15
+    expect(periods(logs)).toEqual([{ start: '2026-01-05', days: 4 }]);
+    expect(isOutside('2026-01-17', logs)).toBe(true);
+    expect(isOutside('2026-01-19', logs)).toBe(true);
+    expect(isOutside('2026-01-18', logs)).toBe(false); // sin sangrado
+  });
+
+  it('un episodio fuera no esconde la regla siguiente: basta con dos días sin sangrar', () => {
+    const long = [...bleed('2026-01-05', 4), ...bleed('2026-01-12', 14)]; // días 8 a 21
+    expect(periodStarts([...long, ...bleed('2026-01-28', 5)])).toEqual(['2026-01-05', '2026-01-28']);
+    expect(periodStarts([...long, ...bleed('2026-01-27', 5)])).toEqual(['2026-01-05']); // solo un día sin sangrar
+    // Si lo de los días 8 a 12 era la regla de verdad, la siguiente vuelve a contar.
+    const real = [...bleed('2026-01-05', 1), ...bleed('2026-01-12', 5), ...bleed('2026-02-09', 5), ...bleed('2026-03-09', 5)];
+    expect(periodStarts(real)).toEqual(['2026-01-05', '2026-02-09', '2026-03-09']);
+  });
+
+  it('desde el día 11, tras dos sin regla, ya es otro ciclo', () => {
     expect(periodStarts([...bleed('2026-01-05', 4), ...bleed('2026-01-15', 3)])).toEqual(['2026-01-05', '2026-01-15']);
   });
 
-  it('un sangrado que vuelve y pasa de los 10 días no se parte por la mitad', () => {
-    expect(periods([...bleed('2026-01-05', 4), ...bleed('2026-01-12', 6)])).toEqual([{ start: '2026-01-05', days: 13 }]);
+  it('un sangrado que sigue sin pausa, o con un solo día seco, es la misma regla', () => {
+    expect(periods(bleed('2026-01-05', 12))).toEqual([{ start: '2026-01-05', days: 12 }]);
+    // Regla de 9 días, uno seco y sangrado el día 11.
+    expect(periods([...bleed('2026-01-05', 9), ...bleed('2026-01-15', 1)])).toEqual([{ start: '2026-01-05', days: 11 }]);
+    expect(periods([...bleed('2026-01-05', 6), ...bleed('2026-01-12', 2)])).toEqual([{ start: '2026-01-05', days: 9 }]);
   });
 
   it('ignora días sin sangrado', () => {
@@ -166,6 +195,15 @@ describe('predictNext', () => {
     expect(diffDays(p.expected, p.to)).toBe(3);
   });
 
+  it('7 días de margen aún orientan; 8, ya no', () => {
+    const margin = (d: number) => {
+      const p = predictNext(from(28 - d, 28, 28 + d))!;
+      return [diffDays(p.expected, p.to), p.wide];
+    };
+    expect(margin(5)).toEqual([7, false]);
+    expect(margin(6)).toEqual([8, true]);
+  });
+
   it('dice en cuántos ciclos se basa', () => {
     expect(basisText(predictNext(from(28))!)).toBe('Según tu último ciclo');
     expect(basisText(predictNext(from(28, 29, 27))!)).toBe('Según tus últimos 3 ciclos');
@@ -197,6 +235,25 @@ describe('ciclos en los que quizá faltó anotar una regla', () => {
     expect(likelyMissed([28])).toEqual([false]);
     expect(likelyMissed([])).toEqual([]);
     expect(counted([28, 30, 58])).toEqual([28, 30]);
+  });
+
+  it('con dos o tres ciclos muy distintos no da una media: no se sabe cuál es el habitual', () => {
+    for (const lengths of [[28, 56], [56, 28], [28, 56, 56]]) {
+      expect(meanLength(lengths)).toBeNull();
+      expect(counted(lengths)).toEqual(lengths); // puede ser un ciclo real: no se quita
+      expect(missedText(lengths)).toContain('son muy distintos: quizá faltó anotar una regla');
+    }
+    expect(missedText([28, 56])).toBe(
+      'Tus ciclos de 28 y 56 días son muy distintos: quizá faltó anotar una regla. Con alguno más podré darte una media.',
+    );
+  });
+
+  it('la media usa los ciclos que cuentan', () => {
+    expect(meanLength([28, 30])).toBe(29);
+    expect(meanLength([28, 42])).toBe(35); // justo 1,5
+    expect(meanLength([28, 28, 56])).toBe(28);
+    expect(meanLength([24, 38, 25, 37])).toBe(31);
+    expect(meanLength([])).toBeNull();
   });
 
   it('compara cada ciclo con los de su época: un cambio que se mantiene no es un olvido', () => {
@@ -295,11 +352,11 @@ describe('phaseFor', () => {
 
   it('el retraso se cuenta con calma y, desde los 90 días, sugiere consultar', () => {
     expect(lateNote(pred, '2026-05-02')).toBe(
-      'Puede variar: es frecuente y suele no ser nada. Si podría haber embarazo, una prueba es fiable desde el primer día de retraso.',
+      'Es frecuente que varíe. Si podría haber embarazo, puedes hacerte una prueba ya. Si sale negativa y la regla no llega, repítela en unos días y, si sigue sin llegar, consúltalo.',
     );
-    expect(lateNote(pred, addDays(pred.lastStart, 89))).not.toContain('consulta');
-    expect(lateNote(pred, addDays(pred.lastStart, 90))).toContain('coméntalo en una consulta');
-    expect(lateNote(pred, addDays(pred.lastStart, 90))).not.toContain('suele no ser nada');
+    expect(lateNote(pred, addDays(pred.lastStart, 89))).toContain('Es frecuente que varíe');
+    expect(lateNote(pred, addDays(pred.lastStart, 90))).toContain('conviene comentarlo en una consulta');
+    expect(lateNote(pred, addDays(pred.lastStart, 90))).not.toContain('Es frecuente');
   });
 
   it('solo la menstruación es un hecho: las demás fases se nombran como estimadas', () => {
@@ -412,10 +469,12 @@ describe('días de menstruación', () => {
     expect(both([1, 2, 3, 4, 5, 7], false)).toEqual([7, 7, 7]);
   });
 
-  // Antes el día 8 abría otro ciclo, de 7 días: ahora hacen falta 10 desde el inicio.
-  it('lo que vuelve en los primeros 10 días cuenta igual en la tabla y en la fase', () => {
-    expect(both([1, 2, 3, 4, 5, 9], true)).toEqual([9, 9, 9]);
-    expect(both([1, 2, 3, 4, 5, 9], false)).toEqual([9, 9, 9]);
+  // Antes el día 8 abría otro ciclo, de 7 días.
+  it('lo que vuelve hasta el día 7 cuenta igual en la tabla y en la fase; después, en ninguna', () => {
+    for (const closed of [true, false]) {
+      expect(both([1, 2, 3, 4, 7], closed)).toEqual([7, 7, 7]);
+      expect(both([1, 2, 3, 4, 5, 9], closed)).toEqual([5, 5, 5]);
+    }
   });
 
   it('un manchado, dentro o fuera, no la alarga', () => {
@@ -424,16 +483,24 @@ describe('días de menstruación', () => {
     }
   });
 
-  it('entre un inicio y el siguiente, todo el sangrado, menos el manchado, cae dentro de la menstruación', () => {
-    // Todas las combinaciones de 14 días: periodStarts y periodLength agrupan igual, y cada inicio dista 10 o más.
-    for (let mask = 1; mask < 1 << 14; mask++) {
-      const logs = days(...Array.from({ length: 14 }, (_, i) => i + 1).filter((n) => mask & (1 << (n - 1))));
-      expect(cycleLengths(periodStarts(logs)).every((n) => n >= 10)).toBe(true);
-      const grouped = periodStarts(logs).flatMap((s) => {
-        const end = addDays(s, periodLength(logs, s));
-        return logs.filter((l) => l.date >= s && l.date < end);
+  it('cada día de sangrado es de una menstruación o queda fuera, nunca las dos cosas ni ninguna', () => {
+    // Todas las combinaciones de 13 días que empiezan sangrando el primero.
+    for (let mask = 1; mask < 1 << 13; mask += 2) {
+      const ns = Array.from({ length: 13 }, (_, i) => i + 1).filter((n) => mask & (1 << (n - 1)));
+      const logs = days(...ns);
+      const grouped = periods(logs);
+      const starts = grouped.map((p) => p.start);
+      expect(cycleLengths(starts).every((n) => n >= 10)).toBe(true);
+      const outside = logs.filter((l) => {
+        const inside = grouped.some((p) => l.date >= p.start && l.date < addDays(p.start, p.days));
+        if (inside === isOutside(l.date, logs)) throw new Error(`${ns} en ${l.date}`);
+        return !inside;
       });
-      expect(grouped).toEqual(logs);
+      // Lo que queda fuera empieza en los días 8 a 10 de su ciclo.
+      if (outside.length) {
+        const start = starts.filter((s) => s <= outside[0].date).pop()!;
+        expect([7, 8, 9]).toContain(diffDays(start, outside[0].date));
+      }
     }
   });
 });
@@ -467,7 +534,7 @@ describe('plural', () => {
 });
 
 describe('pastNote', () => {
-  const day = { phase: 'lútea', cycleDay: 20, fertile: false, ovulationDay: null, late: false } as const;
+  const day = { phase: 'lútea', cycleDay: 20, fertile: false, ovulationDay: null, late: false, outside: false } as const;
 
   it('cuenta lo que duró un ciclo cerrado y por qué no se estima', () => {
     expect(pastNote({ ...day, length: 28 })).toBe('Este ciclo duró 28 días.');

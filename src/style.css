@@ -197,6 +197,7 @@ textarea { resize: vertical; }
 /* Calendario: casi sin relleno lateral, para que cada día ronde los 44px. */
 .card--cal { padding: 16px 6px; }
 .card--cal .legend { margin: 12px 10px 0; }
+.legend:empty { display: none; }
 .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .cal-nav .h2 { margin: 0; }
 .cal-nav .btn { min-width: 44px; }

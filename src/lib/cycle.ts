@@ -25,8 +25,10 @@ export interface DayLog {
 
 /** Días sin regla que separan dos menstruaciones. */
 export const MIN_GAP_DAYS = 2;
-/** Un ciclo no puede ser más corto: lo que sangra antes es la misma menstruación. */
+/** Un ciclo no puede ser más corto: lo que sangra antes no abre otro. */
 export const MIN_CYCLE_DAYS = 10;
+/** Días desde el inicio en los que un sangrado que vuelve aún es la misma menstruación. */
+export const REJOIN_DAYS = 7;
 /** Días tras la ovulación. Es una media: en cada cuerpo y cada ciclo cambia. */
 export const LUTEAL_DAYS = 13;
 /** Con más margen que este a cada lado, la estimación no orienta. */
@@ -48,19 +50,33 @@ export interface Period {
 
 /**
  * Menstruaciones, ordenadas. Es la única regla que las agrupa: de aquí salen fases, tabla, calendario y predicción.
- * Empieza otra tras MIN_GAP_DAYS sin regla y a MIN_CYCLE_DAYS o más del inicio anterior.
- * Un sangrado que vuelve antes (día 8 o 9) sigue siendo de la misma.
+ * Un sangrado que sigue, o que vuelve tras un solo día seco, continúa lo anterior. Tras MIN_GAP_DAYS sin regla:
+ * hasta el día 7 es la misma menstruación; del 8 al 10 queda fuera, con los días que le sigan; desde el 11 abre ciclo.
  */
 export function periods(logs: DayLog[]): Period[] {
   const out: Period[] = [];
+  let before = ''; // último día con sangrado de regla, dentro o fuera
+  let outside = false;
   for (const date of logs.filter(isPeriodDay).map((l) => l.date).sort()) {
     const last = out[out.length - 1];
     const k = last ? diffDays(last.start, date) : 0;
-    if (!last || (k >= MIN_CYCLE_DAYS && k - last.days >= MIN_GAP_DAYS)) out.push({ start: date, days: 1 });
-    else last.days = k + 1;
+    const apart = !last || diffDays(before, date) > MIN_GAP_DAYS;
+    before = date;
+    if (apart && (!last || k >= MIN_CYCLE_DAYS)) {
+      out.push({ start: date, days: 1 });
+      outside = false;
+      continue;
+    }
+    if (apart) outside = k >= REJOIN_DAYS;
+    if (!outside) last.days = k + 1;
   }
   return out;
 }
+
+/** Hay sangrado de regla ese día, pero no es de ninguna menstruación. */
+export const isOutside = (date: string, logs: DayLog[]): boolean =>
+  logs.some((l) => l.date === date && isPeriodDay(l)) &&
+  !periods(logs).some((p) => date >= p.start && date < addDays(p.start, p.days));
 
 export const periodStarts = (logs: DayLog[]): string[] => periods(logs).map((p) => p.start);
 
@@ -126,13 +142,28 @@ export function counted(lengths: number[]): number[] {
   return lengths.filter((_, i) => !missed[i]);
 }
 
-/** Avisa de los ciclos que quedan fuera de las cuentas, si los hay. */
+/** Con dos o tres ciclos y uno de más de 1,5 veces otro, no se sabe cuál es el habitual. */
+const tooFewToTell = (used: number[]) => used.length < 4 && Math.max(...used) > 1.5 * Math.min(...used);
+
+/** Media de los ciclos que cuentan, o nada si aún no sería de fiar. */
+export function meanLength(lengths: number[]): number | null {
+  const used = counted(lengths);
+  return used.length && !tooFewToTell(used) ? mean(used) : null;
+}
+
+const list = (xs: number[]) => `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`;
+
+/** Avisa de los ciclos que quedan fuera de las cuentas, o de que son pocos y muy distintos. */
 export function missedText(lengths: number[]): string | null {
   const missed = likelyMissed(lengths);
   const long = lengths.filter((_, i) => missed[i]);
-  if (!long.length) return null;
+  if (!long.length) {
+    return tooFewToTell(lengths)
+      ? `Tus ciclos de ${list(lengths)} días son muy distintos: quizá faltó anotar una regla. Con alguno más podré darte una media.`
+      : null;
+  }
   const one = long.length === 1;
-  const which = one ? `Un ciclo de ${long[0]} días dura` : `Los ciclos de ${long.slice(0, -1).join(', ')} y ${long[long.length - 1]} días duran`;
+  const which = one ? `Un ciclo de ${long[0]} días dura` : `Los ciclos de ${list(long)} días duran`;
   return `${which} mucho más que los de alrededor: quizá faltó anotar ${one ? 'una' : 'alguna'} regla. ${
     one ? 'Sigue en tu historial, pero no cuenta' : 'Siguen en tu historial, pero no cuentan'
   } para la media, el rango ni las estimaciones.`;
@@ -158,7 +189,7 @@ export function predictNext(starts: string[]): Prediction | null {
   const length = Math.round(median(used));
   // Mezcla lo que varían tus ciclos con ±3 días de partida, que pesan como 3 ciclos y ceden según anotas.
   const s = Math.sqrt((3 * 3 ** 2 + (n - 1) * stdDev(used) ** 2) / (n + 2));
-  const pad = Math.max(2, Math.round(1.5 * s * Math.sqrt(1 + 1 / n)));
+  const pad = Math.round(1.5 * s * Math.sqrt(1 + 1 / n));
   const lastStart = starts[starts.length - 1];
   return {
     lastStart,
@@ -181,8 +212,8 @@ export function basisText({ cyclesUsed, recent }: Prediction): string {
 /** Qué decir cuando la regla no llega dentro del margen. Pasados 90 días ya no toca restarle importancia. */
 export const lateNote = (pred: Prediction, date: string) =>
   diffDays(pred.lastStart, date) < 90
-    ? 'Puede variar: es frecuente y suele no ser nada. Si podría haber embarazo, una prueba es fiable desde el primer día de retraso.'
-    : 'Han pasado 90 días o más desde la última regla anotada. Si no estás embarazada ni dando el pecho, coméntalo en una consulta. Si podría haber embarazo, una prueba es fiable desde el primer día de retraso.';
+    ? 'Es frecuente que varíe. Si podría haber embarazo, puedes hacerte una prueba ya. Si sale negativa y la regla no llega, repítela en unos días y, si sigue sin llegar, consúltalo.'
+    : 'Han pasado 90 días o más desde la última regla anotada: conviene comentarlo en una consulta, salvo que estés embarazada o dando el pecho. Si podría haber embarazo, puedes hacerte una prueba ya. Si sale negativa, consúltalo igualmente.';
 
 export type CyclePhase = 'menstrual' | 'folicular' | 'ovulatoria' | 'lútea' | 'sin estimar';
 
@@ -192,10 +223,11 @@ export interface DayPhase {
   fertile: boolean;
   ovulationDay: string | null; // fecha estimada de ovulación del ciclo actual
   late: boolean; // pasó todo el margen y no hay otra regla anotada
+  outside: boolean; // hay sangrado que no es de la menstruación
   length?: number; // duración real, solo si el ciclo ya terminó
 }
 
-const UNKNOWN: DayPhase = { phase: 'sin estimar', cycleDay: null, fertile: false, ovulationDay: null, late: false };
+const UNKNOWN: DayPhase = { phase: 'sin estimar', cycleDay: null, fertile: false, ovulationDay: null, late: false, outside: false };
 
 /** La menstruación se anota; las demás fases se deducen del calendario, y así se dice. */
 export const phaseName = (phase: CyclePhase) =>
@@ -229,6 +261,7 @@ export function phaseFor(date: string, pred: Prediction | null, lastPeriodLen: n
     fertile: usual && k >= ovOffset - 5 && k <= ovOffset + 1,
     ovulationDay: usual ? addDays(pred.lastStart, ovOffset) : null,
     late,
+    outside: false,
   };
 }
 
@@ -237,13 +270,14 @@ export function phaseFor(date: string, pred: Prediction | null, lastPeriodLen: n
  * Los ciclos terminados usan lo que duraron de verdad, sin retraso ni ventana fértil, que ya no orientan.
  */
 export function phaseOn(date: string, logs: DayLog[], starts: string[], pred: Prediction | null): DayPhase {
+  const outside = isOutside(date, logs);
   const i = starts.findIndex((s) => s > date);
-  if (i < 0) return phaseFor(date, pred, pred ? periodLength(logs, pred.lastStart) : 0);
+  if (i < 0) return { ...phaseFor(date, pred, pred ? periodLength(logs, pred.lastStart) : 0), outside };
   if (i === 0) return UNKNOWN;
   const length = diffDays(starts[i - 1], starts[i]);
   const k = diffDays(starts[i - 1], date);
   const phase = k < periodLength(logs, starts[i - 1]) ? 'menstrual' : phaseAt(k, length);
-  return { ...UNKNOWN, phase, cycleDay: k + 1, length };
+  return { ...UNKNOWN, phase, cycleDay: k + 1, length, outside };
 }
 
 /** Lo que conviene explicar de un día pasado, si hay algo. */

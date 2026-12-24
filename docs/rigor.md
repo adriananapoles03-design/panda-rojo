@@ -10,9 +10,9 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 |---|---|---|---|
 | Qué abre ciclo (`isPeriodDay`) | Sangrado leve, medio o abundante. El manchado se guarda y se ve, pero no abre ni alarga la menstruación, y cuenta como día sin regla. | El día 1 es el primero de la regla [5]. Hay sangrado fuera de ella en el 10 % de las fases foliculares y el 7,9 % de las lúteas [13]; otra cohorte lo vio en el 2,8 % de los ciclos [14]. | Otra app exige sangrado mayor que un manchado [15]. |
 | Días que separan dos menstruaciones (`MIN_GAP_DAYS`) | 2 | Un solo día de pausa no la corta [15]. | No encontramos una guía clínica que fije el número. |
-| Ciclo mínimo (`MIN_CYCLE_DAYS`) | 10 días desde el inicio anterior | Un estudio grande descarta los ciclos de menos de 10 días [17]. | Convención de estudio, no límite clínico. |
-| Sangrado que vuelve antes de 10 días | Es la misma menstruación: la alarga hasta ese día, con los días de en medio. | Así no parte el ciclo ni queda como «fase folicular» un día con regla. | **Decisión nuestra.** La definición de [15] no lo sumaría a la regla. |
-| Duración de la menstruación (`periodLength`) | Del inicio al último sangrado de regla, contando los huecos | Es la misma cuenta en fase, tabla y calendario: todo sale de `periods`. | **Decisión nuestra.** |
+| Ciclo mínimo (`MIN_CYCLE_DAYS`) | 10 días desde el inicio anterior: se abre otro desde el día 11 | Un estudio grande descarta los ciclos de menos de 10 días [17]. | Convención de estudio, no límite clínico. |
+| Sangrado que vuelve tras 2 días o más sin regla (`REJOIN_DAYS`) | Hasta el día 7, es la misma menstruación. Del 8 al 10, ni abre ciclo ni la alarga, y tampoco los días que le sigan: se ve en el calendario y Hoy dice «Sangrado fuera de la regla». | Sumarlo todo alargaría reglas de 4 o 5 días hasta 9 o 10; abrir ciclo daría ciclos imposibles. | **El corte en 7 es decisión nuestra.** La definición de [15] cortaría la regla en cuanto hay dos días seguidos sin sangrado. |
+| Duración de la menstruación (`periodLength`) | Del inicio al último sangrado que le pertenece, contando los huecos. Si sangra sin parar, o con días secos sueltos, es la misma. | Es la misma cuenta en fase, tabla y calendario: todo sale de `periods`. | **Decisión nuestra.** |
 | Ciclo habitual (`isUsual`) | 21 a 35 días, «lo habitual en adultas», nunca «normal» | ACOG y NHS [3][5]. FIGO usa 24 a 38 [1]. | Las fuentes discrepan. |
 
 ## Predicción (`predictNext`)
@@ -20,12 +20,13 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 | Regla | Valor | Por qué | Respaldo |
 |---|---|---|---|
 | Centro | Mediana de los últimos 6 ciclos | Media y mediana predicen igual en 186.106 usuarias [16]; la mediana aguanta mejor un ciclo atípico. | Mirar 6 es **decisión nuestra**. |
-| Margen | `s = √((3·3² + (n−1)·sd²) / (n+2))` y `margen = 1,5 · s · √(1 + 1/n)`, redondeado y nunca menor de 2 | Mezcla la variación propia con ±3 días de partida que pesan como 3 ciclos. `√(1 + 1/n)` añade la duda sobre el propio centro. | **Decisión nuestra**, comprobada con simulación. |
+| Margen | `s = √((3·3² + (n−1)·sd²) / (n+2))` y `margen = 1,5 · s · √(1 + 1/n)`, redondeado. Con ciclos idénticos baja hasta ±3, nunca menos | Mezcla la variación propia con ±3 días de partida que pesan como 3 ciclos. `√(1 + 1/n)` añade la duda sobre el propio centro. | **Decisión nuestra**, comprobada con simulación. |
 | Regla quizá sin anotar (`likelyMissed`) | Más de 1,5 veces la mediana de los 6 ciclos de su época. No entra en la media, el rango ni la predicción; sigue en el historial, y Ciclos lo dice. | Las reglas sin anotar inflan los ciclos [16]. | El 1,5 es **decisión nuestra**. |
+| Dos o tres ciclos muy distintos (`meanLength`) | Si uno dura más de 1,5 veces otro, no se da media y Ciclos dice que quizá falta una regla. No se quita ninguno. | Con 28 y 56 días no hay forma de saber cuál es el habitual, y «42 de media» no describe a nadie. | **Decisión nuestra.** |
 | «Aún no puedo afinar» (`WIDE_PAD`) | Más de 7 días a cada lado: sin marcas en el calendario, sin fase tras la menstruación y sin ventana fértil | Un margen de más de dos semanas no orienta, y señalar una ovulación sería falsa precisión. | **Decisión nuestra.** |
 | En qué se basa | «Según tus últimos N ciclos», sin «confianza» | Los tres niveles de confianza acertaban casi igual (simulado): lo que cambia es la anchura del margen. | **Decisión nuestra.** |
-| Retraso (`late`) | Solo pasado el final del margen y sin límite. Desde ahí no se estima fase. | El 72 % de 330 usuarias vio llegar la regla más tarde de lo previsto, y algunas cuentan ansiedad [18]. En el 62,4 % de 1.051 mujeres los ciclos variaron una semana o más [12]. La prueba de embarazo, según el NHS [6]. | El momento de avisar es **decisión nuestra**. |
-| Retraso largo (`lateNote`) | Desde 90 días tras el último inicio se sugiere consultar | A esas alturas «suele no ser nada» ya no sería prudente. | 90 días [7]. Otras fuentes dan otros plazos: 3 faltas seguidas [6], 3 a 6 meses [3], más de 180 días [1]. |
+| Retraso (`late`) | Solo pasado el final del margen y sin límite. Desde ahí no se estima fase. | El 72 % de 330 usuarias vio alguna vez llegar la regla más tarde de lo previsto, y algunas cuentan ansiedad [18]. En el 62,4 % de 1.051 mujeres los ciclos variaron una semana o más [12]. El texto no promete que una prueba sea fiable ya: el negativo lo es menos, y el NHS aconseja repetirla en unos días y consultar si la regla no llega [6]. | El momento de avisar es **decisión nuestra**. |
+| Retraso largo (`lateNote`) | Desde 90 días tras el último inicio se sugiere consultar | A esas alturas «es frecuente que varíe» ya no sería prudente. | 90 días [7]. Otras fuentes dan otros plazos: 3 faltas seguidas [6], 3 a 6 meses [3], más de 180 días [1]. |
 
 ## Fases y ventana fértil (`phaseAt`, `phaseFor`)
 
@@ -33,7 +34,7 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 |---|---|---|---|
 | Fase lútea (`LUTEAL_DAYS`) | 13 días | Media de 12,4 días, entre 7 y 17, en más de 600.000 ciclos [9]; 11,7 en otra cohorte [13]. | 13 es **decisión nuestra**: entre esas medias y los 14 de costumbre. |
 | Ventana fértil | De 5 días antes a 1 después de la ovulación estimada | Los días fértiles son los 5 previos y el de la ovulación [10]. | El día de más es margen nuestro. |
-| Advertencia | Siempre junto a la etiqueta y en la leyenda: es una estimación por calendario y no sirve para evitar un embarazo. | Las apps y los métodos de calendario acertaron el día como mucho el 21 % de las veces [11]. La ventana es difícil de prever incluso con ciclos regulares [10]. | |
+| Advertencia | Siempre que se muestra la ventana, junto a la etiqueta en Hoy y bajo la leyenda en el calendario: es una estimación por calendario y no sirve para evitar un embarazo. | Las apps acertaron el día como mucho el 21 % de las veces [11]. La ventana es difícil de prever incluso con ciclos regulares [10]. | |
 | Fase «ovulatoria» | El día estimado y uno a cada lado | Hace falta un nombre para esos días. | **Decisión nuestra**: no hay límites universales. |
 | «Estimada» | En todas las fases menos la menstrual | La menstruación se anota; lo demás se deduce. Con ciclos regulares puede no haber ovulación [1]. | |
 | Fuera de 21 a 35 días | Solo se nombra la menstruación | Contar hacia atrás deja de ser prudente. | **Decisión nuestra.** |
@@ -79,8 +80,7 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 | Atípicos y olvidos | 6 | 87 % | ±5,0 días | 3,0 días | 6 % | 11 % |
 
 - **Sangrado fuera de la regla:** con las tasas de [13], si se anota como manchado no estropea ningún inicio (antes, al 68 % de las usuarias en 6 ciclos). Si se anota como leve, al 60 %: de ahí que el nivel «Manchado» importe.
-- **Sueño y dolor sin relación alguna:** se afirma una entre el 0 % y el 5 % de las veces con 30, 60 y 120 días, también cuando los días seguidos se parecen mucho.
-
+- **Sueño y dolor sin relación alguna:** se afirma una entre el 0 % y el 7 % de las veces con 30, 60 y 120 días (1.000 repeticiones por caso). El peor caso son 60 días muy parecidos entre sí. El intervalo del 95 % apunta a un 5 %, pero **no lo garantiza**.
 - **Supuestos:** ciclos normales con media de 28,7 a 29,3 días; 2,2 a 3,4 días de variación entre mujeres y 1,8 a 2,6 de variación propia de media. El 6 % de ciclos atípicos y el 5 % de reglas sin anotar los elegimos nosotros.
 - **Coste de quitar los ciclos largos:** el margen baja y se pierden unos pocos aciertos, porque a veces el ciclo largo era real.
 - **Mediana y margen:** `√(1 + 1/n)` es el factor de la media; el de la mediana es algo mayor. Con 6 ciclos la diferencia no llega al 4 % y casi siempre se pierde al redondear.
@@ -90,7 +90,9 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 - **No es un anticonceptivo ni un diagnóstico.**
 - **Adolescencia:** hasta 3 años tras la primera regla, los ciclos de hasta 45 días entran en lo esperable [2][4]. La app no pregunta la edad y usa 21 a 35.
 - **Anticoncepción hormonal, embarazo, posparto, lactancia y perimenopausia:** las estimaciones pueden no valer y la app aún no lo pregunta.
-- **Un sangrado a mitad de ciclo anotado como leve** abre ciclo si han pasado 10 días: la app no puede distinguirlo de una regla.
+- **Un sangrado a mitad de ciclo anotado como leve** abre ciclo desde el día 11: la app no puede distinguirlo de una regla.
+- **Si la regla de verdad llega en los días 8 a 10** de un sangrado anterior, queda fuera y ese ciclo sale más largo. La siguiente vuelve a contar tras dos días sin sangrar.
+- **Con pocos ciclos, un olvido puede pasar inadvertido.** Con 28 y 56 días se avisa, pero no se corrige. Si se olvida una de cada dos reglas (28, 56, 28, 56), la media sale 42 y no se avisa.
 - **Una regla de verdad muy larga** entre ciclos (más de 1,5 veces la mediana) se trata como un posible olvido.
 - **Repetir la pregunta cada día** aumenta las falsas relaciones entre sueño y dolor por encima de lo simulado, que mira una sola vez.
 - **Las cohortes grandes son de usuarias de apps**, a menudo jóvenes y de países ricos.
