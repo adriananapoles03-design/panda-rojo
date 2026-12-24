@@ -134,7 +134,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
           <p class="warn">La ventana fértil es una estimación por calendario: no sirve para evitar un embarazo.</p>
         )}
         {shows((d) => d.inPred) && <p class="muted small">Las fechas son estimaciones, no diagnósticos.</p>}
-        {view.rest && (
+        {(view.rest || (!pred && view.cycles.length > 0)) && (
           <p class="muted small">{view.rest === 'paused' ? `Sin estimaciones por ahora. ${waitText(view)}` : waitText(view)}</p>
         )}
         {pred && !dates && (

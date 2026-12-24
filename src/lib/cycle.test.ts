@@ -8,9 +8,11 @@ import {
   counted,
   cycleLengths,
   cycleTags,
+  dayTitle,
   doubtOn,
   fixNote,
   hasUnnoted,
+  MAX_CYCLE_DAY,
   isOutside,
   lateNote,
   likelyMissed,
@@ -30,6 +32,7 @@ import {
   stdDev,
   untilToday,
   variationText,
+  savedText,
   settle,
   waitText,
   type DayLog,
@@ -470,8 +473,15 @@ describe('phaseOn', () => {
     }
   });
 
-  it('con un solo inicio, o ninguno, no se estima', () => {
-    expect(at('2026-01-06', ['2026-01-05']).phase).toBe('sin estimar');
+  it('con un solo inicio se sabe la regla y el día del ciclo, sin estimar nada más', () => {
+    const one = ['2026-01-05'];
+    expect(at('2026-01-04', one)).toMatchObject({ phase: 'sin estimar', cycleDay: null });
+    expect(at('2026-01-05', one)).toMatchObject({ phase: 'menstrual', cycleDay: 1 });
+    expect(at('2026-01-09', one)).toMatchObject({ phase: 'menstrual', cycleDay: 5 });
+    for (let i = 5; i < 200; i++) {
+      const cycleDay = i < MAX_CYCLE_DAY ? i + 1 : null;
+      expect(at(addDays('2026-01-05', i), one)).toMatchObject({ phase: 'sin estimar', cycleDay, fertile: false, ovulationDay: null, late: false });
+    }
     expect(at('2026-01-06', []).phase).toBe('sin estimar');
   });
 
@@ -561,6 +571,83 @@ describe('plural', () => {
   it('distingue uno de varios', () => {
     expect(plural(1, 'día')).toBe('1 día');
     expect(plural(5, 'ciclo')).toBe('5 ciclos');
+  });
+});
+
+describe('sin predicción', () => {
+  const logs = bleed('2026-01-05', 4);
+
+  it('el titular es la regla y después el día del ciclo; con fase, la fase', () => {
+    const { day } = overview(logs, [], '2026-01-12');
+    expect(dayTitle(day('2026-01-06'))).toBe('Fase menstrual');
+    expect(dayTitle(day('2026-01-12'))).toBe('Día 8 del ciclo');
+    expect(dayTitle(day('2026-01-01'))).toBe('Fase sin estimar');
+    const two = overview([...logs, ...bleed('2026-02-02', 4)], [], '2026-02-10');
+    expect(dayTitle(two.day('2026-02-10'))).toBe('Fase folicular estimada');
+  });
+
+  it('dice qué falta para estimar', () => {
+    expect(waitText(overview([], [], '2026-01-12'))).toContain('dos periodos');
+    expect(waitText(overview(logs, [], '2026-01-12'))).toBe('Con tu próxima regla sabré cuánto dura tu ciclo y podré estimar fechas.');
+  });
+
+  it('si el último inicio es muy antiguo deja de contar días, y lo dice sin culpar', () => {
+    const last = addDays('2026-01-05', MAX_CYCLE_DAY - 1);
+    expect(overview(logs, [], last).day(last).cycleDay).toBe(MAX_CYCLE_DAY);
+    expect(waitText(overview(logs, [], last))).toContain('podré estimar');
+    const old = overview(logs, [], addDays(last, 1));
+    expect(dayTitle(old.day(addDays(last, 1)))).toBe('Fase sin estimar');
+    expect(waitText(old)).toContain('45 días o más');
+    expect(old.day('2026-01-10').cycleDay).toBe(6); // aquel día sigue siendo cierto
+  });
+
+  it('respeta las correcciones y las pausas', () => {
+    const fix = (date: string, period: boolean) => {
+      const changed = applyFix(logs, date, { period });
+      return logs.map((l) => changed.find((c) => c.date === l.date) ?? l);
+    };
+    expect(overview(fix('2026-01-05', false), [], '2026-01-12').day('2026-01-12')).toMatchObject({ cycleDay: null, phase: 'sin estimar' });
+    expect(overview(fix('2026-01-06', true), [], '2026-01-12').day('2026-01-12').cycleDay).toBe(7);
+    expect(overview(logs, [{ from: '2026-01-10' }], '2026-01-12').day('2026-01-06')).toMatchObject({ cycleDay: null, phase: 'sin estimar' });
+    const back = [{ from: '2026-01-10', to: '2026-01-20' }];
+    expect(overview(logs, back, '2026-01-25').day('2026-01-25').cycleDay).toBeNull();
+    // La primera regla tras volver ya se reconoce, aunque aún no haya con qué estimar.
+    const next = overview([...logs, ...bleed('2026-02-02', 4)], back, '2026-02-03');
+    expect(next.pred).toBeNull();
+    expect(next.day('2026-02-03')).toMatchObject({ phase: 'menstrual', cycleDay: 2 });
+  });
+
+  it('un sangrado fuera de la regla se sigue diciendo', () => {
+    const odd = [...logs, ...bleed('2026-01-13', 1)];
+    expect(overview(odd, [], '2026-01-13').day('2026-01-13')).toMatchObject({ outside: true, cycleDay: 9, phase: 'sin estimar' });
+  });
+});
+
+describe('savedText', () => {
+  const logs = bleed('2026-01-05', 4);
+  const TODAY = '2026-02-20';
+  const said = (before: DayLog[], after: DayLog[], date: string, pauses = [] as { from: string; to?: string }[]) =>
+    savedText(overview(before, pauses, TODAY).day(date), overview(after, pauses, TODAY).day(date));
+
+  it('cuenta que empieza un ciclo, también si es otro día o si se adelanta el inicio', () => {
+    expect(said([], bleed('2026-02-20', 1), '2026-02-20')).toBe('Guardado · Día 1 del ciclo');
+    expect(said(logs, [...logs, ...bleed('2026-02-02', 1)], '2026-02-02')).toBe('Guardado · Día 1 del ciclo');
+    expect(said(logs, [...logs, ...bleed('2026-01-04', 1)], '2026-01-04')).toBe('Guardado · Día 1 del ciclo');
+  });
+
+  it('cuenta que ese día deja de abrir ciclo y que un sangrado queda fuera de la regla', () => {
+    expect(said(logs, logs.slice(1), '2026-01-05')).toBe('Guardado · Ya no abre ciclo');
+    expect(said(logs, [...logs, ...bleed('2026-01-13', 1)], '2026-01-13')).toBe('Guardado · Fuera de la regla');
+  });
+
+  it('si no cambia nada importante, solo «Guardado»', () => {
+    expect(said(logs, logs, '2026-01-05')).toBe('Guardado');
+    expect(said(logs, [...logs, ...bleed('2026-01-09', 1)], '2026-01-09')).toBe('Guardado');
+    expect(said([], bleed('2026-02-20', 1, 'spotting'), '2026-02-20')).toBe('Guardado');
+  });
+
+  it('en pausa no nombra el día del ciclo', () => {
+    expect(said([], bleed('2026-02-20', 1), '2026-02-20', [{ from: '2026-02-01' }])).toBe('Guardado');
   });
 });
 

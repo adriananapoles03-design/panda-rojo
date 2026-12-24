@@ -52,6 +52,7 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 | Advertencia | Siempre que se muestra la ventana, junto a la etiqueta en Hoy y bajo la leyenda en el calendario: es una estimación por calendario y no sirve para evitar un embarazo. | Las apps acertaron el día como mucho el 21 % de las veces [11]. La ventana es difícil de prever incluso con ciclos regulares [10]. | |
 | Fase «ovulatoria» | El día estimado y uno a cada lado | Hace falta un nombre para esos días. | **Decisión nuestra**: no hay límites universales. |
 | «Estimada» | En todas las fases menos la menstrual | La menstruación se anota; lo demás se deduce. Con ciclos regulares puede no haber ovulación [1]. | |
+| Sin predicción (`phaseOn`, `MAX_CYCLE_DAY`) | Con un inicio anotado se dice «Fase menstrual» durante la regla y el día del ciclo, hasta el 45. Desde el 46, ni día ni fase, salvo que siga la regla. Con predicción no hay límite: se avisa del retraso. | El día 1 es el primero de la regla [5]: contar desde él no es estimar. Los ciclos de hasta 45 días entran en lo esperable en los primeros años [2][4]; más allá, y sin otro ciclo con que comparar, es fácil que falte una regla por anotar. | Cortar en 45 es **decisión nuestra**. En pausa, y al volver hasta la próxima regla, no se dice. |
 | Fuera de 21 a 35 días | Solo se nombra la menstruación | Contar hacia atrás deja de ser prudente. | **Decisión nuestra.** |
 
 ## Patrones (`src/lib/insights.ts`)

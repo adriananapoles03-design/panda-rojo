@@ -39,6 +39,8 @@ export const REJOIN_DAYS = 7;
 export const LUTEAL_DAYS = 13;
 /** Con más margen que este a cada lado, la estimación no orienta. */
 export const WIDE_PAD = 7;
+/** Sin predicción, último día del ciclo que se cuenta: después es más probable que falte una regla por anotar. */
+export const MAX_CYCLE_DAY = 45;
 
 /** Lo habitual en adultas, en días. */
 export const isUsual = (length: number) => length >= 21 && length <= 35;
@@ -479,6 +481,20 @@ const UNKNOWN: DayPhase = { phase: 'sin estimar', cycleDay: null, fertile: false
 export const phaseName = (phase: CyclePhase) =>
   `Fase ${phase}${phase === 'menstrual' || phase === 'sin estimar' ? '' : ' estimada'}`;
 
+/** Lo primero que se dice de un día: su fase o, si no se estima, el día del ciclo. */
+export const dayTitle = ({ phase, cycleDay }: DayPhase) =>
+  phase === 'sin estimar' && cycleDay ? `Día ${cycleDay} del ciclo` : phaseName(phase);
+
+/** Qué decir al guardar un día: lo importante que cambió en él, si algo cambió. */
+export function savedText(before: DayPhase, after: DayPhase): string {
+  const what =
+    after.cycleDay === 1 && before.cycleDay !== 1 ? 'Día 1 del ciclo'
+    : before.cycleDay === 1 && after.cycleDay !== 1 ? 'Ya no abre ciclo'
+    : after.outside && !before.outside ? 'Fuera de la regla'
+    : '';
+  return what ? `Guardado · ${what}` : 'Guardado';
+}
+
 /** Días desde el inicio (0 = primer día) hasta la ovulación estimada: el día (ciclo - 13), contando desde 1. */
 const ovulationOffset = (cycleLen: number) => cycleLen - LUTEAL_DAYS - 1;
 
@@ -518,6 +534,13 @@ export function phaseFor(date: string, pred: Prediction | null, lastPeriodLen: n
 export function phaseOn(date: string, logs: DayLog[], starts: string[], pred: Prediction | null): DayPhase {
   const outside = isOutside(date, logs);
   const i = starts.findIndex((s) => s > date);
+  if (i < 0 && !pred && starts.length) {
+    // Sin nada con qué estimar, lo anotado basta para saber si hay regla y, un tiempo prudente, el día del ciclo.
+    const last = starts[starts.length - 1];
+    const k = diffDays(last, date);
+    const menstrual = k < periodLength(logs, last);
+    return { ...UNKNOWN, phase: menstrual ? 'menstrual' : 'sin estimar', cycleDay: menstrual || k < MAX_CYCLE_DAY ? k + 1 : null, outside };
+  }
   if (i < 0) return { ...phaseFor(date, pred, pred ? periodLength(logs, pred.lastStart) : 0), outside };
   if (i === 0) return UNKNOWN;
   const length = diffDays(starts[i - 1], starts[i]);
@@ -547,6 +570,7 @@ export interface Overview {
   said: Said;
   pred: Prediction | null;
   rest: 'paused' | 'resuming' | null; // sin estimar a petición, o a la espera de la primera regla tras volver
+  stale: boolean; // sin predicción y con el último inicio tan atrás que ya no se cuenta el día del ciclo
   day: (date: string) => DayPhase;
 }
 
@@ -571,6 +595,7 @@ export function overview(logs: DayLog[], pauses: Pause[], today: string): Overvi
     said,
     pred,
     rest,
+    stale: !pred && !rest && !!starts.length && diffDays(starts[starts.length - 1], today) >= MAX_CYCLE_DAY,
     day(date) {
       if (rest === 'paused') return UNKNOWN;
       const next = starts.findIndex((s) => s > date);
@@ -583,13 +608,14 @@ export function overview(logs: DayLog[], pauses: Pause[], today: string): Overvi
 }
 
 /** Qué decir cuando no hay predicción. */
-export function waitText({ rest, cycles }: Overview): string {
+export function waitText({ rest, cycles, stale }: Overview): string {
   if (rest === 'paused') return 'Tu diario sigue aquí para lo que quieras anotar.';
   if (rest) return 'Volveré a estimar con tu próxima regla.';
   if (!cycles.length) return 'Anota el sangrado de cada día. Con dos periodos podré estimar el siguiente.';
+  if (stale) return `Hace ${MAX_CYCLE_DAY} días o más de tu última regla anotada. Con la próxima vuelvo a contar.`;
   return cycles.length > 1
     ? 'Aún no hay ningún ciclo que cuente para estimar. Con tu próxima regla lo intento otra vez.'
-    : 'Primer periodo anotado. Con el siguiente podré estimar fechas.';
+    : 'Con tu próxima regla sabré cuánto dura tu ciclo y podré estimar fechas.';
 }
 
 /** Por qué un ciclo es especial, para que se note en el historial. */
