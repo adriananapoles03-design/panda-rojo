@@ -49,7 +49,8 @@ export function mergeDraft(base: Draft, after: Draft, from: Draft): Draft {
   const added = splitMedication(after.medication).filter((m) => !hasMedication(from.medication, m));
   const written = after.notes !== from.notes && after.notes.trim();
   const notes = !written || !base.notes || base.notes === from.notes ? pick('notes')
-    : written === base.notes.trim() ? base.notes : `${base.notes}\n${after.notes}`;
+    : base.notes.includes(written) ? base.notes
+    : written.includes(base.notes.trim()) ? after.notes : `${base.notes}\n${after.notes}`;
   return {
     flow: pick('flow'),
     pain: pick('pain'),

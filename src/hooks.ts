@@ -27,7 +27,8 @@ export function refresh(key: string): Promise<void> {
   return reload(key);
 }
 
-async function reload(key: string, away = false): Promise<void> {
+/** Lo mismo, solo en esta ventana. */
+export async function reload(key: string, away = false): Promise<void> {
   const load = loaders.get(key);
   if (!load) return;
   const value = await load();

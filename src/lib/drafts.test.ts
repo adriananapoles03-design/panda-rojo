@@ -144,3 +144,14 @@ describe('el registro cambió por debajo', () => {
     expect(rebase(mine, log({ notes: 'b' }), log({ notes: 'b', updatedAt: 2 }))).toBe(mine);
   });
 });
+
+describe('notas de dos sitios', () => {
+  const note = (notes: string) => ({ ...toDraft(undefined), notes });
+  it('no repite lo que una ya contiene, y si no, las suma', () => {
+    expect(mergeDraft(note('me duele'), note('me duele mucho'), note('')).notes).toBe('me duele mucho');
+    expect(mergeDraft(note('hoy me duele mucho'), note('me duele'), note('')).notes).toBe('hoy me duele mucho');
+    const once = mergeDraft(note('fuera'), note('aquí'), note(''));
+    expect(once.notes).toBe('fuera\naquí');
+    expect(mergeDraft(note('fuera'), once, note('')).notes).toBe('fuera\naquí');
+  });
+});
