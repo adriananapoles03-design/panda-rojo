@@ -34,5 +34,6 @@ Colores, tipografía, formas y sus reglas están en `DESIGN.md`. Léelo antes de
 
 - Los datos de salud no salen del dispositivo: sin analíticas, terceros ni peticiones externas.
 - Las predicciones son estimaciones con margen y los patrones son asociaciones; nunca diagnósticos.
+- Cada cálculo, umbral y afirmación sobre salud está en `docs/rigor.md` con su referencia o como decisión nuestra. Si cambias uno, actualiza ese archivo en el mismo commit.
 - La lógica vive en `src/lib`, pura y con tests. Las pantallas solo la muestran.
 - Al cambiar tablas o índices en `src/db.ts`, añade una `version(n)` nueva; no edites las publicadas.
