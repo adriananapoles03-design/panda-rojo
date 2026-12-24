@@ -501,7 +501,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           <div class="card">
             <div class="field">
               <span class="field__head">
-                <span>{painLabel}<span class="unset"> · {draft.pain === undefined ? 'sin anotar' : <><strong>{draft.pain}</strong>/10</>}</span></span>
+                <span>Peor dolor<span class="unset"> · {draft.pain === undefined ? 'sin anotar' : <><strong>{draft.pain}</strong>/10</>}</span></span>
                 {draft.pain !== undefined && (
                   <button
                     class="link"
