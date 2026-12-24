@@ -25,9 +25,10 @@ export interface DayLog {
   period?: boolean; // corregido a mano: aquí empieza una regla, o este sangrado no lo es
   atLeast?: boolean; // inicio de una regla de la que no se sabe cuánto duró: al menos, lo anotado
   counts?: boolean; // corregido a mano, en el inicio: si el ciclo entra o no en las cuentas
+  gap?: boolean; // con `counts: false`: no cuenta por si falta una regla en medio. Al añadirla, deja de valer
   instead?: string[]; // al elegir esta regla dejaron de valer las elegidas estos días; vuelven si se restablece
   from?: { period?: string; counts?: string }; // el día en que se contestó, si la respuesta pasó de otro
-  off?: Pick<DayLog, 'period' | 'counts' | 'instead' | 'from'>; // lo que valía aquí antes de quitar el sangrado, por si vuelve
+  off?: Pick<DayLog, 'period' | 'counts' | 'gap' | 'instead' | 'from'>; // lo que valía aquí antes de quitar el sangrado, por si vuelve
   updatedAt: number; // marca de tiempo local, para sincronizar después
 }
 
@@ -76,6 +77,15 @@ export interface Period {
  * de poder abrir otro ciclo.
  */
 export function periods(logs: DayLog[]): Period[] {
+  let found = grouped.get(logs);
+  if (!found) grouped.set(logs, (found = groupPeriods(logs)));
+  return found;
+}
+
+/** Cada día y cada fila preguntan por lo mismo: se agrupa una vez por lista, que nunca se modifica. */
+const grouped = new WeakMap<DayLog[], Period[]>();
+
+function groupPeriods(logs: DayLog[]): Period[] {
   const out: Period[] = [];
   let before = ''; // último día con sangrado de regla, dentro o fuera
   let outside = false;
@@ -104,7 +114,7 @@ export function periods(logs: DayLog[]): Period[] {
   return out;
 }
 
-export type Fix = Partial<Pick<DayLog, 'period' | 'counts' | 'instead' | 'from'>>;
+export type Fix = Partial<Pick<DayLog, 'period' | 'counts' | 'gap' | 'instead' | 'from'>>;
 
 /** Lo que se puede contestar: qué es ese sangrado y si el ciclo cuenta. */
 const ANSWERS = ['period', 'counts'] as const;
@@ -118,7 +128,7 @@ const near = (a: DayLog, b: DayLog) => !!a.period && !!b.period && isBleeding(a)
 /** Quita una respuesta; las demás siguen. */
 function without<T extends Fix>(fix: T, key: Answer): T {
   const { [key]: _, ...from } = fix.from ?? {};
-  return { ...fix, [key]: undefined, ...(key === 'period' && { instead: undefined }), from: Object.keys(from).length ? from : undefined };
+  return { ...fix, [key]: undefined, ...(key === 'period' ? { instead: undefined } : { gap: undefined }), from: Object.keys(from).length ? from : undefined };
 }
 
 /** Pone en un día la respuesta que venía de `origin`. */
@@ -127,7 +137,7 @@ function given<T extends Fix>(to: T, key: Answer, answer: Fix, date: string, ori
   return {
     ...clean,
     [key]: answer[key],
-    ...(key === 'period' && { instead: answer.instead }),
+    ...(key === 'period' ? { instead: answer.instead } : { gap: answer.gap }),
     ...(origin !== date && { from: { ...clean.from, [key]: origin } }),
   };
 }
@@ -154,15 +164,18 @@ const changedFrom = (logs: DayLog[], days: Days) => {
   return [...days.values()].filter((l) => old.get(l.date) !== l);
 };
 
-/** Lo que cambia, sin que un ciclo confirmado que se parte deje su «cuenta» al trozo: se confirmó otro más largo. */
+/**
+ * Lo que cambia, sin que un ciclo que se parte deje al trozo lo que se dijo del entero: si se confirmó, era otro más
+ * largo; si no contaba por si faltaba una regla, ya está. Un «no contar» por otra razón, o sin decir cuál, se queda.
+ */
 function settled(logs: DayLog[], days: Days): DayLog[] {
   const found = periods(logs);
-  if (!found.some((p) => p.said)) return changedFrom(logs, days);
+  if (!found.some((p) => p.said !== undefined)) return changedFrom(logs, days);
   const starts = periodStarts([...days.values()]);
   for (const [i, p] of found.entries()) {
     const next = found[i + 1]?.start;
-    if (!p.said || !next || ![p.start, next].every((s) => starts.includes(s)) || !starts.some((s) => s > p.start && s < next)) continue;
-    for (const l of days.values()) if (l.counts && within(l.date, p)) days.set(l.date, without(l, 'counts'));
+    if (p.said === undefined || !next || ![p.start, next].every((s) => starts.includes(s)) || !starts.some((s) => s > p.start && s < next)) continue;
+    for (const l of days.values()) if ((l.counts || l.gap) && within(l.date, p)) days.set(l.date, without(l, 'counts'));
   }
   return changedFrom(logs, days);
 }
@@ -182,7 +195,7 @@ export function applyFix(logs: DayLog[], date: string, change: Fix): DayLog[] {
   for (const key of ANSWERS) {
     if (!(key in change)) continue;
     recall(now, key, originOf(day!, key, date));
-    now.set(date, { ...without(now.get(date)!, key), [key]: change[key] });
+    now.set(date, { ...without(now.get(date)!, key), [key]: change[key], ...(key === 'counts' && change.gap && { gap: true }) });
   }
   if (change.period) {
     // Dos reglas no caben en menos de 10 días: la última elegida sustituye a la otra, y se apunta cuál era.
@@ -202,7 +215,9 @@ export function applyFix(logs: DayLog[], date: string, change: Fix): DayLog[] {
       if (d === date || counts === undefined) continue;
       // Si el inicio se movió, lo que se dijo del ciclo quedó en otro día: de la misma regla, o del inicio al que sustituyó.
       const replaced = !('period' in change) && d < own.start && diffDays(d, own.start) < MIN_CYCLE_DAYS && !found.some((p) => within(d, p));
-      if (within(d, own) || replaced) now.set(d, without(now.get(d)!, 'counts'));
+      if (!within(d, own) && !replaced) continue;
+      recall(now, 'counts', originOf(now.get(d)!, 'counts', d)); // tampoco queda apagada en el día en que se contestó
+      now.set(d, without(now.get(d)!, 'counts'));
     }
   }
   return settled(logs, now);
@@ -226,7 +241,7 @@ export function carryFix(logs: DayLog[], date: string, next?: DayLog): DayLog[] 
   const was = !!old && inPeriods(old);
   now.delete(date);
   const rest = all();
-  if (next) now.set(date, { ...next, period: old?.period, counts: old?.counts, instead: old?.instead, from: old?.from, off: old?.off, atLeast: next.atLeast ?? old?.atLeast });
+  if (next) now.set(date, { ...next, period: old?.period, counts: old?.counts, gap: old?.gap, instead: old?.instead, from: old?.from, off: old?.off, atLeast: next.atLeast ?? old?.atLeast });
   const is = all().some((l) => l.date === date && inPeriods(l));
 
   if (old && !is) {
@@ -329,8 +344,9 @@ export const periodLength = (logs: DayLog[], start: string): number =>
 
 /** ¿Hay algún día sin sangrado anotado, ni siquiera «ninguno», dentro de la menstruación que empieza en `start`? */
 export function hasUnnoted(logs: DayLog[], start: string): boolean {
-  const noted = new Set(logs.filter((l) => l.flow).map((l) => l.date));
-  return Array.from({ length: periodLength(logs, start) }, (_, i) => addDays(start, i)).some((d) => !noted.has(d));
+  const days = periodLength(logs, start);
+  const end = addDays(start, days);
+  return logs.filter((l) => l.flow && l.date >= start && l.date < end).length < days;
 }
 
 /** Días de esa menstruación en los que no se dijo cuánto se sangró. */
@@ -371,6 +387,23 @@ export function variationText(lengths: number[]): string | null {
   const days = Math.round(stdDev(lengths));
   if (days === 0) return 'Tus ciclos duran casi siempre lo mismo.';
   return `Tus ciclos suelen variar ${days === 1 ? 'alrededor de un día' : `unos ${days} días`}.`;
+}
+
+/** Ciclos que enseña el gráfico. */
+export const CHARTED = 12;
+/** Días de diferencia que en el gráfico casi no se ven: menos de una décima parte de su alto. */
+const ALIKE_DAYS = 3;
+
+/** ¿Duran casi lo mismo y ninguno se sale de lo habitual? Entonces el gráfico no aporta: serían barras iguales. */
+export const lookAlike = (lengths: number[]) => lengths.every(isUsual) && Math.max(...lengths) - Math.min(...lengths) <= ALIKE_DAYS;
+
+/** Lo que se vería en el gráfico cuando no hace falta. Calla si ya lo dice el rango de arriba, o si alguno de los últimos no cuenta en él. */
+export function alikeText(lengths: number[], said: Said = []): string | null {
+  const recent = lengths.slice(-CHARTED);
+  const used = counted(lengths, said);
+  const [min, max] = [Math.min(...recent), Math.max(...recent)];
+  if (!lookAlike(recent) || !usable(lengths, said).slice(-CHARTED).every(Boolean) || (min === Math.min(...used) && max === Math.max(...used))) return null;
+  return `Tus últimos ${recent.length} ciclos duran ${min === max ? plural(min, 'día') : `entre ${min} y ${max} días`}.`;
 }
 
 /** Ciclos recientes que miran la predicción y la búsqueda de reglas sin anotar. */
@@ -505,7 +538,7 @@ export const TEST_ADVICE =
 
 /** Qué decir cuando la regla no llega. Pasados 90 días ya no toca restarle importancia. */
 const lateNote = (days: number, late: boolean) =>
-  days < 90
+  days < LONG_WAIT
     ? `${late ? '' : `Han pasado ${MAX_CYCLE_DAY} días o más desde la última regla anotada. `}Es frecuente que la regla varíe. ${TEST_ADVICE}`
     : 'Han pasado 90 días o más desde la última regla anotada: conviene comentarlo en una consulta, salvo que estés embarazada o dando el pecho. Si podría haber embarazo, puedes hacerte una prueba ya. Si sale negativa, consúltalo igualmente.';
 
@@ -520,6 +553,7 @@ export interface DayPhase {
   outside: boolean; // hay sangrado que no es de la menstruación
   length?: number; // duración real, solo si el ciclo ya terminó
   paused?: boolean; // el ciclo coincide con una pausa: no se estima
+  open?: boolean; // quizá siga la regla: desde el último sangrado no se ha dicho nada
 }
 
 const UNKNOWN: DayPhase = { phase: 'sin estimar', cycleDay: null, fertile: false, ovulationDay: null, late: false, outside: false };
@@ -580,9 +614,12 @@ export function phaseFor(date: string, pred: Prediction | null, lastPeriodLen: n
  */
 export function phaseOn(date: string, logs: DayLog[], starts: string[], pred: Prediction | null): DayPhase {
   const day = phaseAsNoted(date, logs, starts, pred);
-  // Si no se sabe cuánto duró la regla, hasta el día 7 pudo seguir: no se nombra otra fase.
-  const open = day.phase !== 'menstrual' && !!day.cycleDay && day.cycleDay <= REJOIN_DAYS && periods(logs).some((p) => p.atLeast && diffDays(p.start, date) === day.cycleDay! - 1);
-  return open ? { ...day, phase: 'sin estimar' } : day;
+  if (day.phase === 'menstrual' || !day.cycleDay || day.cycleDay > REJOIN_DAYS) return day;
+  // Hasta el día 7, sin nada dicho del sangrado desde el último anotado, la regla pudo seguir: no se nombra otra fase.
+  // Con «No lo sé» tampoco, aunque se diga algo más tarde: sigue sin saberse cuándo terminó.
+  const own = periods(logs).find((p) => p.start === addDays(date, 1 - day.cycleDay!))!;
+  const open = !logs.some((l) => l.flow && l.date >= addDays(own.start, own.days) && l.date <= date);
+  return open || own.atLeast ? { ...day, phase: 'sin estimar', ...(open && { open }) } : day;
 }
 
 function phaseAsNoted(date: string, logs: DayLog[], starts: string[], pred: Prediction | null): DayPhase {
@@ -606,7 +643,7 @@ function phaseAsNoted(date: string, logs: DayLog[], starts: string[], pred: Pred
 /** Lo que conviene explicar de un día pasado, si hay algo. */
 export function pastNote({ cycleDay, length, paused, late }: DayPhase): string | null {
   if (late) return null;
-  if (!cycleDay) return 'Es anterior a tu primer periodo anotado.';
+  if (!cycleDay) return 'Es anterior a tu primera regla anotada.';
   if (!length) return null;
   if (paused) return `Este ciclo duró ${length} días. Coincidió con una pausa, así que no lo estimo.`;
   return `Este ciclo duró ${length} días.${isUsual(length) ? '' : ' Fuera de 21 a 35 prefiero no estimar la ovulación.'}`;
@@ -662,16 +699,56 @@ export function overview(logs: DayLog[], pauses: Pause[], today: string): Overvi
   };
 }
 
+/** Los ciclos que se pidió no contar, o que tocan una pausa, y dónde verlos: el historial enseña los `rows` últimos. */
+export function apartText({ cycles, said }: Overview, rows: number): string | null {
+  const apart = cycles.flatMap((c, i) => (c.length && said[i] === false ? i : []));
+  if (!apart.length) return null;
+  const one = apart.length === 1;
+  return `${one ? 'Un ciclo queda' : `${apart.length} ciclos quedan`} fuera de estas cuentas. ${one ? 'Lo' : 'Los'} ves en el historial${apart[0] < cycles.length - rows ? ', con «Ver todos»' : ''}.`;
+}
+
+/** Días sin regla desde los que se aconseja consultar, sean como sean los ciclos. */
+const LONG_WAIT = 90;
+
+/**
+ * ¿Lo suyo son ciclos de más de MAX_CYCLE_DAY? Más de la mitad de los últimos que cuentan, con alguno confirmado o
+ * cuatro al menos: con menos, pudo faltar una regla. Si pasan de LONG_WAIT, no se dan por habituales.
+ */
+function longByHabit({ cycles, pred }: Overview): boolean {
+  const recent = cycles.filter((c) => c.length && c.counts).slice(-RECENT);
+  const long = recent.filter((c) => c.length! > MAX_CYCLE_DAY);
+  return !!pred && pred.length < LONG_WAIT && long.length > recent.length / 2 && (recent.length > 3 || long.some((c) => c.said));
+}
+
 /**
  * El consejo si la regla no llega: pasado el margen de la predicción o, haya o no predicción, desde MAX_CYCLE_DAY días
- * tras la última anotada. En pausa, y al volver hasta la próxima regla, nada. Tampoco mientras sigue la regla.
+ * tras la última anotada. A quien suele tener ciclos más largos, solo lo primero, y siempre desde LONG_WAIT. En pausa, y al volver hasta la próxima regla, nada. Tampoco mientras sigue la regla.
  */
-export function lateAdvice({ cycles, rest, pred, day }: Overview, today: string, date = today): string | null {
+export function lateAdvice(view: Overview, today: string, date = today): string | null {
+  const { cycles, rest, pred, day } = view;
   const last = cycles[cycles.length - 1]?.start;
   if (!last || rest || day(today).phase === 'menstrual' || day(date).phase === 'menstrual') return null;
   const late = !!pred && today > pred.to && day(date).late;
-  const from = addDays(last, MAX_CYCLE_DAY);
+  const from = addDays(last, longByHabit(view) ? LONG_WAIT : MAX_CYCLE_DAY);
   return late || (today >= from && date >= from) ? lateNote(diffDays(last, today), late) : null;
+}
+
+/** El consejo que se ha visto en esta visita al día. */
+export interface Advice {
+  text: string;
+  last: string; // la última regla anotada entonces
+  settled?: boolean; // ya llegó: solo queda acompañar
+}
+
+/**
+ * El consejo que se enseña: sale en cuanto hace falta (`now`), pero no se va a media visita, que movería lo de debajo.
+ * Si deja de hacer falta por un sangrado nuevo, lo dice sin juzgar; el de LONG_WAIT se queda tal cual.
+ */
+export function adviceSeen({ cycles }: Overview, now: string | null, seen?: Advice): Advice | undefined {
+  const last = cycles[cycles.length - 1]?.start ?? '';
+  if (now) return { text: now, last };
+  if (!seen || last <= seen.last || seen.text === lateNote(LONG_WAIT, true)) return seen;
+  return { text: 'Has anotado sangrado. Si algo te preocupa, coméntalo en una consulta.', last: seen.last, settled: true };
 }
 
 /** Los ciclos que se pueden confirmar porque, sin ellos, no hay ninguno con que estimar. */
@@ -683,7 +760,7 @@ export function waitText(view: Overview): string {
   const { rest, cycles, stale } = view;
   if (rest === 'paused') return 'Tu diario sigue aquí para lo que quieras anotar.';
   if (rest) return 'Volveré a estimar con tu próxima regla.';
-  if (!cycles.length) return 'Anota el sangrado de cada día. Con dos periodos podré estimar el siguiente.';
+  if (!cycles.length) return 'Anota el sangrado de cada día. Con dos reglas podré estimar la siguiente.';
   const unsure = unsureCycles(view).map((c) => c.length!);
   if (unsure.length) return `${gapText(unsure)} Puedes añadirla o decirme que fue así.`;
   if (stale) return `Hace ${MAX_CYCLE_DAY} días o más de tu última regla anotada. Con la próxima vuelvo a contar.`;
@@ -702,7 +779,7 @@ export function cycleTags({ fixed, said, length, counts, paused }: Cycle): strin
 }
 
 /** El ciclo cuya regla incluye ese día. */
-export const cycleOf = (date: string, { cycles }: Overview) => cycles.find((c) => date >= c.start && date < addDays(c.start, c.days));
+export const cycleOf = (date: string, { cycles }: Overview) => cycles.find((c, i) => date >= c.start && !(date >= cycles[i + 1]?.start) && date < addDays(c.start, c.days));
 
 export interface Doubt {
   kind: 'short' | 'near' | 'long';

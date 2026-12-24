@@ -36,6 +36,9 @@ export function draftToLog(date: string, { medication, notes, ...rest }: Draft):
   return sameDraft(toDraft(log as DayLog), toDraft(undefined)) ? null : log;
 }
 
+/** ¿Hay algo que el calendario no diría con el sangrado? Síntomas, o lo que sea en un día sin sangrado anotado. */
+export const hasOther = (log?: DayLog): boolean => !!log && (log.symptoms.length > 0 || (!log.flow && !!draftToLog(log.date, toDraft(log))));
+
 /**
  * Lo recuperado al deshacer (`base`) más lo que cambió desde entonces, de `from` a `after`. Lo nuevo gana en su
  * campo; síntomas, medicación y nota se suman para no perder nada de lo escrito.

@@ -344,6 +344,33 @@ describe('añadir una regla pasada', () => {
     await database.delete();
   });
 
+  it('si parte uno que no contaba por si faltaba esa regla, vuelve a contar, y deshacer lo deja como estaba', async () => {
+    const database = createDb('test-past-gap');
+    for (const date of ['2026-01-05', '2026-03-02']) await saveLog({ date, flow: 'medium', symptoms: [] }, database);
+    await correct([['2026-01-05', { counts: false, gap: true }]], database);
+    const cycles = async () => overview(await database.logs.toArray(), [], TODAY).cycles.map((c) => [c.length, c.counts]);
+    expect((await cycles())[0]).toEqual([56, false]);
+    const swaps = await addPast('2026-02-02', 3, TODAY, database);
+    expect((await cycles()).slice(0, 2)).toEqual([[28, true], [28, true]]);
+    expect(await undoPast(swaps!, database)).toEqual([]);
+    expect(await database.logs.get('2026-01-05')).toMatchObject({ counts: false, gap: true });
+    await database.delete();
+  });
+
+  it('borrar la única regla de en medio y deshacer deja igual lo que se dijo del ciclo anterior', async () => {
+    for (const said of [{ counts: true }, { counts: false, gap: true }]) {
+      const database = createDb(`test-undo-${said.counts}`);
+      for (const date of ['2026-01-05', '2026-03-06', '2026-04-03']) await saveLog({ date, flow: 'medium', symptoms: [] }, database);
+      await correct([['2026-01-05', said]], database);
+      const seen = async () => ({ logs: (await database.logs.toArray()).map(({ updatedAt, ...l }) => l), cycles: overview(await database.logs.toArray(), [], TODAY).cycles });
+      const before = await seen();
+      expect(before.cycles[0]).toMatchObject({ length: 60, said: said.counts });
+      expect(await restoreLog((await deleteLog('2026-03-06', database))!, database)).toBe(true);
+      expect(await seen()).toEqual(before);
+      await database.delete();
+    }
+  });
+
   it('si entretanto otra ventana anotó algo que choca, no guarda nada', async () => {
     const database = createDb('test-past-clash');
     await saveLog({ date: '2026-05-08', flow: 'light', symptoms: [] }, database);

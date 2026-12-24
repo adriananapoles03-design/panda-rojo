@@ -30,8 +30,7 @@ export function App() {
   // El calendario recuerda el mes al volver de un día.
   const [month, setMonth] = useState<Month>(first.month ?? null);
   const online = useOnline();
-  const [guide, setGuide] = useState(false);
-  const openGuide = () => setGuide(true);
+  const [guide, setGuide] = useState<'top' | 'why'>();
   // Se llega a Ajustes desde «Ahora no estimar», o a Ciclos desde «Ver»: el foco va a ese control o a la colección.
   // Cuenta las veces: desde la guía se puede volver a pedir sin salir de Ajustes.
   const [aim, setAim] = useState(0);
@@ -91,14 +90,14 @@ export function App() {
       </header>
 
       <main class="main">
-        {tab === 'hoy' && <Hoy date={date} today={today} onDate={openDay} onStep={step} onGuide={openGuide} onPause={openPause} onCollection={() => go('ciclos', true)} onCycles={() => go('ciclos')} />}
+        {tab === 'hoy' && <Hoy date={date} today={today} onDate={openDay} onStep={step} onGuide={() => setGuide('why')} onPause={openPause} onCollection={() => go('ciclos', true)} onCycles={() => go('ciclos')} />}
         {tab === 'calendario' && <Calendario month={month} onMonth={(m) => { setMonth(m); remember({ month: m }); }} today={today} onPick={openDay} onCycles={() => go('ciclos')} />}
         {tab === 'ciclos' && <Ciclos today={today} aim={!!aim} />}
-        {tab === 'ajustes' && <Ajustes aim={aim} onGuide={openGuide} />}
+        {tab === 'ajustes' && <Ajustes aim={aim} onGuide={() => setGuide('top')} />}
       </main>
 
       {tab !== 'hoy' && <Aviso />}
-      {guide && <Guia onPause={openPause} onClose={() => setGuide(false)} />}
+      {guide && <Guia why={guide === 'why'} onPause={openPause} onClose={() => setGuide(undefined)} />}
 
       <nav class="tabbar" aria-label="Principal">
         {TABS.map(([key, label, icon]) => (

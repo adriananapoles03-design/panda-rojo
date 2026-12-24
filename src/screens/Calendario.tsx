@@ -6,7 +6,7 @@ import { Mes } from '../components/Mes';
 import { FLOWS } from './Hoy';
 import { dueUntil, isBleeding, overview, type DayLog } from '../lib/cycle';
 import { monthGrid, shownMonth, type Month } from '../lib/day';
-import { pendingDrafts } from '../lib/drafts';
+import { hasOther, pendingDrafts } from '../lib/drafts';
 import type { Pause } from '../lib/pause';
 
 interface Props {
@@ -35,6 +35,7 @@ export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
       iso,
       log,
       flow: log?.flow !== 'none' ? log?.flow : undefined,
+      other: hasOther(log),
       draft: unsaved.includes(iso),
       inPred: dates && iso >= dates.from && iso <= dates.to,
       fixed: isBleeding(log) && log!.period !== undefined,
@@ -46,16 +47,17 @@ export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
   const shows = (test: (d: Day) => unknown) => days.some((d) => d && test(d));
 
   const cell = (date: string) => {
-    const { log, flow, draft, inPred, fixed, info } = days.find((d) => d?.iso === date)!;
+    const { log, flow, other, draft, inPred, fixed, info } = days.find((d) => d?.iso === date)!;
     return {
       class: [flow && `flow--${flow}`, inPred && 'cell--pred', info.fertile && 'cell--fertile'].filter(Boolean).join(' '),
       label: [
         flow && `sangrado ${FLOWS.find((f) => f.value === flow)?.label.toLowerCase() ?? 'de regla, sin detallar'}${info.outside ? ', fuera de la regla' : ''}`,
         fixed && (log!.period ? 'corregido: aquí empieza la regla' : 'corregido: no es una regla'),
-        log && !flow && (log.flow ? 'sin sangrado' : 'sangrado sin anotar'),
-        log?.symptoms.length && 'con síntomas',
+        log?.flow === 'none' && 'sin sangrado',
+        other && (log!.symptoms.length ? 'con síntomas' : 'algo anotado'),
+        other && !log!.flow && 'sangrado sin anotar',
         draft && 'cambios sin guardar',
-        inPred && 'predicción de periodo',
+        inPred && 'regla prevista',
         info.fertile && 'ventana fértil estimada',
       ]
         .filter(Boolean)
@@ -64,8 +66,8 @@ export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
         <>
           {draft && <span class="cell__draft" />}
           {fixed && <span class="cell__fixed" />}
-          {log && !flow && <span class={log.flow ? 'cell__none' : 'cell__unset'} />}
-          {log && log.symptoms.length > 0 && <span class="cell__dot" />}
+          {log?.flow === 'none' && <span class="cell__none" />}
+          {other && <span class="cell__dots" />}
         </>
       ),
     };
@@ -87,11 +89,10 @@ export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
               Sangrado, de menos a más
             </li>
           )}
-          {shows((d) => d.inPred) && <li><i class="sw sw--pred" /> Predicción</li>}
+          {shows((d) => d.inPred) && <li><i class="sw sw--pred" /> Regla prevista</li>}
           {shows((d) => d.info.fertile) && <li><i class="sw sw--fertile" /> Ventana fértil estimada</li>}
-          {shows((d) => d.log?.symptoms.length) && <li><i class="sw sw--dot" /> Síntomas</li>}
+          {shows((d) => d.other) && <li><i class="sw sw--mark"><b class="cell__dots" /></i> Algo anotado</li>}
           {shows((d) => d.log?.flow === 'none') && <li><i class="sw sw--mark"><b class="cell__none" /></i> Sin sangrado</li>}
-          {shows((d) => d.log && !d.log.flow) && <li><i class="sw sw--mark"><b class="cell__unset" /></i> Sangrado sin anotar</li>}
           {shows((d) => d.fixed) && <li><i class="sw sw--mark"><b class="cell__fixed" /></i> Corregido por ti</li>}
           {shows((d) => d.draft) && <li><i class="sw sw--mark"><b class="cell__draft" /></i> Cambios sin guardar</li>}
         </ul>
@@ -107,7 +108,7 @@ export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
           <p class="muted small">
             {today > pred.to
               ? 'La regla no llegó en las fechas que esperaba. Cuando la anotes, volveré a marcar la próxima.'
-              : 'Tus ciclos varían mucho; aún no puedo afinar, así que no marco la próxima menstruación.'}
+              : 'Tus ciclos varían mucho; aún no puedo afinar, así que no marco la próxima regla.'}
           </p>
         )}
       </div>

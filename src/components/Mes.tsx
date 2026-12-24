@@ -1,7 +1,7 @@
 // Un mes en celdas, igual en Calendario y al añadir una regla pasada. Con teclado, Tab entra y sale; dentro, las flechas.
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { parseISO } from '../lib/dates';
+import { formatDate, parseISO } from '../lib/dates';
 import { arrowDay, monthGrid, moveMonth, shownMonth, type Month } from '../lib/day';
 
 interface Cell {
@@ -87,7 +87,7 @@ export function Mes({ month, today, until, chosen, heading: Heading = 'h2', day,
               disabled={!!until && iso > until}
               aria-current={iso === today ? 'date' : undefined}
               aria-pressed={chosen === undefined ? undefined : iso === chosen}
-              aria-label={`${parseISO(iso).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}${label ? `, ${label}` : ''}`}
+              aria-label={`${formatDate(iso, { weekday: 'long', day: 'numeric', month: 'long' })}${label ? `, ${label}` : ''}`}
               onClick={() => onPick(iso)}
             >
               {parseISO(iso).getDate()}

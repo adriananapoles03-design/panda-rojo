@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
 import { drafts, latestDraft, saving, setDraftFor } from '../borradores';
 import { getCare, makeCopy, protect, updateCare } from '../device';
@@ -11,6 +11,7 @@ import { Espera } from '../components/Espera';
 import { Carita, FEELINGS, Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
 import {
+  adviceSeen,
   basisText,
   countCycles,
   cycleOf,
@@ -22,6 +23,7 @@ import {
   overview,
   pastNote,
   savedText,
+  type Advice,
   type DayLog,
   type DayPhase,
   type Flow,
@@ -29,9 +31,9 @@ import {
 } from '../lib/cycle';
 import { collected, copyAge, met, offerCopy, postponed, remindCopy, shown } from '../lib/care';
 import { award, outfit } from '../lib/collection';
-import { addDays, parseISO, shortDate, todayISO } from '../lib/dates';
+import { addDays, formatDate, parseISO, shortDate, todayISO } from '../lib/dates';
 import { draftToLog, keepDraft, mergeDraft, pendingDrafts, sameDraft, toDraft, type Draft } from '../lib/drafts';
-import { parseSleep, showSleep, stepSleep, toggle } from '../lib/fields';
+import { parseSleep, showSleep, stepSleep, toggle, usualSleep } from '../lib/fields';
 import { hasMedication, joinTyped, recentMedications, splitTyped, toggleMedication, type Typed } from '../lib/medication';
 import { panditoMood } from '../lib/mood';
 import type { Pause } from '../lib/pause';
@@ -90,6 +92,33 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     // Se rehace solo al cambiar de día o al recargar los registros.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, logs]);
+  const page = useRef<HTMLElement>(null);
+  /** Dónde estaba cada tarjeta justo antes de guardar. */
+  const before = useRef<Map<HTMLElement, DOMRect> | undefined>(undefined);
+  const blocks = () => [...page.current!.querySelectorAll<HTMLElement>(':scope > .card:not(.remind), :scope > .foot')];
+  const measure = () => {
+    before.current = new Map(blocks().map((b) => [b, b.getBoundingClientRect()]));
+  };
+  // Cada visita a un día empieza con su alto justo.
+  useLayoutEffect(() => {
+    before.current = undefined;
+    for (const b of blocks()) b.style.minHeight = '';
+  }, [date]);
+  // Al guardar, nada se mueve bajo el dedo: lo que mengua guarda su alto hasta la próxima visita, y lo que crece por
+  // encima de lo que se ve se compensa. La primera tarjeta no cuenta: lo que se toca empieza en el sangrado.
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = undefined;
+    if (!was) return;
+    const all = blocks();
+    for (const b of all) if (was.has(b)) b.style.minHeight = `${was.get(b)!.height}px`;
+    const first = all.slice(1).find((b) => (was.get(b)?.top ?? -1) >= 0);
+    if (first) scrollBy(0, first.getBoundingClientRect().top - was.get(first)!.top);
+    // Lo que aun así se ha movido no recibe toques un momento: iban a lo que había antes en ese sitio.
+    const moved = all.filter((b) => was.has(b) && Math.abs(b.getBoundingClientRect().top - was.get(b)!.top) > 1);
+    for (const b of moved) b.style.pointerEvents = 'none';
+    setTimeout(() => moved.forEach((b) => (b.style.pointerEvents = '')), 350);
+  }, [logs]);
   /** La franja deja de hablar de lo que se guardó. */
   const hush = () => {
     clearTimeout(timer.current);
@@ -101,7 +130,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const view = overview(logs, pauses, today);
   const { pred } = view;
   const info = view.day(date);
-  // En un día pasado la próxima menstruación no viene a cuento.
+  // En un día pasado la próxima regla no viene a cuento.
   const note = date < today && (pred || info.length) ? pastNote(info) : undefined;
   const future = date > today;
   const [adding, setAdding] = useState(false);
@@ -114,7 +143,11 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const due = dueUntil(pred, today, date);
   // El día del ciclo va debajo cuando no es ya el titular.
   const dayBelow = !!info.cycleDay && (!!late || info.phase !== 'sin estimar');
-  const painLabel = `El peor dolor ${date === today ? 'de hoy' : 'del día'}`;
+  // Si no, ese renglón pregunta por el sangrado de hoy: al anotarlo, nada cambia de alto.
+  const asks = info.open && date === today;
+  // Lo que más se consulta es la fecha; con retraso, en plena regla, si quizá sigue o si no se puede afinar, manda el titular.
+  const dateFirst = pred && !pred.wide && !late && note === undefined && info.phase !== 'menstrual' && !info.open;
+  const painLabel = `Peor dolor ${date === today ? 'de hoy' : 'del día'}`;
   const mood = panditoMood(draft);
   // Con dolor o mal ánimo, ni al confirmar está contento.
   const cheer = mood === 'comfort' ? mood : 'happy';
@@ -139,9 +172,9 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const sleepText = typed !== undefined && parseSleep(typed) === draft.sleepHours ? typed : showSleep(draft.sleepHours);
   // También los ya guardados: uno quitado de la lista no desaparece de golpe al desmarcarlo.
   const chips = symptomsFor(symptoms, [...new Set([...(current?.symptoms ?? []), ...draft.symptoms].map((s) => s.id))]);
-  const usual = recentMedications(logs, today);
+  // Las dos cosas se deciden al abrir: al guardar, nada cambia de sitio.
+  const usual = useMemo(() => recentMedications(logs, today), [date]);
   const meds = typedMeds && joinTyped(typedMeds) === draft.medication ? typedMeds : splitTyped(draft.medication, usual);
-  // Se decide al abrir: al guardar, nada cambia de sitio.
   const [taps] = useState(() => !knowsTaps(logs));
   const picked = draft.flow === 'some' ? undefined : draft.flow;
   const dirty = !sameDraft(draft, toDraft(current));
@@ -211,6 +244,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     setError('');
   };
 
+  const step = (dir: 1 | -1) => setField('sleepHours', stepSleep(draft.sleepHours, dir, usualSleep(logs, today)));
+
   const cycleSymptom = (id: string) => {
     const found = draft.symptoms.find((s) => s.id === id);
     let next: SymptomEntry[];
@@ -257,6 +292,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     setDraftFor(date);
     hush();
     setTyped(undefined);
+    measure();
     await refresh('logs');
     // Quitar un día puede partir un ciclo en dos: eso no gana otro pandito.
     const now = countCycles(await db.logs.toArray().catch(() => []), today);
@@ -292,6 +328,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     try {
       const log = await saveLog(next);
       settle(log);
+      measure();
       await reloadLogs().catch(() => undefined);
       const all = await db.logs.toArray().catch(() => undefined);
       if (all) {
@@ -333,12 +370,21 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     });
 
   const adviceText = lateAdvice(view, today, date);
-  const advice = adviceText && <p class="card advice">{adviceText}</p>;
+  // Sale en cuanto hace falta, pero no se va hasta la próxima visita al día: movería todo lo de debajo.
+  const seen = useRef<{ date: string; advice?: Advice }>({ date });
+  seen.current = { date, advice: adviceSeen(view, adviceText, seen.current.date === date ? seen.current.advice : undefined) };
+  const told = seen.current.advice;
+  const advice = told && (
+    <div class="card advice">
+      {told.settled && <Pandito mood="comfort" size={64} label="" />}
+      <p>{told.text}</p>
+    </div>
+  );
 
-  const inWords = (options: Intl.DateTimeFormatOptions) => parseISO(date).toLocaleDateString('es', options);
+  const inWords = (options: Intl.DateTimeFormatOptions) => formatDate(date, options);
 
   return (
-    <section class="screen">
+    <section ref={page} class="screen">
       <header class="screen__head">
         <div class="day">
           <p class="cap">
@@ -354,12 +400,13 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
         </div>
       </header>
 
-      <div class="card hero">
+      <div class={`card hero ${dateFirst ? 'hero--date' : ''}`}>
         <Pandito mood={mood} size={128} live />
         <div class="hero__text">
           <p class="phase">{view.rest === 'paused' ? 'Sin estimaciones por ahora' : ask ? '¿Recuerdas tu última regla?' : view.cycles.length ? dayTitle(info, !!late) : 'Empezamos cuando quieras'}</p>
-          {(dayBelow || info.outside) && (
+          {(dayBelow || info.outside || asks) && (
             <p class="muted">
+              {asks && '¿Sigue hoy tu regla?'}
               {dayBelow && `Día ${info.cycleDay} del ciclo`}
               {dayBelow && info.outside && <br />}
               {info.outside && 'Sangrado fuera de la regla'}
@@ -374,10 +421,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             note && <p class="muted">{note}</p>
           ) : pred ? (
             <p class="muted">
-              {due ? 'Puede llegar estos días' : 'Próxima menstruación'}
-              <br />
+              {due ? 'Puede llegar estos días' : 'Próxima regla'}
               <strong>{due ?? <><span class="nowrap">{shortDate(pred.from)} –</span> <span class="nowrap">{shortDate(pred.to)}</span></>}</strong>
-              <br />
               {pred.wide ? 'Tus ciclos varían mucho; aún no puedo afinar.' : basisText(pred)}
             </p>
           ) : (
@@ -407,8 +452,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
         ) : (view.rest !== 'paused' || date === today) && (
           <div class="hero__row hero__links">
             {view.rest !== 'paused' && <button class="link" onClick={onGuide}>¿Cómo lo calculo?</button>}
-            {date === today && (advice || view.rest === 'paused') && (
-              <button class="link" onClick={onPause}>{advice ? 'Ahora no estimar' : 'Cambiar en Ajustes'}</button>
+            {date === today && (adviceText || view.rest === 'paused') && (
+              <button class="link" onClick={onPause}>{adviceText ? 'Ahora no estimar' : 'Cambiar en Ajustes'}</button>
             )}
           </div>
         )}
@@ -426,12 +471,13 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
       {(!future || current) && (
         <>
           <div class="card">
-            <h2 class="h2">Sangrado{(!draft.flow || draft.flow === 'some') && <span class="unset"> · {!draft.flow ? 'sin anotar' : info.outside ? 'sin detallar' : 'regla, sin detallar'}</span>}</h2>
+            <h2 class="h2">Sangrado{/* Al elegir se oculta sin quitarse: con la letra grande ocupa un renglón, y los botones subirían bajo el dedo. */}<span class={`unset ${picked ? 'unset--off' : ''}`}> · {draft.flow !== 'some' ? 'sin anotar' : info.outside ? 'sin detallar' : 'regla, sin detallar'}</span></h2>
             <div class="segmented" role="radiogroup" aria-label="Sangrado" onKeyDown={arrowKeys}>
               {FLOWS.map((f) => (
                 <button
                   key={f.value}
                   class={`seg ${draft.flow === f.value ? `is-on flow--${f.value}` : ''}`}
+                  data-label={f.label}
                   role="radio"
                   aria-checked={draft.flow === f.value}
                   tabIndex={f.value === (picked ?? 'none') ? 0 : -1}
@@ -455,21 +501,19 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           <div class="card">
             <div class="field">
               <span class="field__head">
-                {draft.pain === undefined ? `${painLabel} · sin anotar` : (
-                  <>
-                    <span>{painLabel}: <strong>{draft.pain}</strong>/10</span>
-                    <button
-                      class="link"
-                      aria-label="Quitar el dolor anotado"
-                      onClick={(e) => {
-                        // El botón desaparece: el foco pasa al control.
-                        e.currentTarget.closest('.field')?.querySelector('input')?.focus();
-                        setField('pain', undefined);
-                      }}
-                    >
-                      Quitar
-                    </button>
-                  </>
+                <span>Peor dolor<span class="unset"> · {draft.pain === undefined ? 'sin anotar' : <><strong>{draft.pain}</strong>/10</>}</span></span>
+                {draft.pain !== undefined && (
+                  <button
+                    class="link"
+                    aria-label="Quitar el dolor anotado"
+                    onClick={(e) => {
+                      // El botón desaparece: el foco pasa al control.
+                      e.currentTarget.closest('.field')?.querySelector('input')?.focus();
+                      setField('pain', undefined);
+                    }}
+                  >
+                    Quitar
+                  </button>
                 )}
               </span>
               <input
@@ -502,7 +546,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             <div class="field field--row">
               <label for="sleep">Horas de sueño</label>
               <div class="steps">
-                <button class="step" aria-label="Media hora menos" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, -1))}>−</button>
+                <button class="step" aria-label="Media hora menos" onClick={() => step(-1)}>−</button>
                 <input
                   id="sleep"
                   class="num"
@@ -510,6 +554,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                   inputMode="decimal"
                   autocomplete="off"
                   value={sleepText}
+                  placeholder="–"
                   onInput={(e) => {
                     const text = e.currentTarget.value;
                     const hours = parseSleep(text);
@@ -520,7 +565,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                   }}
                   onBlur={() => setTyped(undefined)}
                 />
-                <button class="step" aria-label="Media hora más" onClick={() => setField('sleepHours', stepSleep(draft.sleepHours, 1))}>+</button>
+                <button class="step" aria-label="Media hora más" onClick={() => step(1)}>+</button>
               </div>
             </div>
           </div>
@@ -559,7 +604,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
 
           <div class="card">
             <div class="field">
-              <label for="medication">Medicación (separada por comas)</label>
+              <label for="medication">Medicación{!usual.length && <span class="unset"> (separada por comas)</span>}</label>
               {usual.length > 0 && (
                 <div class="chips" role="group" aria-label="Las que más usas">
                   {usual.map((m) => {
@@ -591,7 +636,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
               <textarea
                 rows={3}
                 value={draft.notes}
-                placeholder="Algo que quieras recordar de hoy"
+                placeholder={`Algo que quieras recordar de ${date === today ? 'hoy' : 'este día'}`}
                 onInput={(e) => setField('notes', (e.target as HTMLTextAreaElement).value)}
               />
             </label>
@@ -612,19 +657,21 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             </div>
           )}
 
-          {!future && !fix && isBleeding(current) && (
-            <button class="btn btn--ghost delete" onClick={openFix}>
-              {cycleOf(date, view) ? 'Corregir esta regla' : '¿Es tu regla?'}
-            </button>
-          )}
-          {current && (
-            <button
-              class={`btn btn--ghost delete delete--day ${asking === date ? 'is-asking' : ''}`}
-              onClick={() => confirm(date) && remove(`Borrado el ${shortDate(date)}.`, dirty ? draft : undefined)}
-            >
-              {asking === date ? '¿Borrar todo lo de este día?' : 'Borrar este día'}
-            </button>
-          )}
+          <div class="foot">
+            {!future && !fix && isBleeding(current) && (
+              <button class="btn btn--ghost delete" onClick={openFix}>
+                {cycleOf(date, view) ? 'Corregir esta regla' : '¿Es tu regla?'}
+              </button>
+            )}
+            {current && (
+              <button
+                class={`btn btn--ghost delete delete--day ${asking === date ? 'is-asking' : ''}`}
+                onClick={() => confirm(date) && remove(`Borrado el ${shortDate(date)}.`, dirty ? draft : undefined)}
+              >
+                {asking === date ? '¿Borrar todo lo de este día?' : 'Borrar este día'}
+              </button>
+            )}
+          </div>
 
           <div
             ref={bar}
@@ -688,7 +735,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
 function Scale({ label, value, faces, onPick }: { label: string; value?: number; faces?: boolean; onPick: (v: number) => void }) {
   return (
     <div class="field">
-      <span>{label}{faces && value && ` · ${FEELINGS[value - 1]}`}</span>
+      <span>{label}{faces && value && <span class="unset"> · {FEELINGS[value - 1]}</span>}</span>
       <div class="scale" role="radiogroup" aria-label={label} onKeyDown={arrowKeys}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button

@@ -75,7 +75,7 @@ export function ReglaPasada({ logs, view, pauses, today, onPause, onClose }: Pro
   };
 
   return (
-    <Hoja title="¿Cuándo empezó tu regla?" class="past" onClose={onClose}>
+    <Hoja title="¿Cuándo empezó tu regla?" class="past" held={!!start || days !== undefined} onClose={onClose}>
       <div class="past__body">
         <Mes
           month={month}

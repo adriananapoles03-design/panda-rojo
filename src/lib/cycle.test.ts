@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, diffDays, toISO, parseISO } from './dates';
 import {
+  adviceSeen,
+  alikeText,
+  apartText,
   applyFix,
   carryFix,
   basisText,
@@ -19,6 +22,7 @@ import {
   lateAdvice,
   likelyMissed,
   longBefore,
+  lookAlike,
   meanLength,
   median,
   missedText,
@@ -40,6 +44,7 @@ import {
   settle,
   waitText,
   type DayLog,
+  type Overview,
 } from './cycle';
 
 /** Genera registros de sangrado de `days` días desde `start`. */
@@ -309,6 +314,58 @@ describe('ciclos en los que quizá faltó anotar una regla', () => {
   });
 });
 
+describe('ciclos que duran casi lo mismo', () => {
+  it('lo son hasta con 3 días de diferencia, si todos están dentro de lo habitual', () => {
+    expect(lookAlike([27, 28, 30])).toBe(true);
+    expect(lookAlike([28, 28])).toBe(true);
+    expect(lookAlike([27, 28, 31])).toBe(false);
+    expect(lookAlike([40, 41, 40])).toBe(false); // el gráfico dice que se salen de 21 a 35
+    expect(lookAlike([35, 36])).toBe(false);
+  });
+
+  const last = [27, 28, 29, 28, 27, 28, 29, 28, 28, 27, 28, 28];
+
+  it('dice entre cuántos días duran los últimos', () => {
+    expect(alikeText([24, 33, ...last])).toBe('Tus últimos 12 ciclos duran entre 27 y 29 días.');
+    expect(alikeText([24, ...last.map(() => 28)])).toBe('Tus últimos 12 ciclos duran 28 días.');
+  });
+
+  it('calla si ya lo dice el rango de arriba, o si hay gráfico', () => {
+    expect(alikeText(last)).toBeNull();
+    expect(alikeText([28, ...last])).toBeNull();
+    expect(alikeText([24, 33, 28])).toBeNull();
+  });
+
+  it('calla si alguno de los últimos no cuenta: no son los de arriba', () => {
+    const lengths = [24, 33, ...last];
+    expect(alikeText(lengths, lengths.map((_, i) => (i === 5 ? false : undefined)))).toBeNull();
+    expect(alikeText(lengths, lengths.map((_, i) => (i === 0 ? false : undefined)))).toBe('Tus últimos 12 ciclos duran entre 27 y 29 días.');
+  });
+});
+
+describe('apartText', () => {
+  const view = (n: number, ...out: number[]) => ({
+    cycles: Array.from({ length: n }, (_, i) => ({ length: i < n - 1 ? 28 : undefined })),
+    said: Array.from({ length: n }, (_, i) => (out.includes(i) ? false : undefined)),
+  }) as unknown as Overview;
+
+  it('dice cuántos quedan fuera y dónde se ven, en singular y en plural', () => {
+    expect(apartText(view(6, 0), 6)).toBe('Un ciclo queda fuera de estas cuentas. Lo ves en el historial.');
+    expect(apartText(view(6, 0, 3), 6)).toBe('2 ciclos quedan fuera de estas cuentas. Los ves en el historial.');
+  });
+
+  it('si alguno no está entre las filas que se ven, nombra «Ver todos»', () => {
+    expect(apartText(view(7, 0), 6)).toBe('Un ciclo queda fuera de estas cuentas. Lo ves en el historial, con «Ver todos».');
+    expect(apartText(view(9, 1, 8 - 1), 6)).toBe('2 ciclos quedan fuera de estas cuentas. Los ves en el historial, con «Ver todos».');
+    expect(apartText(view(7, 1), 6)).toBe('Un ciclo queda fuera de estas cuentas. Lo ves en el historial.');
+  });
+
+  it('calla si todos cuentan, y con el ciclo en curso, que aún no ha terminado', () => {
+    expect(apartText(view(7), 6)).toBeNull();
+    expect(apartText(view(7, 6), 6)).toBeNull();
+  });
+});
+
 describe('variationText', () => {
   it('cuenta la variación en días enteros', () => {
     expect(variationText([24, 28, 32])).toBe('Tus ciclos suelen variar unos 4 días.');
@@ -480,13 +537,13 @@ describe('phaseOn', () => {
     }
     for (const length of [21, 35]) {
       const starts = ['2026-01-05', addDays('2026-01-05', length)];
-      expect(at(addDays('2026-01-05', length - 15), starts).phase).toBe('ovulatoria');
+      expect(at(addDays('2026-01-05', length - 15), starts, 5, bleed('2026-01-10', 1, 'none')).phase).toBe('ovulatoria');
       expect(at(addDays('2026-01-05', length - 1), starts).phase).toBe('lútea');
     }
   });
 
   it('el ciclo actual se estima igual que antes', () => {
-    const logs = inicios.flatMap((s) => bleed(s, 5));
+    const logs = [...inicios.flatMap((s) => bleed(s, 5)), ...bleed('2026-03-13', 1, 'none')];
     const pred = predictNext(inicios)!;
     for (let i = 0; i < 80; i++) {
       const date = addDays('2026-03-08', i);
@@ -608,7 +665,7 @@ describe('sin predicción', () => {
   });
 
   it('dice qué falta para estimar', () => {
-    expect(waitText(overview([], [], '2026-01-12'))).toContain('dos periodos');
+    expect(waitText(overview([], [], '2026-01-12'))).toContain('dos reglas');
     expect(waitText(overview(logs, [], '2026-01-12'))).toBe('Con tu próxima regla sabré cuánto dura tu ciclo y podré estimar fechas.');
   });
 
@@ -692,8 +749,8 @@ describe('pastNote', () => {
     );
   });
 
-  it('antes del primer periodo lo explica, y en el ciclo actual no añade nada', () => {
-    expect(pastNote({ ...day, phase: 'sin estimar', cycleDay: null })).toBe('Es anterior a tu primer periodo anotado.');
+  it('antes de la primera regla lo explica, y en el ciclo actual no añade nada', () => {
+    expect(pastNote({ ...day, phase: 'sin estimar', cycleDay: null })).toBe('Es anterior a tu primera regla anotada.');
     expect(pastNote(day)).toBeNull();
   });
 });
@@ -1131,6 +1188,45 @@ describe('regla de duración desconocida', () => {
   });
 });
 
+describe('sin nada anotado desde el último sangrado', () => {
+  const day = (date: string, extra: Partial<DayLog> = {}): DayLog => ({ date, symptoms: [], updatedAt: 0, ...extra });
+  const before = ['2026-01-05', '2026-02-02'].flatMap((s) => bleed(s, 5));
+  const at = (extra: DayLog[], date: string, today = date) => overview([...before, ...extra], [], today).day(date);
+  const start = bleed('2026-03-02', 1);
+
+  it('hasta el día 7 no se nombra fase: la regla pudo seguir', () => {
+    for (const d of ['2026-03-03', '2026-03-08']) expect(at(start, d)).toMatchObject({ phase: 'sin estimar', cycleDay: diffDays('2026-03-02', d) + 1, open: true });
+    expect(dayTitle(at(start, '2026-03-03'))).toBe('Día 2 del ciclo');
+    expect(at(start, '2026-03-09')).toMatchObject({ phase: 'folicular', cycleDay: 8 });
+    expect(at(start, '2026-03-09').open).toBeUndefined();
+    expect(at(start, '2026-03-02').phase).toBe('menstrual');
+  });
+
+  it('una nota o un dolor sin sangrado no dicen que terminara', () => {
+    expect(at([...start, day('2026-03-03', { pain: 7, notes: 'mal' })], '2026-03-03').phase).toBe('sin estimar');
+  });
+
+  it('con «Ninguno» o «Manchado», ese día o antes, la fase de siempre', () => {
+    for (const flow of ['none', 'spotting'] as const) {
+      const logs = [...start, day('2026-03-04', { flow })];
+      expect(at(logs, '2026-03-04').phase).toBe('folicular');
+      expect(at(logs, '2026-03-06').phase).toBe('folicular');
+      expect(at(logs, '2026-03-03', '2026-03-06').phase).toBe('sin estimar'); // de ese día aún no se sabe
+    }
+  });
+
+  it('igual en un ciclo terminado, y con «No lo sé»', () => {
+    expect(at([], '2026-01-10', '2026-03-01')).toMatchObject({ phase: 'sin estimar', cycleDay: 6, length: 28 });
+    expect(at([], '2026-01-12', '2026-03-01').phase).toBe('folicular');
+    const unknown = [day('2026-03-02', { flow: 'some', atLeast: true })];
+    expect(at(unknown, '2026-03-04')).toMatchObject({ phase: 'sin estimar', open: true });
+    // Dicho algo más tarde, ya no se pregunta, pero sigue sin saberse cuándo terminó.
+    const later = at([...unknown, day('2026-03-04', { flow: 'none' })], '2026-03-05');
+    expect(later.phase).toBe('sin estimar');
+    expect(later.open).toBeUndefined();
+  });
+});
+
 describe('solo ciclos tan largos que quizá falte una regla', () => {
   const see = (...starts: string[]) => overview(starts.flatMap((s) => bleed(s, 4)), [], '2026-12-24');
   const from = (...lengths: number[]) => {
@@ -1196,6 +1292,39 @@ describe('solo ciclos tan largos que quizá falte una regla', () => {
   });
 });
 
+describe('consejo durante una visita', () => {
+  const TODAY = '2026-12-24';
+  const view = (...days: number[]) => overview(days.flatMap((n) => bleed(addDays(TODAY, -n), 4)), [], TODAY);
+  const text = (v: ReturnType<typeof view>) => lateAdvice(v, TODAY);
+
+  it('sale en cuanto hace falta y, si deja de hacer falta, no deja un hueco ni juzga', () => {
+    const late = view(68, 40);
+    const seen = adviceSeen(late, text(late))!;
+    expect(seen.text).toBe(text(late));
+    expect(adviceSeen(view(), null)).toBeUndefined();
+    // Sin consejo al abrir y con él después: el de ahora.
+    expect(adviceSeen(late, text(late), undefined)?.text).toMatch(/^Es frecuente/);
+    const bled = adviceSeen(view(68, 40, 0), null, seen)!;
+    expect(bled.text).toBe('Has anotado sangrado. Si algo te preocupa, coméntalo en una consulta.');
+    expect(bled.settled).toBe(true);
+    // Y si vuelve a hacer falta, vuelve.
+    expect(adviceSeen(late, text(late), bled)?.text).toBe(text(late));
+  });
+
+  it('desde 90 días el de consultar se queda hasta la próxima visita', () => {
+    const long = view(128, 100);
+    const seen = adviceSeen(long, text(long))!;
+    expect(adviceSeen(view(128, 100, 0), null, seen)).toEqual(seen);
+    expect(seen.text).toContain('conviene comentarlo en una consulta');
+  });
+
+  it('si calla sin un sangrado nuevo, no dice que lo haya', () => {
+    const late = view(68, 40);
+    const seen = adviceSeen(late, text(late))!;
+    expect(adviceSeen(view(68), null, seen)).toEqual(seen);
+  });
+});
+
 describe('consejo cuando la regla no llega', () => {
   const TODAY = '2026-12-24';
   const ago = (...days: number[]) => days.flatMap((n) => bleed(addDays(TODAY, -n), 4));
@@ -1215,6 +1344,31 @@ describe('consejo cuando la regla no llega', () => {
     expect(said([])).toBeNull();
   });
 
+  it('con ciclos largos confirmados o habituales espera a que pase su fecha', () => {
+    /** Ciclos de esas duraciones, con el último inicio hace `now` días; `yes`, los confirmados. */
+    const past = (lengths: number[], now: number, yes: number[] = []) => {
+      const back = lengths.map((_, i) => now + lengths.slice(i).reduce((a, b) => a + b, 0));
+      return [...back, now].flatMap((n, i) => bleed(addDays(TODAY, -n), 4).map((l, k) => (!k && yes.includes(i) ? { ...l, counts: true } : l)));
+    };
+    for (const [lengths, yes] of [[[60], [0]], [[60, 62, 61], [2]], [[60, 62, 61, 60], []], [[28, 60, 62, 61, 60], []]] as const) {
+      const view = overview(past([...lengths], 50, [...yes]), [], TODAY);
+      const wait = diffDays(view.pred!.lastStart, view.pred!.to);
+      const at = (now: number) => said(past([...lengths], now, [...yes]));
+      expect(at(50), lengths.join()).toBeNull();
+      expect(at(wait), lengths.join()).toBeNull();
+      expect(at(wait + 1), lengths.join()).toMatch(/^Es frecuente que la regla varíe/);
+      expect(at(90), lengths.join()).toContain('conviene comentarlo en una consulta');
+    }
+    // Con uno suelto, o sin confirmar y con pocos, pudo faltar una regla: el consejo sale igual.
+    for (const [lengths, yes] of [[[40, 60], [1]], [[56, 28, 56], []], [[28, 60], []]] as const) {
+      const logs = past([...lengths], 46, [...yes]);
+      expect(TODAY <= overview(logs, [], TODAY).pred!.to, lengths.join()).toBe(true);
+      expect(said(logs), lengths.join()).toContain('Han pasado 45 días o más');
+    }
+    // El de 90 días sale aunque la fecha quede más lejos.
+    expect(said(past([85], 90, [0]))).toContain('conviene comentarlo en una consulta');
+  });
+
   it('también si la predicción queda aún lejos, porque se confirmó un ciclo muy largo', () => {
     const logs = ago(210, 50).map((l, i) => (i ? l : { ...l, counts: true }));
     expect(overview(logs, [], TODAY).pred?.to! > TODAY).toBe(true);
@@ -1226,6 +1380,29 @@ describe('consejo cuando la regla no llega', () => {
     expect(said(ago(60), [{ from: '2026-12-01', to: '2026-12-10' }])).toBeNull();
     expect(said(bleed(addDays(TODAY, -60), 61))).toBeNull();
     expect(said(ago(60), [], addDays(TODAY, -30))).toBeNull();
+  });
+});
+
+describe('respuesta retirada desde otro día de la regla', () => {
+  it('no reaparece al volver a sangrar el día que la guardaba apagada', () => {
+    const save = (all: DayLog[], date: string, flow: DayLog['flow']) => {
+      const changed = carryFix(all, date, bleed(date, 1, flow)[0]);
+      return all.map((l) => changed.find((c) => c.date === l.date) ?? l);
+    };
+    const fix = (all: DayLog[], date: string, change: Parameters<typeof applyFix>[2]) => {
+      const changed = applyFix(all, date, change);
+      return all.map((l) => changed.find((c) => c.date === l.date) ?? l);
+    };
+    let logs = [...bleed('2026-03-01', 3), ...bleed('2026-04-20', 1)];
+    logs = save(fix(logs, '2026-03-01', { counts: false }), '2026-03-01', 'none');
+    expect(periods(logs)[0]).toMatchObject({ start: '2026-03-02', said: false });
+    for (const counts of [undefined, true]) {
+      // Contestado desde el tercer día: ni el inicio ni el día apagado lo tienen ya.
+      const said = fix(logs, '2026-03-03', { counts });
+      expect(periods(said)[0].said).toBe(counts);
+      const [back] = periods(save(said, '2026-03-01', 'medium'));
+      expect([back.start, back.said]).toEqual(['2026-03-01', counts]);
+    }
   });
 });
 
@@ -1244,6 +1421,35 @@ describe('ciclo confirmado que se parte', () => {
     const fixed = applyFix(spot, '2026-05-20', { period: true });
     expect(fixed.find((l) => l.date === '2026-03-01')?.counts).toBeUndefined();
     expect(fixed).toHaveLength(2);
+  });
+
+  it('«No contar» por si falta una regla se va al añadirla; por otra razón, se respeta', () => {
+    const other = '2026-05-20';
+    const plain = starts.flatMap((s) => bleed(s, 3));
+    const mark = (change: Parameters<typeof applyFix>[2]) => {
+      const changed = applyFix(plain, starts[0], change);
+      return plain.map((l) => changed.find((c) => c.date === l.date) ?? l);
+    };
+    const gap = mark({ counts: false, gap: true });
+    expect(see(gap)[0]).toEqual([starts[0], false]);
+    expect(see(put(gap, other, bleed(other, 1)[0]))[0]).toEqual([starts[0], undefined]);
+    expect(put(gap, other, bleed(other, 1)[0]).find((l) => l.date === starts[0])?.gap).toBeUndefined();
+    // Las de antes de existir la marca no dicen por qué: se quedan.
+    expect(see(put(mark({ counts: false }), other, bleed(other, 1)[0]))[0]).toEqual([starts[0], false]);
+    // Si no se parte, sigue; y contestar otra cosa, o quitarla, se lleva la marca.
+    expect(see(put(gap, '2026-03-04', bleed('2026-03-04', 1)[0]))[0]).toEqual([starts[0], false]);
+    for (const change of [{ counts: false }, { counts: true }, { counts: undefined }])
+      expect(applyFix(gap, starts[0], change).find((l) => l.date === starts[0])?.gap).toBeUndefined();
+  });
+
+  it('esa marca va con la respuesta: pasa al nuevo inicio, se guarda apagada y vuelve', () => {
+    const gap = starts.flatMap((s) => bleed(s, 3)).map((l) => (l.date === starts[0] ? { ...l, counts: false, gap: true } : l));
+    const moved = put(gap, starts[0], bleed(starts[0], 1, 'none')[0]);
+    expect(moved.find((l) => l.date === '2026-03-02')).toMatchObject({ counts: false, gap: true });
+    expect(moved.find((l) => l.date === starts[0])).toMatchObject({ off: { counts: false, gap: true } });
+    const back = put(moved, starts[0], bleed(starts[0], 1)[0]);
+    expect(back.find((l) => l.date === starts[0])).toMatchObject({ counts: false, gap: true });
+    expect(back.find((l) => l.date === '2026-03-02')?.gap).toBeUndefined();
   });
 
   it('si no se parte, sigue confirmado: al completar la regla o mover un inicio', () => {

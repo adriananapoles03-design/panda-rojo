@@ -1,5 +1,5 @@
 // Guía sin conexión. Cada afirmación sale de docs/rigor.md: si cambias una, cámbiala allí también.
-import { useRef } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { Hoja } from '../components/Hoja';
 import { TEST_ADVICE } from '../lib/cycle';
 
@@ -66,17 +66,22 @@ const Facts = ({ items }: { items: string[][] }) => (
   </dl>
 );
 
-export function Guia({ onPause, onClose }: { onPause: () => void; onClose: () => void }) {
+/** Lleva a un apartado, con el foco en su título. */
+function jump(title: HTMLElement) {
+  title.scrollIntoView({ block: 'start' });
+  title.focus({ preventScroll: true });
+}
+
+/** `why`: se abre en el apartado que cuenta cómo se calcula. */
+export function Guia({ why, onPause, onClose }: { why: boolean; onPause: () => void; onClose: () => void }) {
   const visit = useRef<HTMLHeadingElement>(null);
+  const reason = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (why) jump(reason.current!);
+  }, []);
   return (
     <Hoja title="Guía" class="guia" onClose={onClose}>
-      <button
-        class="guia__jump"
-        onClick={() => {
-          visit.current!.scrollIntoView({ block: 'start' });
-          visit.current!.focus({ preventScroll: true });
-        }}
-      >
+      <button class="guia__jump" onClick={() => jump(visit.current!)}>
         <strong>¿Algo te preocupa?</strong> Ve a cuándo consultar
       </button>
 
@@ -84,7 +89,7 @@ export function Guia({ onPause, onClose }: { onPause: () => void; onClose: () =>
       <Facts items={PHASES} />
       <p>La regla la anotas tú. Las demás fases las deduzco del calendario: por eso llevan «estimada». Si tus ciclos duran menos de 21 días o más de 35, o varían mucho, solo nombro la menstrual.</p>
 
-      <h3>Por qué es una estimación</h3>
+      <h3 ref={reason} tabIndex={-1}>Por qué es una estimación</h3>
       <p>Miro cuánto duraron tus últimos ciclos, hasta seis. El cuerpo no es un reloj: es común que varíen una semana o más a lo largo del año. Por eso te doy un margen de días y no una fecha exacta.</p>
       <p>Un manchado no abre ciclo. Si me equivoco con una regla, corrígelo en ese día o en Ciclos: lo que anotaste no cambia.</p>
 
