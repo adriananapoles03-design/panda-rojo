@@ -13,3 +13,7 @@ Parte de una evaluación de diseño de 31/40. Tres PR: el pandito te escucha, m�
 5. **El pandito acompaña, no dramatiza.** Con dolor alto o mal ánimo muestra consuelo, nunca tristeza ni alegría.
 6. **Una regla pasada no lleva intensidad inventada.** Se guarda como «regla, sin detallar».
 7. **La medicación, el motivo de la pausa y las notas** siguen sin salir del dispositivo salvo que se pida.
+8. **Con dolor alto y buen ánimo, el pandito consuela.** El ánimo manda, pero nunca se le ve contento con un dolor de 7 o más. Con ánimo «normal» está tranquilo, sea cual sea la energía.
+9. **Sin predicción, el día del ciclo se cuenta hasta el 45.** Después es más probable que falte una regla por anotar que un ciclo tan largo.
+10. **El pandito nuevo no se celebra en pausa ni si hay duda de que sea una regla.** En un embarazo, un sangrado puede ser una mala noticia. Está igualmente en Ciclos.
+11. **Cada pandito se enseña una vez en cada dispositivo.** Se apunta cuántos se conocen junto a los avisos de copia, fuera del diario y de la copia. Si una corrección quita un ciclo, el siguiente que se complete repite número y no se anuncia.

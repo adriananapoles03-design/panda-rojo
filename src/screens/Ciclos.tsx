@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { db, loadPauses } from '../db';
 import { useAsync } from '../hooks';
 import { Corregir } from '../components/Corregir';
@@ -16,10 +16,17 @@ import type { Symptom } from '../lib/symptoms';
 /** Panditas a la vista antes de «Ver todos». */
 const FEW = 10;
 
-export function Ciclos({ today }: { today: string }) {
+/** `aim`: se llega desde Hoy para ver el pandito recién ganado. */
+export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const [all] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
+  const panditas = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!aim) return;
+    panditas.current?.scrollIntoView({ block: 'center' });
+    panditas.current?.focus({ preventScroll: true });
+  }, []);
   const [everyone, setEveryone] = useState(false);
   const [fixing, setFixing] = useState('');
   const [printing, setPrinting] = useState(false);
@@ -45,6 +52,7 @@ export function Ciclos({ today }: { today: string }) {
   const apart = view.cycles.filter((c, i) => c.length && said[i] === false).length;
   const recent = lengths.slice(-12);
   const maxLen = Math.max(35, ...recent);
+  // El lienzo mide siempre lo mismo: con pocos ciclos, las barras van en el centro.
   const slot = 300 / Math.max(recent.length, 4);
   const barW = Math.min(28, slot * 0.6);
 
@@ -75,11 +83,20 @@ export function Ciclos({ today }: { today: string }) {
         </div>
       )}
 
-      {lengths.length > 0 && (
+      {lengths.length === 1 && (
+        <div ref={panditas} class="card empty" tabIndex={-1}>
+          <Pandito mood={outfit(1).mood} size={132} accessory={outfit(1).wears} label="Pandito del ciclo 1" />
+          <h2 class="h2">Tu primer ciclo duró {plural(lengths[0], 'día')}</h2>
+          <p class="muted">Y con él llegó tu primer pandito. Cada ciclo completo suma otro.</p>
+          {apart > 0 && <p class="muted small">Este ciclo no cuenta para las estimaciones. Lo ves en el historial.</p>}
+        </div>
+      )}
+
+      {lengths.length > 1 && (
         <>
           <div class="card">
             <div class="stats">
-              <div><strong>{lengths.length}</strong><span>{lengths.length === 1 ? 'ciclo completo' : 'ciclos completos'}</span></div>
+              <div><strong>{lengths.length}</strong><span>ciclos completos</span></div>
               <div><strong>{average === null ? '–' : Math.round(average)}</strong><span>días de media</span></div>
               <div>
                 <strong>{used.length ? `${Math.min(...used)}–${Math.max(...used)}` : '–'}</strong>
@@ -93,7 +110,7 @@ export function Ciclos({ today }: { today: string }) {
 
           <div class="card">
             <h2 class="h2">Duración de los últimos ciclos</h2>
-            <svg class="bars" viewBox={`0 0 ${slot * recent.length} 140`} role="img"
+            <svg class="bars" viewBox={`${(slot * recent.length - 300) / 2} 0 300 140`} role="img"
               aria-label={`Duración de ${recent.length} ciclos`}>
               {recent.map((len, i) => {
                 const h = (len / maxLen) * 110;
@@ -111,7 +128,7 @@ export function Ciclos({ today }: { today: string }) {
           <div class="card">
             <h2 class="h2">Colección de panditas</h2>
             <p class="muted small">Cada ciclo completo suma un pandito, y cada seis estrena conjunto. El último va primero.</p>
-            <div class="collection">
+            <div ref={panditas} class="collection" tabIndex={-1}>
               {lengths.map((_, i) => {
                 const n = lengths.length - i;
                 const { mood, wears, milestone } = outfit(n);

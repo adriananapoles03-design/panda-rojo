@@ -31,7 +31,7 @@ export function App() {
   const online = useOnline();
   const [guide, setGuide] = useState(false);
   const openGuide = () => setGuide(true);
-  // Se llega a Ajustes desde «Ahora no estimar»: el foco va a ese control.
+  // Se llega a Ajustes desde «Ahora no estimar», o a Ciclos desde «Ver»: el foco va a ese control o a la colección.
   const [aim, setAim] = useState(false);
 
   // El día puede cambiar con la app abierta o en segundo plano.
@@ -84,9 +84,9 @@ export function App() {
       </header>
 
       <main class="main">
-        {tab === 'hoy' && <Hoy date={date} today={today} onDate={setDate} onGuide={openGuide} onPause={() => { go('ajustes'); setAim(true); }} />}
+        {tab === 'hoy' && <Hoy date={date} today={today} onDate={setDate} onGuide={openGuide} onPause={() => { go('ajustes'); setAim(true); }} onCollection={() => { go('ciclos'); setAim(true); }} />}
         {tab === 'calendario' && <Calendario month={month} onMonth={setMonth} today={today} onPick={openDay} />}
-        {tab === 'ciclos' && <Ciclos today={today} />}
+        {tab === 'ciclos' && <Ciclos today={today} aim={aim} />}
         {tab === 'ajustes' && <Ajustes aim={aim} onGuide={openGuide} />}
       </main>
 

@@ -5,26 +5,29 @@ import { getCare, makeCopy, protect, updateCare } from '../device';
 import { arrowKeys, refresh, useAsync, useConfirm } from '../hooks';
 import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
-import { Carita, FEELINGS, Pandito, type Mood } from '../components/Pandito';
+import { Carita, FEELINGS, Pandito } from '../components/Pandito';
 import {
   basisText,
   cycleOf,
+  dayTitle,
   fixNote,
   isBleeding,
   lateNote,
   overview,
   pastNote,
-  phaseName,
+  savedText,
   waitText,
   type DayLog,
   type Flow,
   type SymptomEntry,
 } from '../lib/cycle';
-import { copyAge, postponed, remindCopy, shown } from '../lib/care';
+import { collected, copyAge, postponed, remindCopy, shown } from '../lib/care';
+import { earned, outfit } from '../lib/collection';
 import { parseISO, shortDate, todayISO } from '../lib/dates';
 import { draftToLog, keepDraft, mergeDraft, parseDrafts, pendingDrafts, sameDraft, toDraft, withDraft, type Draft } from '../lib/drafts';
 import { parseSleep, showSleep, stepSleep, toggle } from '../lib/fields';
 import { hasMedication, recentMedications, toggleMedication } from '../lib/medication';
+import { panditoMood } from '../lib/mood';
 import type { Pause } from '../lib/pause';
 import { zeroEdge } from '../lib/slider';
 import { symptomsFor, type Symptom } from '../lib/symptoms';
@@ -72,26 +75,21 @@ function setDraftFor(date: string, draft?: Draft) {
 /** Días que se están guardando: hasta terminar no se sabe con qué comparar su borrador. */
 const saving: string[] = [];
 
-export function moodFromEnergy(energy?: number): Mood {
-  if (energy === undefined) return 'calm';
-  if (energy >= 4) return 'happy';
-  if (energy <= 2) return 'tired';
-  return 'calm';
-}
-
 interface Props {
   date: string;
   today: string;
   onDate: (d: string) => void;
   onGuide: () => void;
   onPause: () => void;
+  onCollection: () => void;
 }
 
-export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
+export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Props) {
   const [logs, reloadLogs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
-  const [status, setStatus] = useState<'idle' | 'saved'>('idle');
+  // Lo que dice la franja tras guardar y, si se acaba de ganar, el número del pandito nuevo.
+  const [done, setDone] = useState<{ text: string; won?: number }>();
   const [error, setError] = useState('');
   const notice = useAviso();
   const timer = useRef<number | undefined>(undefined);
@@ -110,7 +108,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, logs]);
   useEffect(() => {
-    setStatus('idle');
+    setDone(undefined);
     return () => clearTimeout(timer.current);
   }, [date]);
 
@@ -125,7 +123,13 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
   // La estimación caducó: también al mirar un día futuro.
   const late = pred && info.late && today > pred.to;
   const painLabel = `El peor dolor ${date === today ? 'de hoy' : 'del día'}`;
-  const mood = moodFromEnergy(draft.energy);
+  const mood = panditoMood(draft);
+  // Con dolor o mal ánimo, ni al confirmar está contento.
+  const cheer = mood === 'comfort' ? mood : 'happy';
+  const count = view.lengths.length;
+  // Al abrir, importar, corregir o deshacer se dan por conocidos: solo se enseña el que se gana guardando.
+  useEffect(() => updateCare((care) => collected(care, count)), [count]);
+  const won = done?.won && done.won <= count ? outfit(done.won) : undefined;
   const sleepText = typed !== undefined && parseSleep(typed) === draft.sleepHours ? typed : showSleep(draft.sleepHours);
   // También los ya guardados: uno quitado de la lista no desaparece de golpe al desmarcarlo.
   const chips = symptomsFor(symptoms, [...new Set([...(current?.symptoms ?? []), ...draft.symptoms].map((s) => s.id))]);
@@ -189,7 +193,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
     setDraft(next);
     retirarTexto();
     clearTimeout(timer.current);
-    setStatus('idle');
+    setDone(undefined);
     setError('');
   };
 
@@ -214,7 +218,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
     setDraftFor(date);
     setDraft(toDraft(current));
     setTyped(undefined);
-    setStatus('idle');
+    setDone(undefined);
     setError('');
     // Lo borrado importa más que lo anotado después: su aviso sigue, con el tiempo a cero.
     if (notice?.undo && notice.tag === `borrado ${date}`) return avisar({ ...notice });
@@ -237,6 +241,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
     if (!before) return refresh('logs');
     const log = before;
     setDraftFor(date);
+    setDone(undefined);
     setTyped(undefined);
     await refresh('logs');
     avisar({
@@ -262,11 +267,14 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
     }
     // Si algo cambia mientras se guarda, ese cambio sigue pendiente.
     const settle = (log?: DayLog) => setDraftFor(date, keepDraft(drafts.get(date), draft, log));
+    const known = Math.max(getCare().pandas ?? 0, count);
+    let after = view;
     saving.push(date);
     try {
       const log = await saveLog(next);
       settle(log);
       await reloadLogs().catch(() => undefined);
+      after = await db.logs.toArray().then((all) => overview(all, pauses, today), () => view);
       settle(log);
     } catch {
       return setError('No se pudo guardar. Tus cambios siguen aquí: prueba otra vez.');
@@ -278,12 +286,15 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
     retirarAviso(`cambios ${date}`);
     setError('');
     protect();
-    if (drafts.has(date)) return setStatus('idle');
+    if (drafts.has(date)) return setDone(undefined);
     // Guardar desaparece: el foco se queda en la barra.
     if (bar.current?.contains(document.activeElement)) focusBar();
-    setStatus('saved');
+    const text = savedText(info, after.day(date));
+    const won = earned(after, date, known);
+    setDone({ text, won });
     navigator.vibrate?.(12);
-    timer.current = window.setTimeout(() => setStatus('idle'), 1800);
+    // Lo que lleva un botón no se va solo: nada cambia bajo el dedo.
+    if (!won) timer.current = window.setTimeout(() => setDone(undefined), text === 'Guardado' ? 1800 : 4000);
   };
 
   // Va tras el sangrado, que es lo que más se toca, o tras la tarjeta si ese día no se anota.
@@ -308,13 +319,13 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
       </header>
 
       <div class="card hero">
-        <Pandito mood={mood} size={128} />
+        <Pandito mood={mood} size={128} live />
         <div class="hero__text">
-          <p class="phase">{view.rest === 'paused' ? 'Sin estimaciones por ahora' : phaseName(info.phase)}</p>
-          {(info.cycleDay || info.outside) && (
+          <p class="phase">{view.rest === 'paused' ? 'Sin estimaciones por ahora' : dayTitle(info)}</p>
+          {(info.phase !== 'sin estimar' || info.outside) && (
             <p class="muted">
-              {info.cycleDay && `Día ${info.cycleDay} del ciclo`}
-              {info.cycleDay && info.outside && <br />}
+              {info.phase !== 'sin estimar' && `Día ${info.cycleDay} del ciclo`}
+              {info.phase !== 'sin estimar' && info.outside && <br />}
               {info.outside && 'Sangrado fuera de la regla'}
             </p>
           )}
@@ -569,6 +580,15 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
                   <button key="save" class="btn btn--primary" onClick={save}>Guardar</button>
                 </>
               )}
+              {won && !dirty && !notice && (
+                <>
+                  <button key="won" class="btn btn--ghost" aria-label="Ver tu pandito nuevo" onClick={onCollection}>Ver</button>
+                  <div class="savebar__won" role="status">
+                    <Pandito mood={mood === 'comfort' ? mood : won.mood} accessory={won.wears} size={40} label="" />
+                    <span><strong>¡Un pandito nuevo!</strong>Guardado · Día 1</span>
+                  </div>
+                </>
+              )}
               {offer && (
                 <>
                   <button
@@ -582,11 +602,11 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
                 </>
               )}
             </div>
-            {!dirty && !notice && !offer && (
-              status === 'saved' ? (
+            {!dirty && !notice && !offer && !won && (
+              done ? (
                 <div class="savebar__done" role="status">
-                  <Pandito mood="happy" size={38} label="" />
-                  Guardado
+                  <Pandito mood={cheer} size={38} label="" />
+                  {done.text}
                 </div>
               ) : (
                 <p class="savebar__idle">{current ? 'Todo guardado.' : 'Anota solo lo que quieras.'}</p>
