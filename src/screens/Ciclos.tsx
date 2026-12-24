@@ -8,7 +8,7 @@ import { Pandito } from '../components/Pandito';
 import { counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, meanLength, missedText, overview, plural, untilToday, variationText, waitText, type DayLog } from '../lib/cycle';
 import { outfit } from '../lib/collection';
 import { shortDate } from '../lib/dates';
-import { allMedications, medicationFact, sleepPainInsight } from '../lib/insights';
+import { sleepPainInsight } from '../lib/insights';
 import type { Pause } from '../lib/pause';
 import { buildReport } from '../lib/report';
 import type { Symptom } from '../lib/symptoms';
@@ -56,15 +56,13 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const slot = 300 / Math.max(recent.length, 4);
   const barW = Math.min(28, slot * 0.6);
 
-  const insights = [sleepPainInsight(logs), ...allMedications(logs).map((m) => medicationFact(logs, m))].filter(
-    (x) => x !== null,
-  );
+  const pattern = sleepPainInsight(logs);
 
   return (
     <section class="screen has-report">
       <header class="screen__head">
         <h1 class="title">Ciclos</h1>
-        {logs.length > 0 && <button class="btn btn--ghost" onClick={() => { sent.current = false; setNotes(false); setPrinting(true); }}>Imprimir informe</button>}
+        {logs.length > 0 && <button class="btn btn--ghost" onClick={() => { sent.current = false; setNotes(false); setPrinting(true); }}>Informe para la consulta</button>}
       </header>
 
       {view.rest && (
@@ -127,7 +125,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
 
           <div class="card">
             <h2 class="h2">Colección de panditas</h2>
-            <p class="muted small">Cada ciclo completo suma un pandito, y cada seis estrena conjunto. El último va primero.</p>
+            <p class="muted small">Cada ciclo completo suma un pandito, y cada seis estrena conjunto.</p>
             <div ref={panditas} class="collection" tabIndex={-1}>
               {lengths.map((_, i) => {
                 const n = lengths.length - i;
@@ -150,15 +148,11 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
         </>
       )}
 
-      {insights.length > 0 && (
+      {pattern && (
         <div class="card">
           <h2 class="h2">Patrones</h2>
-          <p class="muted small">Salen de lo que anotas. Dos cosas pueden coincidir sin que una cause la otra.</p>
-          <ul class="list">
-            {insights.map((ins) => (
-              <li key={ins.text}><span>{ins.text}</span></li>
-            ))}
-          </ul>
+          <p class="plain">{pattern}</p>
+          <p class="muted small">Sale de lo que anotas. Dos cosas pueden coincidir sin que una cause la otra.</p>
         </div>
       )}
 

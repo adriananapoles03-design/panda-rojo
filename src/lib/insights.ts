@@ -1,7 +1,6 @@
 // Patrones entre registros. Son asociaciones observadas, no causas. Umbrales y porqués en docs/rigor.md.
 import type { DayLog } from './cycle';
 import { addDays } from './dates';
-import { countMedications, hasMedication } from './medication';
 
 export function pearson(xs: number[], ys: number[]): number | null {
   const n = xs.length;
@@ -20,15 +19,7 @@ export function pearson(xs: number[], ys: number[]): number | null {
   return num / Math.sqrt(dx * dy);
 }
 
-const decimal = (n: number) => n.toFixed(1).replace('.', ',');
-
-export interface Insight {
-  text: string;
-  n: number;
-}
-
 const MIN_PAIRS = 30;
-const MIN_PAIN_DAYS = 3;
 
 /** Días hacia delante en los que se mira si los registros se parecen. */
 const MAX_LAG = 14;
@@ -57,11 +48,11 @@ function effectiveDays(dates: string[], xs: number[], ys: number[]): number {
 }
 
 /**
- * Relación entre horas de sueño y dolor del mismo día. Solo se afirma si es al menos moderada (0,3)
+ * Relación entre horas de sueño y dolor del mismo día, o nada si no hay una clara: solo si es al menos moderada (0,3)
  * y el intervalo de confianza del 95 % de r (Fisher) no incluye el 0. Los días seguidos se parecen,
  * así que valen por menos días de los que son.
  */
-export function sleepPainInsight(logs: DayLog[]): Insight | null {
+export function sleepPainInsight(logs: DayLog[]): string | null {
   const pairs = logs.filter((l) => l.sleepHours !== undefined && l.pain !== undefined);
   const n = pairs.length;
   if (n < MIN_PAIRS) return null;
@@ -72,26 +63,5 @@ export function sleepPainInsight(logs: DayLog[]): Insight | null {
   if (r === null) return null;
   const effective = effectiveDays(dates, sleep, pain);
   const clear = Math.abs(r) >= 0.3 && effective > 3 && Math.abs(Math.atanh(r)) > 1.96 / Math.sqrt(effective - 3);
-  return {
-    n,
-    text: `${
-      clear ? `Los días con más horas de sueño anotaste ${r < 0 ? 'menos' : 'más'} dolor` : 'Sin relación clara entre el sueño y el dolor'
-    }. Basado en ${n} días.`,
-  };
-}
-
-/** Días con un medicamento y su dolor medio. Sin comparar con los demás: se toma porque duele. */
-export function medicationFact(logs: DayLog[], medication: string): Insight | null {
-  const taken = logs.filter((l) => hasMedication((l.medication ?? []).join(','), medication));
-  const pains = taken.flatMap((l) => l.pain ?? []);
-  if (pains.length < MIN_PAIN_DAYS) return null;
-  const which = pains.length < taken.length ? `en los ${pains.length} con dolor anotado` : 'esos días';
-  return {
-    n: taken.length,
-    text: `Tomaste ${medication} ${taken.length} días; dolor medio ${which}: ${decimal(pains.reduce((a, p) => a + p, 0) / pains.length)}.`,
-  };
-}
-
-export function allMedications(logs: DayLog[]): string[] {
-  return countMedications(logs).map((m) => m.name).sort();
+  return clear ? `Los días con más horas de sueño anotaste ${r < 0 ? 'menos' : 'más'} dolor. Basado en ${n} días.` : null;
 }

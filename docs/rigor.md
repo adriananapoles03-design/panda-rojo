@@ -61,9 +61,9 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 | Regla | Valor | Por qué | Respaldo |
 |---|---|---|---|
 | Sueño y dolor: datos mínimos | 30 días con los dos | Con 10 días y el umbral de antes, el 39 % de los datos al azar daba una relación (simulado). | **Decisión nuestra.** |
-| Sueño y dolor: cuándo se afirma | El intervalo del 95 % de r (Fisher) no incluye el 0 y \|r\| ≥ 0,3. Sin «fuerte» ni «moderada». | Una relación mínima, aunque sea estable, no ayuda a nadie. Casi todos los estudios sobre sueño y regla son transversales [22]. | El 0,3 es **decisión nuestra**. |
+| Sueño y dolor: cuándo se afirma | El intervalo del 95 % de r (Fisher) no incluye el 0 y \|r\| ≥ 0,3. Sin «fuerte» ni «moderada». | Una relación mínima, aunque sea estable, no ayuda a nadie. Casi todos los estudios sobre sueño y regla son transversales [22]. Si no hay una relación clara, no se dice nada: que no la haya no ayuda a decidir. | El 0,3 es **decisión nuestra**. |
 | Días seguidos | Valen por menos: `n / (1 + 2·Σ (1 − k/n)·aₖ·bₖ)`, con `k` de 1 a 14 días y `aₖ`, `bₖ` el parecido de cada registro consigo mismo `k` días después | Los datos diarios de una persona se parecen de un día a otro [23]. | Que hay que corregirlo, [23]. La fórmula es estadística general y **no hemos abierto una fuente que la respalde**; está comprobada con simulación. |
-| Medicación | Hechos: días y dolor medio de esos días, con 3 o más anotados. Nunca se compara con los demás días. | Los nombres que solo cambian en mayúsculas, acentos o espacios son el mismo. Se toma porque duele: la comparación haría parecer que empeora el dolor. Los antiinflamatorios alivian más que el placebo [21]. | El mínimo de 3 es **decisión nuestra**. |
+| Medicación | No sale en Patrones. Los días con cada una están en el informe. | El dolor medio de los días en que se toma no orienta, y compararlo con los demás haría parecer que empeora el dolor: se toma porque duele. Los antiinflamatorios alivian más que el placebo [21]. Los nombres que solo cambian en mayúsculas, acentos o espacios son el mismo. | **Decisión nuestra.** |
 
 ## Informe para la consulta (`src/lib/report.ts`)
 

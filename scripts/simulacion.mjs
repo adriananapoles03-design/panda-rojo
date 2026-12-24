@@ -89,7 +89,7 @@ for (const [name, like, own] of [['días sueltos', 0, 1], ['días parecidos', 0.
         b = like * b + Math.sqrt(1 - like ** 2) * normal();
         return { date: addDays('2025-01-01', d), flow: 'none', symptoms: [], updatedAt: 0, sleepHours: Math.round((7 + 1.2 * mix(a)) * 2) / 2, pain: clamp(Math.round(4 + 2 * mix(b)), 0, 10) };
       });
-      found += !sleepPainInsight(logs).text.startsWith('Sin');
+      found += !!sleepPainInsight(logs);
     }
     return `${n} días ${pct(found, 1000)}`;
   });

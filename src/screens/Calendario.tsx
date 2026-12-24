@@ -1,7 +1,8 @@
+import { useRef } from 'preact/hooks';
 import { db, loadPauses } from '../db';
 import { useAsync } from '../hooks';
 import { drafts, FLOWS } from './Hoy';
-import { isBleeding, overview, waitText, type DayLog } from '../lib/cycle';
+import { dueUntil, isBleeding, overview, waitText, type DayLog } from '../lib/cycle';
 import { parseISO, toISO } from '../lib/dates';
 import { moveMonth, type Month } from '../lib/day';
 import { pendingDrafts } from '../lib/drafts';
@@ -40,6 +41,12 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
   const cells = monthGrid(cursor.y, cursor.m);
   const title = new Date(cursor.y, cursor.m, 1).toLocaleDateString('es', { month: 'long', year: 'numeric' });
 
+  // El mes nuevo entra por el lado hacia el que se va; al abrir el calendario, por ninguno.
+  const at = cursor.y * 12 + cursor.m;
+  const shown = useRef({ at, dir: 0 });
+  if (shown.current.at !== at) shown.current = { at, dir: Math.sign(at - shown.current.at) };
+  const { dir } = shown.current;
+
   const move = (delta: number) => onMonth(moveMonth(month, delta, today));
 
   const days = cells.map((iso) => {
@@ -71,7 +78,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
           <h2 class="h2 cap">{title}</h2>
           <button class="btn btn--ghost" aria-label="Mes siguiente" onClick={() => move(1)}>›</button>
         </div>
-        <div class="grid" key={title}>
+        <div class="grid" key={title} style={dir ? `--x:${dir * 16}px;--y:0` : undefined}>
           {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((w) => (
             <span class="wk" key={w}>{w}</span>
           ))}
@@ -133,7 +140,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
         {shows((d) => d.info.fertile) && (
           <p class="warn">La ventana fértil es una estimación por calendario: no sirve para evitar un embarazo.</p>
         )}
-        {shows((d) => d.inPred) && <p class="muted small">Las fechas son estimaciones, no diagnósticos.</p>}
+        {dueUntil(dates, today) && shows((d) => d.inPred) && <p class="muted small">Puede llegar estos días, {dueUntil(dates, today)}.</p>}
         {(view.rest || (!pred && view.cycles.length > 0)) && (
           <p class="muted small">{view.rest === 'paused' ? `Sin estimaciones por ahora. ${waitText(view)}` : waitText(view)}</p>
         )}

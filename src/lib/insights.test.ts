@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from './dates';
-import { allMedications, medicationFact, pearson, sleepPainInsight } from './insights';
+import { pearson, sleepPainInsight } from './insights';
 import type { DayLog } from './cycle';
 
 const mk = (date: string, extra: Partial<DayLog>): DayLog => ({ date, flow: 'none', symptoms: [], updatedAt: 0, ...extra });
@@ -29,18 +29,16 @@ describe('sleepPainInsight', () => {
   });
 
   it('cuenta la dirección con palabras, sin coeficientes ni «fuerte»', () => {
-    expect(sleepPainInsight(days(30, jumpy, (i) => 10 - jumpy(i)))!.text).toBe(
+    expect(sleepPainInsight(days(30, jumpy, (i) => 10 - jumpy(i)))).toBe(
       'Los días con más horas de sueño anotaste menos dolor. Basado en 30 días.',
     );
-    expect(sleepPainInsight(days(30, jumpy, (i) => jumpy(i) - 4))!.text).toBe(
+    expect(sleepPainInsight(days(30, jumpy, (i) => jumpy(i) - 4))).toBe(
       'Los días con más horas de sueño anotaste más dolor. Basado en 30 días.',
     );
   });
 
-  it('sin una relación clara, lo dice', () => {
-    expect(sleepPainInsight(days(30, jumpy, (i) => i % 2))!.text).toBe(
-      'Sin relación clara entre el sueño y el dolor. Basado en 30 días.',
-    );
+  it('sin una relación clara, calla', () => {
+    expect(sleepPainInsight(days(30, jumpy, (i) => i % 2))).toBeNull();
   });
 
   it('una relación pequeña no se afirma, aunque sea estable en muchos días', () => {
@@ -50,8 +48,8 @@ describe('sleepPainInsight', () => {
     const r = (logs: DayLog[]) => pearson(logs.map((l) => l.sleepHours!), logs.map((l) => l.pain!))!;
     expect(r(agree(6))).toBeCloseTo(0.2, 5);
     expect(Math.atanh(r(agree(6)))).toBeGreaterThan(1.96 / Math.sqrt(400 - 3)); // el intervalo no incluye el 0
-    expect(sleepPainInsight(agree(6))!.text).toContain('Sin relación clara');
-    expect(sleepPainInsight(agree(7))!.text).toContain('más dolor');
+    expect(sleepPainInsight(agree(6))).toBeNull();
+    expect(sleepPainInsight(agree(7))).toContain('más dolor');
   });
 
   it('dos rachas no bastan: los días seguidos se parecen y valen por menos', () => {
@@ -60,38 +58,8 @@ describe('sleepPainInsight', () => {
     const logs = days(40, (i) => 6 + slow(i) + (i % 3) * 0.5, (i) => 3 + slow(i) + ((i * 2) % 5) * 1.2);
     const r = pearson(logs.map((l) => l.sleepHours!), logs.map((l) => l.pain!))!;
     expect(Math.atanh(r)).toBeGreaterThan(1.96 / Math.sqrt(40 - 3)); // contando 40 días sueltos, pasaría
-    expect(sleepPainInsight(logs)!.text).toContain('Sin relación clara');
+    expect(sleepPainInsight(logs)).toBeNull();
     // Los mismos valores en días que no se siguen sí cuentan enteros.
-    expect(sleepPainInsight(logs.map((l, i) => ({ ...l, date: addDays('2026-02-01', i * 2) })))!.text).toContain('más dolor');
-  });
-});
-
-describe('medicationFact', () => {
-  const taken = (n: number, pain?: number) => Array.from({ length: n }, (_, i) => mk(addDays('2026-03-01', i), { pain, medication: ['ibuprofeno'] }));
-
-  // Comparar con los días sin tomarlo hacía parecer que el fármaco empeora el dolor: se toma porque duele.
-  it('cuenta hechos y no compara con los días sin medicación', () => {
-    const logs = [...taken(4, 6), mk('2026-04-01', { pain: 1 }), mk('2026-04-02', { pain: 1 }), mk('2026-04-03', { pain: 1 })];
-    expect(medicationFact(logs, 'ibuprofeno')).toEqual({ text: 'Tomaste ibuprofeno 4 días; dolor medio esos días: 6,0.', n: 4 });
-  });
-
-  it('dice en cuántos de esos días hay dolor anotado', () => {
-    const logs = [...taken(3, 5), ...[1, 2].map((d) => mk(`2026-04-0${d}`, { medication: ['ibuprofeno'] }))];
-    expect(medicationFact(logs, 'ibuprofeno')!.text).toBe('Tomaste ibuprofeno 5 días; dolor medio en los 3 con dolor anotado: 5,0.');
-  });
-
-  it('no informa con menos de 3 días con dolor anotado', () => {
-    expect(medicationFact(taken(2, 5), 'ibuprofeno')).toBeNull();
-    expect(medicationFact(taken(8), 'ibuprofeno')).toBeNull();
-  });
-
-  it('lista medicamentos sin repetir', () => {
-    expect(allMedications([mk('2026-01-01', { medication: ['b', 'a'] }), mk('2026-01-02', { medication: ['a'] })])).toEqual(['a', 'b']);
-  });
-
-  it('el mismo medicamento con otra mayúscula o sin acento es uno solo', () => {
-    const logs = ['Ácido', 'acido', 'ácido'].map((m, i) => mk(addDays('2026-03-01', i), { pain: 4, medication: [m] }));
-    expect(allMedications(logs)).toEqual(['ácido']);
-    expect(medicationFact(logs, 'ácido')!.text).toBe('Tomaste ácido 3 días; dolor medio esos días: 4,0.');
+    expect(sleepPainInsight(logs.map((l, i) => ({ ...l, date: addDays('2026-02-01', i * 2) })))).toContain('más dolor');
   });
 });
