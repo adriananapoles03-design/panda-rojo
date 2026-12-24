@@ -122,6 +122,8 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
   const fix = future ? null : fixNote(current, view);
   // La estimación caducó: también al mirar un día futuro.
   const late = pred && info.late && today > pred.to;
+  // El día del ciclo va debajo cuando no es ya el titular.
+  const dayBelow = !!info.cycleDay && (!!late || info.phase !== 'sin estimar');
   const painLabel = `El peor dolor ${date === today ? 'de hoy' : 'del día'}`;
   const mood = panditoMood(draft);
   // Con dolor o mal ánimo, ni al confirmar está contento.
@@ -322,11 +324,11 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
       <div class="card hero">
         <Pandito mood={mood} size={128} live />
         <div class="hero__text">
-          <p class="phase">{view.rest === 'paused' ? 'Sin estimaciones por ahora' : dayTitle(info)}</p>
-          {(info.phase !== 'sin estimar' || info.outside) && (
+          <p class="phase">{view.rest === 'paused' ? 'Sin estimaciones por ahora' : dayTitle(info, !!late)}</p>
+          {(dayBelow || info.outside) && (
             <p class="muted">
-              {info.phase !== 'sin estimar' && `Día ${info.cycleDay} del ciclo`}
-              {info.phase !== 'sin estimar' && info.outside && <br />}
+              {dayBelow && `Día ${info.cycleDay} del ciclo`}
+              {dayBelow && info.outside && <br />}
               {info.outside && 'Sangrado fuera de la regla'}
             </p>
           )}

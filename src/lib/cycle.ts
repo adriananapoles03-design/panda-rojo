@@ -39,7 +39,7 @@ export const REJOIN_DAYS = 7;
 export const LUTEAL_DAYS = 13;
 /** Con más margen que este a cada lado, la estimación no orienta. */
 export const WIDE_PAD = 7;
-/** Sin predicción, último día del ciclo que se cuenta: después es más probable que falte una regla por anotar. */
+/** Sin predicción o con retraso, último día del ciclo que se cuenta: después es más probable que falte una regla por anotar. */
 export const MAX_CYCLE_DAY = 45;
 
 /** Lo habitual en adultas, en días. */
@@ -299,6 +299,9 @@ export const isOutside = (date: string, logs: DayLog[]): boolean =>
   logs.some((l) => l.date === date && isPeriodDay(l)) &&
   !periods(logs).some((p) => date >= p.start && date < addDays(p.start, p.days));
 
+/** Ciclos completos hasta hoy. */
+export const countCycles = (logs: DayLog[], today: string): number => cycleLengths(periodStarts(untilToday(logs, today))).length;
+
 export const periodStarts = (logs: DayLog[]): string[] => periods(logs).map((p) => p.start);
 
 /** Días de la menstruación que empieza en `start`. */
@@ -481,9 +484,10 @@ const UNKNOWN: DayPhase = { phase: 'sin estimar', cycleDay: null, fertile: false
 export const phaseName = (phase: CyclePhase) =>
   `Fase ${phase}${phase === 'menstrual' || phase === 'sin estimar' ? '' : ' estimada'}`;
 
-/** Lo primero que se dice de un día: su fase o, si no se estima, el día del ciclo. */
-export const dayTitle = ({ phase, cycleDay }: DayPhase) =>
-  phase === 'sin estimar' && cycleDay ? `Día ${cycleDay} del ciclo` : phaseName(phase);
+/** Lo primero que se dice de un día: que la regla no ha llegado, su fase o, si no se estima, el día del ciclo. */
+export const dayTitle = ({ phase, cycleDay, late }: DayPhase, isLate = late) =>
+  isLate ? 'Aún no ha llegado'
+  : phase === 'sin estimar' && cycleDay ? `Día ${cycleDay} del ciclo` : phaseName(phase);
 
 /** Qué decir al guardar un día: lo importante que cambió en él, si algo cambió. */
 export function savedText(before: DayPhase, after: DayPhase): string {
@@ -511,7 +515,6 @@ export function phaseFor(date: string, pred: Prediction | null, lastPeriodLen: n
   if (!pred) return UNKNOWN;
   const k = diffDays(pred.lastStart, date); // días desde el inicio, 0 = primer día
   if (k < 0) return UNKNOWN;
-  const cycleDay = k + 1;
   const menstrual = k < lastPeriodLen;
   const late = !menstrual && date > pred.to;
   // Con ciclos muy variables, señalar una ovulación sería falsa precisión.
@@ -519,7 +522,7 @@ export function phaseFor(date: string, pred: Prediction | null, lastPeriodLen: n
   const ovOffset = ovulationOffset(pred.length);
   return {
     phase: menstrual ? 'menstrual' : late || !usual ? 'sin estimar' : phaseAt(k, pred.length),
-    cycleDay,
+    cycleDay: late && k >= MAX_CYCLE_DAY ? null : k + 1,
     fertile: usual && k >= ovOffset - 5 && k <= ovOffset + 1,
     ovulationDay: usual ? addDays(pred.lastStart, ovOffset) : null,
     late,
@@ -550,7 +553,8 @@ export function phaseOn(date: string, logs: DayLog[], starts: string[], pred: Pr
 }
 
 /** Lo que conviene explicar de un día pasado, si hay algo. */
-export function pastNote({ phase, cycleDay, length, paused }: DayPhase): string | null {
+export function pastNote({ phase, cycleDay, length, paused, late }: DayPhase): string | null {
+  if (late) return null;
   if (!cycleDay) return 'Es anterior a tu primer periodo anotado.';
   if (!length) return null;
   if (paused) return `Este ciclo duró ${length} días. Coincidió con una pausa, así que no lo estimo.`;

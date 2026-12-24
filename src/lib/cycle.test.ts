@@ -4,6 +4,7 @@ import {
   applyFix,
   carryFix,
   basisText,
+  countCycles,
   bringBack,
   counted,
   cycleLengths,
@@ -380,6 +381,22 @@ describe('phaseFor', () => {
     }
   });
 
+  it('con retraso el titular dice que no ha llegado, y el día del ciclo se cuenta solo hasta el 45', () => {
+    const day = (n: number) => phaseFor(addDays(pred.lastStart, n - 1), pred, 5);
+    expect(dayTitle(day(33))).not.toContain('llegado');
+    expect(day(34)).toMatchObject({ late: true, cycleDay: 34 });
+    expect(dayTitle(day(34))).toBe('Aún no ha llegado');
+    expect(day(MAX_CYCLE_DAY).cycleDay).toBe(MAX_CYCLE_DAY);
+    for (const n of [MAX_CYCLE_DAY + 1, 201]) {
+      expect(day(n)).toMatchObject({ late: true, cycleDay: null });
+      expect(dayTitle(day(n))).toBe('Aún no ha llegado');
+      expect(pastNote(day(n))).toBeNull(); // no es anterior al primer periodo
+    }
+    // En un día futuro, si hoy aún no hay retraso, no se da por hecho.
+    expect(dayTitle(day(34), false)).toBe('Día 34 del ciclo');
+    expect(dayTitle(day(60), false)).toBe('Fase sin estimar');
+  });
+
   it('un sangrado que sigue no es un retraso', () => {
     expect(phaseFor('2026-05-03', pred, 40)).toMatchObject({ late: false, phase: 'menstrual' });
   });
@@ -620,6 +637,16 @@ describe('sin predicción', () => {
   it('un sangrado fuera de la regla se sigue diciendo', () => {
     const odd = [...logs, ...bleed('2026-01-13', 1)];
     expect(overview(odd, [], '2026-01-13').day('2026-01-13')).toMatchObject({ outside: true, cycleDay: 9, phase: 'sin estimar' });
+  });
+});
+
+describe('countCycles', () => {
+  it('cuenta los ciclos completos hasta hoy, con lo corregido', () => {
+    const logs = [...bleed('2026-01-05', 4), ...bleed('2026-02-02', 4)];
+    expect(countCycles([], '2026-02-10')).toBe(0);
+    expect(countCycles(logs, '2026-01-10')).toBe(0);
+    expect(countCycles(logs, '2026-02-10')).toBe(1);
+    expect(countCycles(logs.map((l) => (l.date === '2026-02-02' ? { ...l, period: false } : l)), '2026-02-10')).toBe(0);
   });
 });
 
