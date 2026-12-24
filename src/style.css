@@ -97,7 +97,8 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 /* Lo que hay que leer sí o sí junto a la ventana fértil: en tinta, no atenuado. */
 .warn { margin: 6px 0 0; font-size: 0.875rem; line-height: 1.4; }
 .card--cal .warn, .card--cal .small { margin: 12px 10px 0; }
-/* Los enlaces van bajo el pandito, donde sobra sitio: así el sangrado no baja. */
+/* Los enlaces van bajo el pandito o, con retraso, a su lado: donde sobra sitio, para que el sangrado baje lo mínimo. */
+.hero__text .link { display: block; }
 .hero__side { order: -1; display: grid; justify-items: center; margin-bottom: -12px; }
 .hero strong { color: var(--ink); font-size: 1rem; }
 .hero .pill { margin: 8px 0 2px; }

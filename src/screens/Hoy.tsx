@@ -269,6 +269,14 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
     timer.current = window.setTimeout(() => setStatus('idle'), 1800);
   };
 
+  // Van donde sobra sitio: bajo el pandito o, con retraso, junto a él.
+  const links = (
+    <>
+      <button class="link" onClick={onGuide}>¿Cómo lo calculo?</button>
+      {date === today && <button class="link" onClick={onPause}>{view.rest === 'paused' ? 'Cambiar en Ajustes' : 'Ahora no estimar'}</button>}
+    </>
+  );
+
   const dateTitle = parseISO(date).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
@@ -298,7 +306,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
               <p class="warn">Es una estimación por calendario: no sirve para evitar un embarazo.</p>
             </>
           )}
-          {late ? null : note !== undefined ? (
+          {late ? links : note !== undefined ? (
             note && <p class="muted">{note}</p>
           ) : pred ? (
             <p class="muted">
@@ -314,8 +322,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
         </div>
         <div class="hero__side">
           <Pandito mood={mood} size={128} />
-          <button class="link" onClick={onGuide}>¿Cómo lo calculo?</button>
-          {date === today && <button class="link" onClick={onPause}>{view.rest === 'paused' ? 'Cambiar en Ajustes' : 'Ahora no estimar'}</button>}
+          {!late && links}
         </div>
         {late && (
           <p class="hero__late">
