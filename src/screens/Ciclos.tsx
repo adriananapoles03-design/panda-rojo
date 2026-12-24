@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { useAsync } from '../hooks';
 import { ACCESSORIES, Pandito } from '../components/Pandito';
-import { cycleLengths, isUsual, mean, periodLength, periodStarts, plural, untilToday, variationText, type DayLog } from '../lib/cycle';
+import { counted, cycleLengths, isUsual, mean, missedText, periodLength, periodStarts, plural, untilToday, variationText, type DayLog } from '../lib/cycle';
 import { parseISO } from '../lib/dates';
 import { allMedications, medicationPainInsight, sleepPainInsight } from '../lib/insights';
 
@@ -17,7 +17,10 @@ export function Ciclos({ today }: { today: string }) {
     cycle: lengths[i],
     days: periodLength(logs, start),
   })).reverse();
-  const variation = variationText(lengths);
+  // Un ciclo con una regla sin anotar se ve, pero no mueve las cuentas.
+  const used = counted(lengths);
+  const variation = variationText(used);
+  const missed = missedText(lengths);
   const recent = lengths.slice(-12);
   const maxLen = Math.max(35, ...recent);
   const slot = 300 / Math.max(recent.length, 4);
@@ -53,13 +56,14 @@ export function Ciclos({ today }: { today: string }) {
           <div class="card">
             <div class="stats">
               <div><strong>{lengths.length}</strong><span>{lengths.length === 1 ? 'ciclo completo' : 'ciclos completos'}</span></div>
-              <div><strong>{lengths.length ? Math.round(mean(lengths)) : '–'}</strong><span>días de media</span></div>
+              <div><strong>{Math.round(mean(used))}</strong><span>días de media</span></div>
               <div>
-                <strong>{lengths.length ? `${Math.min(...lengths)}–${Math.max(...lengths)}` : '–'}</strong>
+                <strong>{Math.min(...used)}–{Math.max(...used)}</strong>
                 <span>rango (días)</span>
               </div>
             </div>
             {variation && <p class="muted small">{variation}</p>}
+            {missed && <p class="muted small">{missed}</p>}
           </div>
 
           <div class="card">
@@ -76,7 +80,7 @@ export function Ciclos({ today }: { today: string }) {
                 );
               })}
             </svg>
-            {!recent.every(isUsual) && <p class="muted small">Las barras punteadas están fuera del rango habitual de 21 a 35 días.</p>}
+            {!recent.every(isUsual) && <p class="muted small">Las barras punteadas se salen de 21 a 35 días, lo habitual en adultas.</p>}
           </div>
 
           <div class="card">
@@ -98,7 +102,7 @@ export function Ciclos({ today }: { today: string }) {
           <p class="muted small">Asociaciones observadas en tus registros, no causas.</p>
           <ul class="list">
             {insights.map((ins) => (
-              <li key={ins.kind + ins.text}><span>{ins.text}</span></li>
+              <li key={ins.text}><span>{ins.text}</span></li>
             ))}
           </ul>
         </div>

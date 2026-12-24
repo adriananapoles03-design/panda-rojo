@@ -86,10 +86,15 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .card.muted { margin: 0; }
 .small { font-size: 14px; }
 
-.hero { display: flex; align-items: center; gap: 12px; background: linear-gradient(160deg, var(--soft), var(--card) 70%); }
+.hero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; background: linear-gradient(160deg, var(--soft), var(--card) 70%); }
 @media (max-width: 379px) { .hero .pandito { width: 116px; height: 116px; } }
 .hero__text { flex: 1; min-width: 0; }
 .hero .muted { font-size: 14px; }
+.hero__late strong { display: block; margin-bottom: 4px; text-wrap: balance; }
+.hero__late { flex-basis: 100%; margin: 0; padding: 12px; border-radius: 12px; background: var(--soft); font-size: 14px; line-height: 1.45; }
+/* Lo que hay que leer sí o sí junto a la ventana fértil: en tinta, no atenuado. */
+.warn { margin: 6px 0 0; font-size: 14px; line-height: 1.4; }
+.card--cal .warn, .card--cal .small { margin: 12px 10px 0; }
 .hero strong { color: var(--ink); font-size: 16px; }
 .hero .pill { margin: 8px 0 2px; }
 .phase + .muted { margin-top: 2px; }
@@ -98,7 +103,6 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .pill--offline { background: var(--soft); color: var(--ink); }
 .pill--fertile { padding: 3px 8px; background: var(--fertile-soft); }
 .pill--fertile::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: var(--fertile); vertical-align: 1px; }
-.pill--late { background: #8f2a18; color: #fff; }
 
 .link { background: none; border: 0; color: var(--accent); padding: 0; cursor: pointer; font-size: 14px; white-space: nowrap; }
 

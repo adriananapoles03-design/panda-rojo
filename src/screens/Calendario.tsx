@@ -1,7 +1,7 @@
 import { db } from '../db';
 import { useAsync } from '../hooks';
 import { FLOWS } from './Hoy';
-import { cycleLengths, mean, periodStarts, phaseOn, predictNext, untilToday, type DayLog } from '../lib/cycle';
+import { counted, cycleLengths, mean, periodStarts, phaseOn, predictNext, untilToday, type DayLog } from '../lib/cycle';
 import { parseISO, toISO } from '../lib/dates';
 import { moveMonth, type Month } from '../lib/day';
 
@@ -31,6 +31,8 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
   const past = untilToday(logs, today);
   const starts = periodStarts(past);
   const pred = predictNext(starts);
+  // Caducada o demasiado amplia, marcarla llenaría el mes sin orientar.
+  const dates = pred && !pred.wide && today <= pred.to ? pred : null;
   const byDate = new Map(logs.map((l) => [l.date, l]));
   const cells = monthGrid(cursor.y, cursor.m);
   const title = new Date(cursor.y, cursor.m, 1).toLocaleDateString('es', { month: 'long', year: 'numeric' });
@@ -60,7 +62,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
             if (!iso) return <span class="cell cell--empty" key={`e${i}`} />;
             const log = byDate.get(iso);
             const flow = log && log.flow !== 'none' ? log.flow : '';
-            const inPred = pred && iso >= pred.from && iso <= pred.to;
+            const inPred = dates && iso >= dates.from && iso <= dates.to;
             const info = phaseOn(iso, past, starts, pred);
             const classes = [
               'cell',
@@ -99,20 +101,22 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
             Sangrado, de menos a más
           </li>
           <li><i class="sw sw--pred" /> Predicción</li>
-          <li><i class="sw sw--fertile" /> Ventana fértil</li>
+          <li><i class="sw sw--fertile" /> Ventana fértil estimada</li>
           <li><i class="sw sw--dot" /> Síntomas</li>
           <li><i class="sw sw--log"><b class="cell__log" /></i> Solo anotado</li>
         </ul>
+        <p class="warn">La ventana fértil es una estimación por calendario: no sirve para evitar un embarazo.</p>
+        {pred?.wide && <p class="muted small">Tus ciclos varían mucho; aún no puedo afinar, así que no marco la próxima menstruación.</p>}
       </div>
 
       <div class="card">
         <h2 class="h2">Resumen</h2>
         <p class="muted">
           Ciclos completos: <strong>{lengths.length}</strong> · Duración media:{' '}
-          <strong>{lengths.length ? `${Math.round(mean(lengths))} días` : 'sin datos'}</strong>
+          <strong>{lengths.length ? `${Math.round(mean(counted(lengths)))} días` : 'sin datos'}</strong>
         </p>
         <p class="muted small">
-          Estimaciones, no diagnósticos. Cada mes con más registros mejora el rango.
+          Son estimaciones, no diagnósticos.
         </p>
       </div>
     </section>

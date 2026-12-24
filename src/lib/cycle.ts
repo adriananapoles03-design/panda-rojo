@@ -1,4 +1,5 @@
 // Lógica del ciclo. Funciones puras: sin DOM, sin base de datos, fáciles de probar.
+// Cada regla, su porqué y su referencia están en docs/rigor.md: si cambias un cálculo, actualízalo.
 import { addDays, diffDays } from './dates';
 
 export type Flow = 'none' | 'spotting' | 'light' | 'medium' | 'heavy';
@@ -22,46 +23,50 @@ export interface DayLog {
   updatedAt: number; // marca de tiempo local, para sincronizar después
 }
 
-/** Un ciclo empieza con sangrado tras al menos dos días sin sangrado. */
+/** Días sin regla que separan dos menstruaciones. */
 export const MIN_GAP_DAYS = 2;
-/** Supuesto de la fase lútea. Fase de la app, no un dato clínico. */
-export const LUTEAL_DAYS = 14;
+/** Un ciclo no puede ser más corto: lo que sangra antes es la misma menstruación. */
+export const MIN_CYCLE_DAYS = 10;
+/** Días tras la ovulación. Es una media: en cada cuerpo y cada ciclo cambia. */
+export const LUTEAL_DAYS = 13;
+/** Con más margen que este a cada lado, la estimación no orienta. */
+export const WIDE_PAD = 7;
 
-/** Duración habitual de un ciclo, en días. */
+/** Lo habitual en adultas, en días. */
 export const isUsual = (length: number) => length >= 21 && length <= 35;
 
-export function isBleeding(log: DayLog | undefined): boolean {
-  return !!log && log.flow !== 'none';
-}
+/** Sangrado de regla. El manchado se guarda y se ve, pero no abre ni alarga la menstruación. */
+export const isPeriodDay = (log: DayLog) => log.flow === 'light' || log.flow === 'medium' || log.flow === 'heavy';
 
 /** Registros hasta hoy. Los futuros no han ocurrido: no cuentan para periodos, fases ni predicciones. */
 export const untilToday = (logs: DayLog[], today: string): DayLog[] => logs.filter((l) => l.date <= today);
 
-/** Fechas de inicio de cada periodo, ordenadas. */
-export function periodStarts(logs: DayLog[]): string[] {
-  const bleeding = logs.filter(isBleeding).map((l) => l.date).sort();
-  const set = new Set(bleeding);
-  const starts: string[] = [];
-  for (const d of bleeding) {
-    let quietDays = 0;
-    for (let i = 1; i <= MIN_GAP_DAYS; i++) {
-      if (!set.has(addDays(d, -i))) quietDays++;
-    }
-    if (quietDays === MIN_GAP_DAYS) starts.push(d);
-  }
-  return starts;
+export interface Period {
+  start: string;
+  days: number; // del inicio al último sangrado, contando los huecos
 }
 
 /**
- * Días de menstruación: del inicio al último sangrado, contando los huecos de un solo día.
- * La cortan los mismos días sin sangrado con los que periodStarts abre otro ciclo.
+ * Menstruaciones, ordenadas. Es la única regla que las agrupa: de aquí salen fases, tabla, calendario y predicción.
+ * Empieza otra tras MIN_GAP_DAYS sin regla y a MIN_CYCLE_DAYS o más del inicio anterior.
+ * Un sangrado que vuelve antes (día 8 o 9) sigue siendo de la misma.
  */
-export function periodLength(logs: DayLog[], start: string): number {
-  const set = new Set(logs.filter(isBleeding).map((l) => l.date));
-  let n = 0;
-  for (let i = 0; i < n + MIN_GAP_DAYS; i++) if (set.has(addDays(start, i))) n = i + 1;
-  return n;
+export function periods(logs: DayLog[]): Period[] {
+  const out: Period[] = [];
+  for (const date of logs.filter(isPeriodDay).map((l) => l.date).sort()) {
+    const last = out[out.length - 1];
+    const k = last ? diffDays(last.start, date) : 0;
+    if (!last || (k >= MIN_CYCLE_DAYS && k - last.days >= MIN_GAP_DAYS)) out.push({ start: date, days: 1 });
+    else last.days = k + 1;
+  }
+  return out;
 }
+
+export const periodStarts = (logs: DayLog[]): string[] => periods(logs).map((p) => p.start);
+
+/** Días de la menstruación que empieza en `start`. */
+export const periodLength = (logs: DayLog[], start: string): number =>
+  periods(logs).find((p) => p.start === start)?.days ?? 0;
 
 /** Duraciones de ciclo en días entre inicios consecutivos. */
 export function cycleLengths(starts: string[]): number[] {
@@ -74,6 +79,12 @@ export function cycleLengths(starts: string[]): number[] {
 
 export function mean(xs: number[]): number {
   return xs.reduce((a, b) => a + b, 0) / xs.length;
+}
+
+export function median(xs: number[]): number {
+  const s = [...xs].sort((a, b) => a - b);
+  const half = s.length >> 1;
+  return s.length % 2 ? s[half] : (s[half - 1] + s[half]) / 2;
 }
 
 /** Desviación estándar muestral. Con menos de dos valores devuelve 0. */
@@ -94,42 +105,84 @@ export function variationText(lengths: number[]): string | null {
   return `Tus ciclos suelen variar ${days === 1 ? 'alrededor de un día' : `unos ${days} días`}.`;
 }
 
-export type Confidence = 'baja' | 'media' | 'alta';
+/** Ciclos recientes que miran la predicción y la búsqueda de reglas sin anotar. */
+const RECENT = 6;
+
+/**
+ * Qué ciclos parecen dos, por una regla sin anotar: más de 1,5 veces la mediana de los 6 desde ese, o de los últimos 6.
+ * Se comparan con los de su época para que un cambio que se mantiene no parezca un olvido.
+ */
+export function likelyMissed(lengths: number[]): boolean[] {
+  const last = Math.max(0, lengths.length - RECENT);
+  return lengths.map((length, i) => {
+    const from = Math.min(i, last);
+    return length > 1.5 * median(lengths.slice(from, from + RECENT));
+  });
+}
+
+/** Los ciclos que entran en las cuentas. */
+export function counted(lengths: number[]): number[] {
+  const missed = likelyMissed(lengths);
+  return lengths.filter((_, i) => !missed[i]);
+}
+
+/** Avisa de los ciclos que quedan fuera de las cuentas, si los hay. */
+export function missedText(lengths: number[]): string | null {
+  const missed = likelyMissed(lengths);
+  const long = lengths.filter((_, i) => missed[i]);
+  if (!long.length) return null;
+  const one = long.length === 1;
+  const which = one ? `Un ciclo de ${long[0]} días dura` : `Los ciclos de ${long.slice(0, -1).join(', ')} y ${long[long.length - 1]} días duran`;
+  return `${which} mucho más que los de alrededor: quizá faltó anotar ${one ? 'una' : 'alguna'} regla. ${
+    one ? 'Sigue en tu historial, pero no cuenta' : 'Siguen en tu historial, pero no cuentan'
+  } para la media, el rango ni las estimaciones.`;
+}
 
 export interface Prediction {
   lastStart: string;
   from: string; // inicio más temprano esperado
   expected: string; // inicio esperado
   to: string; // inicio más tardío esperado
-  meanLength: number;
-  sd: number;
+  length: number; // duración típica, en días enteros
   cyclesUsed: number;
-  confidence: Confidence;
+  recent: number; // ciclos recientes mirados, con los que quedan fuera de la cuenta
+  wide: boolean; // el margen es tan amplio que no orienta
 }
 
 /** Usa los últimos 6 ciclos. Necesita al menos 2 inicios (1 ciclo). */
 export function predictNext(starts: string[]): Prediction | null {
   if (starts.length < 2) return null;
-  const lengths = cycleLengths(starts).slice(-6);
-  const m = mean(lengths);
-  const sd = stdDev(lengths);
-  const n = lengths.length;
-  // Con pocos datos, el margen es amplio: ±3 días. Con más datos, ±1,5 desviaciones, con mínimo de ±1 día.
-  const pad = n >= 3 ? Math.max(1, Math.round(1.5 * sd)) : 3;
+  const recent = cycleLengths(starts).slice(-RECENT);
+  const used = counted(recent);
+  const n = used.length;
+  const length = Math.round(median(used));
+  // Mezcla lo que varían tus ciclos con ±3 días de partida, que pesan como 3 ciclos y ceden según anotas.
+  const s = Math.sqrt((3 * 3 ** 2 + (n - 1) * stdDev(used) ** 2) / (n + 2));
+  const pad = Math.max(2, Math.round(1.5 * s * Math.sqrt(1 + 1 / n)));
   const lastStart = starts[starts.length - 1];
-  const expectedOffset = Math.round(m);
-  const confidence: Confidence = n >= 6 && sd <= 2 ? 'alta' : n >= 3 && sd <= 4 ? 'media' : 'baja';
   return {
     lastStart,
-    from: addDays(lastStart, expectedOffset - pad),
-    expected: addDays(lastStart, expectedOffset),
-    to: addDays(lastStart, expectedOffset + pad),
-    meanLength: m,
-    sd,
+    from: addDays(lastStart, length - pad),
+    expected: addDays(lastStart, length),
+    to: addDays(lastStart, length + pad),
+    length,
     cyclesUsed: n,
-    confidence,
+    recent: recent.length,
+    wide: pad > WIDE_PAD,
   };
 }
+
+/** En qué se basa la estimación, con palabras. */
+export function basisText({ cyclesUsed, recent }: Prediction): string {
+  if (cyclesUsed < recent) return `Según ${cyclesUsed} de tus últimos ${recent} ciclos`;
+  return recent === 1 ? 'Según tu último ciclo' : `Según tus últimos ${recent} ciclos`;
+}
+
+/** Qué decir cuando la regla no llega dentro del margen. Pasados 90 días ya no toca restarle importancia. */
+export const lateNote = (pred: Prediction, date: string) =>
+  diffDays(pred.lastStart, date) < 90
+    ? 'Puede variar: es frecuente y suele no ser nada. Si podría haber embarazo, una prueba es fiable desde el primer día de retraso.'
+    : 'Han pasado 90 días o más desde la última regla anotada. Si no estás embarazada ni dando el pecho, coméntalo en una consulta. Si podría haber embarazo, una prueba es fiable desde el primer día de retraso.';
 
 export type CyclePhase = 'menstrual' | 'folicular' | 'ovulatoria' | 'lútea' | 'sin estimar';
 
@@ -138,40 +191,45 @@ export interface DayPhase {
   cycleDay: number | null; // día 1 = primer día de sangrado
   fertile: boolean;
   ovulationDay: string | null; // fecha estimada de ovulación del ciclo actual
-  late: boolean; // ya pasó el inicio estimado y no hay sangrado nuevo registrado
+  late: boolean; // pasó todo el margen y no hay otra regla anotada
   length?: number; // duración real, solo si el ciclo ya terminó
 }
 
 const UNKNOWN: DayPhase = { phase: 'sin estimar', cycleDay: null, fertile: false, ovulationDay: null, late: false };
 
-/** Días desde el inicio (0 = primer día) hasta la ovulación estimada: el día (ciclo - 14), contando desde 1. */
+/** La menstruación se anota; las demás fases se deducen del calendario, y así se dice. */
+export const phaseName = (phase: CyclePhase) =>
+  `Fase ${phase}${phase === 'menstrual' || phase === 'sin estimar' ? '' : ' estimada'}`;
+
+/** Días desde el inicio (0 = primer día) hasta la ovulación estimada: el día (ciclo - 13), contando desde 1. */
 const ovulationOffset = (cycleLen: number) => cycleLen - LUTEAL_DAYS - 1;
 
 /** Fase tras la menstruación, a `k` días del inicio. */
 function phaseAt(k: number, cycleLen: number): CyclePhase {
-  // Fuera de lo habitual, contar 14 días hacia atrás no es de fiar: mejor no decir fase.
+  // Fuera de lo habitual, contar días hacia atrás no es de fiar: mejor no decir fase.
   if (!isUsual(cycleLen)) return 'sin estimar';
   const ov = ovulationOffset(cycleLen);
   return k < ov - 1 ? 'folicular' : k <= ov + 1 ? 'ovulatoria' : 'lútea';
 }
 
-/** Fase estimada de un día del ciclo actual, según el último inicio y la duración media. */
+/** Fase estimada de un día del ciclo actual, según el último inicio y la duración típica. */
 export function phaseFor(date: string, pred: Prediction | null, lastPeriodLen: number): DayPhase {
   if (!pred) return UNKNOWN;
   const k = diffDays(pred.lastStart, date); // días desde el inicio, 0 = primer día
   if (k < 0) return UNKNOWN;
-  const cycleLen = Math.round(pred.meanLength);
-  const ovOffset = ovulationOffset(cycleLen);
-  const usual = isUsual(cycleLen);
-  const ovulationDay = usual ? addDays(pred.lastStart, ovOffset) : null;
-  const fertile = usual && k >= ovOffset - 5 && k <= ovOffset + 1;
   const cycleDay = k + 1;
-  let phase: CyclePhase;
-  if (k < lastPeriodLen) phase = 'menstrual';
-  else if (k < cycleLen + 5) phase = phaseAt(k, cycleLen);
-  else phase = 'sin estimar';
-  const late = k > cycleLen && k < cycleLen + 30;
-  return { phase, cycleDay, fertile, ovulationDay, late };
+  const menstrual = k < lastPeriodLen;
+  const late = !menstrual && date > pred.to;
+  // Con ciclos muy variables, señalar una ovulación sería falsa precisión.
+  const usual = isUsual(pred.length) && !pred.wide;
+  const ovOffset = ovulationOffset(pred.length);
+  return {
+    phase: menstrual ? 'menstrual' : late || !usual ? 'sin estimar' : phaseAt(k, pred.length),
+    cycleDay,
+    fertile: usual && k >= ovOffset - 5 && k <= ovOffset + 1,
+    ovulationDay: usual ? addDays(pred.lastStart, ovOffset) : null,
+    late,
+  };
 }
 
 /**

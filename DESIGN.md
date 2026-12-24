@@ -154,10 +154,15 @@ Todo redondeado, y más cuanto más grande: celda 10px, control 12px, botón 14p
 - **Dolor sin anotar:** tirador hueco y neutro, y lo dice con palabras. Un 0 es un dato; «sin anotar», no.
 - **Calendario:** el punto neutro y tenue de la esquina superior marca un día anotado sin sangrado ni síntomas. El punto de abajo es solo para síntomas.
 - **Borradores de otros días:** una sola línea discreta bajo la fecha, con el más reciente, cuántos más hay y su enlace para abrirlo.
-- **Días pasados:** la fase sale del ciclo de ese día y, si ya terminó, de lo que duró de verdad. En vez de la próxima menstruación, la tarjeta cuenta cuánto duró ese ciclo. Fuera de 21 a 35 días solo se nombra la menstruación, también en el ciclo actual si esa es su media: estimar la ovulación sería falsa precisión.
-- **Días de menstruación:** del inicio al último sangrado, con huecos de un solo día. Hoy y la tabla de Ciclos usan la misma cuenta.
-- **Ventana fértil:** solo en el ciclo actual, en Hoy y en el calendario. En ciclos terminados ya no orienta ninguna decisión, llenaría de verde los meses pasados y parecería un dato comprobado.
+- **Días pasados:** la fase sale del ciclo de ese día y, si ya terminó, de lo que duró de verdad. En vez de la próxima menstruación, la tarjeta cuenta cuánto duró ese ciclo. Fuera de 21 a 35 días solo se nombra la menstruación, también en el ciclo actual si esa es su duración típica: estimar la ovulación sería falsa precisión.
+- **Días de menstruación:** del inicio al último sangrado leve o mayor, con sus huecos. El manchado se ve en su color, pero no abre ciclo ni la alarga. Hoy, calendario y Ciclos usan la misma cuenta.
+- **Fases:** todas llevan «estimada» menos la menstrual, que es lo único anotado.
+- **Próxima menstruación:** el rango y «Según tus últimos N ciclos», sin niveles de confianza. Si el margen pasa de 7 días a cada lado, lo dice («Tus ciclos varían mucho; aún no puedo afinar») y el calendario no marca nada.
+- **Retraso:** solo al pasar el final del margen. «La esperaba entre el…» sustituye a la predicción, a todo el ancho de la tarjeta, en `soft` con texto `ink`. Nunca en rojo.
+- **Ventana fértil:** solo en el ciclo actual, en Hoy y en el calendario. En ciclos terminados ya no orienta ninguna decisión, llenaría de verde los meses pasados y parecería un dato comprobado. Junto a la etiqueta y en la leyenda va siempre, a 14px y en `ink`, que es una estimación por calendario y no sirve para evitar un embarazo.
 - **Días futuros:** la estimación y una frase amable, sin formulario.
+- **Ciclo quizá sin anotar:** se ve en barras e historial; una frase amable dice que queda fuera de las cuentas.
+- **Palabras de salud:** 21 a 35 días es «lo habitual en adultas», nunca «normal». Los patrones cuentan hechos, sin causas ni «fuerte».
 - **Vacíos:** un pandito y una frase amable, nunca tarjetas huecas.
 
 ## Do's and Don'ts

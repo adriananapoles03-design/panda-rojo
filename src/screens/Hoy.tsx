@@ -3,10 +3,12 @@ import { db, saveLog } from '../db';
 import { arrowKeys, useAsync } from '../hooks';
 import { Carita, FEELINGS, Pandito, type Mood } from '../components/Pandito';
 import {
+  basisText,
+  lateNote,
   pastNote,
   periodStarts,
+  phaseName,
   phaseOn,
-  plural,
   predictNext,
   untilToday,
   type DayLog,
@@ -107,6 +109,9 @@ export function Hoy({ date, today, onDate }: Props) {
   // En un día pasado la próxima menstruación no viene a cuento.
   const note = pred && date < today ? pastNote(info) : undefined;
   const future = date > today;
+  // La estimación caducó: también al mirar un día futuro.
+  const late = pred && info.late && today > pred.to;
+  const painLabel = `El peor dolor ${date === today ? 'de hoy' : 'del día'}`;
   const mood = moodFromEnergy(draft.energy);
   const sleepText = typed !== undefined && parseSleep(typed) === draft.sleepHours ? typed : showSleep(draft.sleepHours);
   // También los ya guardados: uno quitado de la lista no desaparece de golpe al desmarcarlo.
@@ -197,13 +202,15 @@ export function Hoy({ date, today, onDate }: Props) {
       <div class="card hero">
         <Pandito mood={mood} size={128} />
         <div class="hero__text">
-          <p class="phase">
-            {info.phase === 'sin estimar' ? 'Fase sin estimar' : `Fase ${info.phase}`}
-          </p>
+          <p class="phase">{phaseName(info.phase)}</p>
           {info.cycleDay && <p class="muted">Día {info.cycleDay} del ciclo</p>}
-          {info.fertile && <p class="pill pill--fertile">Ventana fértil estimada</p>}
-          {info.late && !future && <p class="pill pill--late">Retraso posible: el periodo no llegó en la fecha estimada</p>}
-          {note !== undefined ? (
+          {info.fertile && (
+            <>
+              <p class="pill pill--fertile">Ventana fértil estimada</p>
+              <p class="warn">Es una estimación por calendario: no sirve para evitar un embarazo.</p>
+            </>
+          )}
+          {late ? null : note !== undefined ? (
             note && <p class="muted">{note}</p>
           ) : pred ? (
             <p class="muted">
@@ -211,7 +218,7 @@ export function Hoy({ date, today, onDate }: Props) {
               <br />
               <strong class="nowrap">{shortDate(pred.from)} – {shortDate(pred.to)}</strong>
               <br />
-              Confianza {pred.confidence} · <span class="nowrap">{plural(pred.cyclesUsed, 'ciclo')}</span>
+              {pred.wide ? 'Tus ciclos varían mucho; aún no puedo afinar.' : basisText(pred)}
             </p>
           ) : (
             <p class="muted">
@@ -221,6 +228,15 @@ export function Hoy({ date, today, onDate }: Props) {
             </p>
           )}
         </div>
+        {late && (
+          <p class="hero__late">
+            <strong>
+              La esperaba entre el {pred.from.slice(0, 7) === pred.to.slice(0, 7) ? parseISO(pred.from).getDate() : shortDate(pred.from)} y el{' '}
+              {shortDate(pred.to)}.
+            </strong>
+            {lateNote(pred, today)}
+          </p>
+        )}
       </div>
 
       {future && (
@@ -254,9 +270,9 @@ export function Hoy({ date, today, onDate }: Props) {
           <div class="card">
             <div class="field">
               <span class="field__head">
-                {draft.pain === undefined ? 'Dolor · sin anotar' : (
+                {draft.pain === undefined ? `${painLabel} · sin anotar` : (
                   <>
-                    <span>Dolor <strong>{draft.pain}</strong>/10</span>
+                    <span>{painLabel}: <strong>{draft.pain}</strong>/10</span>
                     <button
                       class="link"
                       aria-label="Quitar el dolor anotado"
@@ -274,7 +290,7 @@ export function Hoy({ date, today, onDate }: Props) {
               <input
                 type="range"
                 class={draft.pain === undefined ? 'is-unset' : ''}
-                aria-label="Dolor"
+                aria-label={painLabel}
                 aria-valuetext={draft.pain === undefined ? 'sin anotar' : `${draft.pain} de 10`}
                 min="0"
                 max="10"
@@ -358,7 +374,7 @@ export function Hoy({ date, today, onDate }: Props) {
               <input
                 type="text"
                 value={draft.medication}
-                placeholder="ibuprofeno, anticonceptivo"
+                placeholder="ibuprofeno, paracetamol"
                 maxLength={120}
                 onInput={(e) => setField('medication', (e.target as HTMLInputElement).value)}
               />
