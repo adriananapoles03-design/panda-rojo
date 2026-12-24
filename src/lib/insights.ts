@@ -1,6 +1,7 @@
 // Patrones entre registros. Son asociaciones observadas, no causas. Umbrales y porqués en docs/rigor.md.
 import type { DayLog } from './cycle';
 import { addDays } from './dates';
+import { countMedications, hasMedication } from './medication';
 
 export function pearson(xs: number[], ys: number[]): number | null {
   const n = xs.length;
@@ -81,7 +82,7 @@ export function sleepPainInsight(logs: DayLog[]): Insight | null {
 
 /** Días con un medicamento y su dolor medio. Sin comparar con los demás: se toma porque duele. */
 export function medicationFact(logs: DayLog[], medication: string): Insight | null {
-  const taken = logs.filter((l) => l.medication?.includes(medication));
+  const taken = logs.filter((l) => hasMedication((l.medication ?? []).join(','), medication));
   const pains = taken.flatMap((l) => l.pain ?? []);
   if (pains.length < MIN_PAIN_DAYS) return null;
   const which = pains.length < taken.length ? `en los ${pains.length} con dolor anotado` : 'esos días';
@@ -92,5 +93,5 @@ export function medicationFact(logs: DayLog[], medication: string): Insight | nu
 }
 
 export function allMedications(logs: DayLog[]): string[] {
-  return [...new Set(logs.flatMap((l) => l.medication ?? []))].sort();
+  return countMedications(logs).map((m) => m.name).sort();
 }

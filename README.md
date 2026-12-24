@@ -23,6 +23,7 @@ Se publica sola con cada `push` a `main` (ver `.github/workflows/pages.yml`).
 - Fase 2: historial de ciclos, gráfico de duraciones, copia de seguridad exportar/importar con validación, informe imprimible.
 - Fase 3: colección de panditas (un pandito por ciclo completo, con accesorios).
 - Fase 4: capa de sincronización offline (cola de pendientes, cursor, gana el cambio más reciente) probada con un servidor en memoria. Decisión: sin servidor por ahora. La app queda solo en el dispositivo, con copias exportables. Conectar un backend real queda para cuando lo decidas.
+- Cuidado de los datos: todo se puede descartar, borrar y deshacer; la app pide al navegador que no borre el historial y recuerda la copia con suavidad.
 - Fase 5: patrones (sueño y dolor, días con medicación), registro de medicación e informe imprimible.
 
 ## Principios

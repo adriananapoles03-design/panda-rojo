@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { makeBackup, parseBackup } from './backup';
+import { makeBackup, parseBackup, readLog } from './backup';
 
 const log = { date: '2026-01-05', flow: 'medium', symptoms: [{ id: 's-1', severity: 2 }], updatedAt: 1 };
+const DAMAGED = 'Esta copia está dañada y no he importado nada. Prueba con otra.';
 const sym = { id: 's-1', name: 'Cólicos', order: 0 };
 
 describe('parseBackup', () => {
@@ -18,7 +19,7 @@ describe('parseBackup', () => {
 
   it('rechaza un campo de oculto que no sea sí o no', () => {
     const text = JSON.stringify(makeBackup([], [sym, { ...sym, hidden: 'si' as never }]));
-    expect(() => parseBackup(text)).toThrow('Síntoma 2');
+    expect(() => parseBackup(text)).toThrow(DAMAGED);
   });
 
   it('rechaza JSON roto', () => {
@@ -31,16 +32,50 @@ describe('parseBackup', () => {
 
   it('rechaza un registro con flujo inventado y no importa nada', () => {
     const bad = { ...log, flow: 'mucho' };
-    expect(() => parseBackup(JSON.stringify({ app: 'Panda Rojo', version: 1, logs: [bad], symptoms: [sym] }))).toThrow('Registro 1');
+    expect(() => parseBackup(JSON.stringify({ app: 'Panda Rojo', version: 1, logs: [bad], symptoms: [sym] }))).toThrow(DAMAGED);
   });
 
   it('rechaza dolor fuera de rango', () => {
     const bad = { ...log, pain: 11 };
-    expect(() => parseBackup(JSON.stringify({ app: 'Panda Rojo', version: 1, logs: [bad], symptoms: [] }))).toThrow('Registro 1');
+    expect(() => parseBackup(JSON.stringify({ app: 'Panda Rojo', version: 1, logs: [bad], symptoms: [] }))).toThrow(DAMAGED);
   });
 
   it('rechaza fechas que no son YYYY-MM-DD', () => {
     const bad = { ...log, date: '05/01/2026' };
-    expect(() => parseBackup(JSON.stringify({ app: 'Panda Rojo', version: 1, logs: [bad], symptoms: [] }))).toThrow('Registro 1');
+    expect(() => parseBackup(JSON.stringify({ app: 'Panda Rojo', version: 1, logs: [bad], symptoms: [] }))).toThrow(DAMAGED);
+  });
+
+  it('dice qué hacer si la copia es de una versión más nueva o le faltan partes', () => {
+    const copy = { app: 'Panda Rojo', version: 1, logs: [], symptoms: [] };
+    expect(() => parseBackup(JSON.stringify({ ...copy, version: 9 }))).toThrow('Actualiza Panda Rojo');
+    expect(() => parseBackup(JSON.stringify({ ...copy, version: 'x' }))).toThrow(DAMAGED);
+    expect(() => parseBackup(JSON.stringify({ ...copy, logs: undefined }))).toThrow(DAMAGED);
+  });
+});
+
+describe('sangrado sin anotar en la copia', () => {
+  const unset = { date: '2026-01-06', pain: 4, symptoms: [], updatedAt: 2 };
+  const none = { ...unset, date: '2026-01-07', flow: 'none' as const };
+
+  it('va y vuelve sin confundirse con «Ninguno»', () => {
+    const { logs } = parseBackup(JSON.stringify(makeBackup([unset, none], [])));
+    expect(logs).toEqual([unset, none]);
+    expect('flowUnset' in logs[0]).toBe(false);
+  });
+
+  it('la versión publicada exige un sangrado: lo lee como «none» y la marca aparte no le estorba', () => {
+    const { version, logs } = JSON.parse(JSON.stringify(makeBackup([unset], [])));
+    expect(version).toBe(1);
+    expect(logs).toEqual([{ ...unset, flow: 'none', flowUnset: true }]);
+  });
+
+  it('al leer un registro con la marca vuelve a quedar sin anotar; si luego se anotó sangrado, manda el sangrado', () => {
+    expect(readLog({ ...unset, flow: 'none', flowUnset: true })).toEqual(unset);
+    expect(readLog({ ...unset, flow: 'light', flowUnset: true }).flow).toBe('light');
+    expect(readLog(none)).toBe(none);
+  });
+
+  it('acepta también un registro sin el campo', () => {
+    expect(parseBackup(JSON.stringify({ app: 'Panda Rojo', version: 1, logs: [unset], symptoms: [] })).logs).toEqual([unset]);
   });
 });

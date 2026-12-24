@@ -24,10 +24,10 @@ const withHidden = (list: Symptom[], extra: Symptom[]): Symptom[] => [
   ...extra.filter((e) => !list.some((s) => s.id === e.id)).map((e) => ({ ...e, hidden: true })),
 ];
 
-const tidy = (name: string) => name.trim().replace(/\s+/g, ' ');
+export const tidy = (name: string) => name.trim().replace(/\s+/g, ' ');
 
 /** Dos nombres son el mismo aunque cambien mayúsculas, acentos o espacios. */
-const nameKey = (name: string) => tidy(name).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const nameKey = (name: string) => tidy(name).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Síntomas de un día: los de la lista y los que ese día ya tiene, aunque se quitaran. */
 export function symptomsFor(list: Symptom[], used: string[]): Symptom[] {

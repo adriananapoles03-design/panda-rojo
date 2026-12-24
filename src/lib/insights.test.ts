@@ -88,4 +88,10 @@ describe('medicationFact', () => {
   it('lista medicamentos sin repetir', () => {
     expect(allMedications([mk('2026-01-01', { medication: ['b', 'a'] }), mk('2026-01-02', { medication: ['a'] })])).toEqual(['a', 'b']);
   });
+
+  it('el mismo medicamento con otra mayúscula o sin acento es uno solo', () => {
+    const logs = ['Ácido', 'acido', 'ácido'].map((m, i) => mk(addDays('2026-03-01', i), { pain: 4, medication: [m] }));
+    expect(allMedications(logs)).toEqual(['ácido']);
+    expect(medicationFact(logs, 'ácido')!.text).toBe('Tomaste ácido 3 días; dolor medio esos días: 4,0.');
+  });
 });

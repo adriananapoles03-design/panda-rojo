@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { addSymptom, db, hideSymptom, importBackup, restoreSymptoms } from '../db';
-import { useAsync } from '../hooks';
-import { makeBackup, parseBackup, type Backup } from '../lib/backup';
+import { useRef, useState } from 'preact/hooks';
+import { addSymptom, db, hideSymptom, importBackup, restoreSymptom, restoreSymptoms } from '../db';
+import { getCare, isProtected, makeCopy, updateCare } from '../device';
+import { avisar, retirarAviso } from '../components/Aviso';
+import { refresh, useAsync, useConfirm } from '../hooks';
+import { parseBackup, type Backup } from '../lib/backup';
+import { copyAge, imported } from '../lib/care';
+import { todayISO } from '../lib/dates';
 import { symptomsFor, type Symptom } from '../lib/symptoms';
 
 export function Ajustes() {
@@ -9,13 +13,9 @@ export function Ajustes() {
   const [name, setName] = useState('');
   const [added, setAdded] = useState('');
   const [msg, setMsg] = useState('');
-  // Acción pendiente de confirmar: un síntoma o 'restaurar'. Se olvida sola a los 3 s.
-  const [asking, setAsking] = useState('');
-  useEffect(() => {
-    if (!asking) return;
-    const t = setTimeout(() => setAsking(''), 3000);
-    return () => clearTimeout(t);
-  }, [asking]);
+  const [safe] = useAsync('protected', isProtected, false);
+  // Por confirmar: un síntoma o 'restaurar'.
+  const [asking, confirm] = useConfirm();
 
   // Copia ya leída y validada, a la espera de confirmar.
   const [backup, setBackup] = useState<Backup>();
@@ -25,29 +25,30 @@ export function Ajustes() {
     e.preventDefault();
     if (!name.trim()) return;
     const { result, symptom } = await addSymptom(name);
+    retirarAviso('síntoma');
     setName('');
     setAdded(result === 'new' ? '' : `«${symptom.name}» ${result === 'back' ? 'vuelve a estar' : 'ya está'} en tu lista.`);
     reload();
   };
 
-  const remove = async (id: string) => {
-    if (asking !== id) return setAsking(id);
-    setAsking('');
-    await hideSymptom(id);
+  const remove = async ({ id, name }: Symptom, i: number) => {
+    if (!confirm(id)) return;
+    const before = await hideSymptom(id);
     setAdded('');
-    reload();
-  };
-
-  const exportData = async () => {
-    const backup = makeBackup(await db.logs.toArray(), await db.symptoms.toArray());
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `panda-rojo-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setMsg('Copia exportada. Guárdala en un lugar seguro.');
+    await reload();
+    avisar({
+      text: `«${name}» quitado.`,
+      tag: 'síntoma',
+      undo: before && (async () => {
+        await restoreSymptom(before);
+        await refresh('symptoms');
+      }),
+      // El mismo si vuelve; si no, el que ocupa su sitio o el último.
+      back: () => {
+        const rows = document.querySelectorAll<HTMLElement>('.list .btn');
+        return rows[Math.min(i, rows.length - 1)];
+      },
+    });
   };
 
   const readBackup = async (e: Event) => {
@@ -56,29 +57,33 @@ export function Ajustes() {
     input.value = '';
     if (!file) return;
     try {
-      setBackup(parseBackup(await file.text()));
+      // Si no se puede ni abrir, vale el mismo mensaje que para un archivo ilegible.
+      setBackup(parseBackup(await file.text().catch(() => '')));
       setMsg('');
       dialog.current?.showModal();
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'No se pudo leer la copia.');
+      setMsg((err as Error).message);
     }
   };
 
   const importData = async () => {
     if (!backup) return;
     try {
+      const wasEmpty = (await db.logs.count()) === 0;
       await importBackup(backup);
+      avisar(); // deshacer algo de antes ya no viene a cuento
+      updateCare((care) => imported(care, backup, wasEmpty, todayISO()));
       reload();
       setMsg(`Importados ${backup.logs.length} días.`);
-    } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'No se pudo importar.');
+    } catch {
+      setMsg('No se pudo importar. Tus datos siguen como estaban: prueba otra vez.');
     }
   };
 
   const restoreDefaults = async () => {
-    if (asking !== 'restaurar') return setAsking('restaurar');
-    setAsking('');
+    if (!confirm('restaurar')) return;
     await restoreSymptoms();
+    retirarAviso('síntoma');
     setAdded('');
     reload();
   };
@@ -93,13 +98,13 @@ export function Ajustes() {
         <h2 class="h2">Mis síntomas</h2>
         <p class="muted small">Si quitas uno, sigue en los días en que lo anotaste.</p>
         <ul class="list">
-          {symptomsFor(symptoms, []).map((s) => (
+          {symptomsFor(symptoms, []).map((s, i) => (
             <li key={s.id}>
               <span>{s.name}</span>
               <button
                 class={`btn btn--ghost ${asking === s.id ? 'is-asking' : ''}`}
                 aria-label={asking === s.id ? `Confirmar: quitar ${s.name} de la lista` : `Quitar ${s.name}`}
-                onClick={() => remove(s.id)}
+                onClick={() => remove(s, i)}
               >
                 {asking === s.id ? '¿Quitar?' : 'Quitar'}
               </button>
@@ -127,9 +132,15 @@ export function Ajustes() {
 
       <div class="card">
         <h2 class="h2">Mis datos</h2>
-        <p class="muted small">Todo se guarda en este dispositivo. Exporta una copia cuando quieras y guárdala fuera del teléfono.</p>
+        <p class="muted small">
+          {safe
+            ? 'Todo se guarda solo en este dispositivo. El navegador ha aceptado no borrarlo para hacer sitio, pero se perdería al borrar sus datos o perder el móvil.'
+            : 'Todo se guarda solo en este dispositivo, y el navegador podría borrarlo si se queda sin sitio. Una copia guardada fuera lo evita.'}
+        </p>
+        <p class="copyage">Última copia: <strong>{copyAge(getCare().last, todayISO())}</strong></p>
+        <p class="muted small">La copia lleva datos de salud sin cifrar: guárdala donde solo tú la veas.</p>
         <div class="tabs-inline">
-          <button class="btn btn--primary" onClick={exportData}>Exportar copia</button>
+          <button class="btn btn--primary" onClick={async () => { const said = await makeCopy(); if (said) setMsg(said); }}>Exportar copia</button>
           <label class="btn">
             Importar copia
             <input type="file" accept="application/json" class="sr" onChange={readBackup} />

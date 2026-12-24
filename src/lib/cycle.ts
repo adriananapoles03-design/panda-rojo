@@ -12,7 +12,7 @@ export interface SymptomEntry {
 
 export interface DayLog {
   date: string; // YYYY-MM-DD, clave primaria: un registro por día
-  flow: Flow;
+  flow?: Flow; // sin valor: sin anotar, que no es lo mismo que «ninguno»
   pain?: number; // 0 a 10
   energy?: number; // 1 a 5
   mood?: number; // 1 a 5
@@ -83,6 +83,12 @@ export const periodStarts = (logs: DayLog[]): string[] => periods(logs).map((p) 
 /** Días de la menstruación que empieza en `start`. */
 export const periodLength = (logs: DayLog[], start: string): number =>
   periods(logs).find((p) => p.start === start)?.days ?? 0;
+
+/** ¿Hay algún día sin sangrado anotado, ni siquiera «ninguno», dentro de la menstruación que empieza en `start`? */
+export function hasUnnoted(logs: DayLog[], start: string): boolean {
+  const noted = new Set(logs.filter((l) => l.flow).map((l) => l.date));
+  return Array.from({ length: periodLength(logs, start) }, (_, i) => addDays(start, i)).some((d) => !noted.has(d));
+}
 
 /** Duraciones de ciclo en días entre inicios consecutivos. */
 export function cycleLengths(starts: string[]): number[] {

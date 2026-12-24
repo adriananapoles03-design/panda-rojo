@@ -13,6 +13,22 @@ export interface Backup {
 }
 
 export const FLOWS: Flow[] = ['none', 'spotting', 'light', 'medium', 'heavy'];
+
+/**
+ * En la base y en la copia, un sangrado sin anotar va como 'none' con esta marca. La versión publicada antes de
+ * existir «sin anotar» toma un hueco por sangrado y rechaza su copia, pero ignora los campos que no conoce.
+ */
+export type StoredLog = DayLog & { flowUnset?: boolean };
+
+export const writeLog = (log: DayLog): StoredLog => (log.flow ? log : { ...log, flow: 'none', flowUnset: true });
+
+/** Deja el registro como lo entiende la app: con la marca, sin anotar. */
+export function readLog(log: StoredLog): DayLog {
+  if (!log.flowUnset) return log;
+  const { flowUnset, flow, ...rest } = log;
+  return flow && flow !== 'none' ? { ...rest, flow } : rest;
+}
+
 export const isISODate = (s: unknown): s is string =>
   typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 export const inRange = (v: unknown, min: number, max: number) => typeof v === 'number' && v >= min && v <= max;
@@ -27,7 +43,7 @@ function validLog(x: unknown): x is DayLog {
   return (
     !!l &&
     isISODate(l.date) &&
-    FLOWS.includes(l.flow) &&
+    (l.flow === undefined || FLOWS.includes(l.flow)) &&
     (l.pain === undefined || inRange(l.pain, 0, 10)) &&
     (l.energy === undefined || inRange(l.energy, 1, 5)) &&
     (l.mood === undefined || inRange(l.mood, 1, 5)) &&
@@ -52,7 +68,9 @@ function validSymptom(x: unknown): x is Symptom {
   );
 }
 
-/** Devuelve la copia validada o lanza un error con el motivo. Nunca importa a medias. */
+const DAMAGED = 'Esta copia está dañada y no he importado nada. Prueba con otra.';
+
+/** Devuelve la copia validada o lanza un error que dice qué hacer. Nunca importa a medias. */
 export function parseBackup(text: string): Backup {
   let data: unknown;
   try {
@@ -62,15 +80,17 @@ export function parseBackup(text: string): Backup {
   }
   const b = data as Backup;
   if (!b || b.app !== 'Panda Rojo') throw new Error('Este archivo no es una copia de Panda Rojo.');
-  if (b.version !== BACKUP_VERSION) throw new Error(`Versión de copia no compatible: ${b.version}.`);
-  if (!Array.isArray(b.logs) || !Array.isArray(b.symptoms)) throw new Error('Faltan registros o síntomas.');
-  const badLog = b.logs.findIndex((l) => !validLog(l));
-  if (badLog !== -1) throw new Error(`Registro ${badLog + 1} con datos no válidos.`);
-  const badSym = b.symptoms.findIndex((s) => !validSymptom(s));
-  if (badSym !== -1) throw new Error(`Síntoma ${badSym + 1} con datos no válidos.`);
-  return b;
+  if (b.version > BACKUP_VERSION) throw new Error('Esta copia es de una versión más nueva. Actualiza Panda Rojo: ábrela con conexión, ciérrala y prueba otra vez.');
+  const ok =
+    b.version === BACKUP_VERSION &&
+    Array.isArray(b.logs) &&
+    Array.isArray(b.symptoms) &&
+    b.logs.every(validLog) &&
+    b.symptoms.every(validSymptom);
+  if (!ok) throw new Error(DAMAGED);
+  return { ...b, logs: b.logs.map(readLog) };
 }
 
 export function makeBackup(logs: DayLog[], symptoms: Symptom[], now = new Date()): Backup {
-  return { app: 'Panda Rojo', version: BACKUP_VERSION, exportedAt: now.toISOString(), logs, symptoms };
+  return { app: 'Panda Rojo', version: BACKUP_VERSION, exportedAt: now.toISOString(), logs: logs.map(writeLog), symptoms };
 }

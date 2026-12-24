@@ -1,9 +1,10 @@
 // Borradores: cambios de un día que aún no se han guardado.
 import { FLOWS, inRange, isISODate, validSymptomEntry } from './backup';
 import type { DayLog, Flow, SymptomEntry } from './cycle';
+import { hasMedication, splitMedication } from './medication';
 
 export interface Draft {
-  flow: Flow;
+  flow?: Flow; // sin valor: sin anotar
   pain?: number;
   energy?: number;
   mood?: number;
@@ -16,7 +17,7 @@ export interface Draft {
 /** El orden de los campos es siempre el mismo: sameDraft depende de ello. */
 export function toDraft(log: DayLog | undefined): Draft {
   return {
-    flow: log?.flow ?? 'none',
+    flow: log?.flow,
     pain: log?.pain,
     energy: log?.energy,
     mood: log?.mood,
@@ -24,6 +25,44 @@ export function toDraft(log: DayLog | undefined): Draft {
     symptoms: log?.symptoms ?? [],
     medication: (log?.medication ?? []).join(', '),
     notes: log?.notes ?? '',
+  };
+}
+
+/** El registro que sale de un borrador, o nada si no hay nada anotado. */
+export function draftToLog(date: string, { medication, notes, ...rest }: Draft): Omit<DayLog, 'updatedAt'> | null {
+  const taken = splitMedication(medication);
+  const log = { date, ...rest, medication: taken.length ? taken : undefined, notes: notes.trim() || undefined };
+  return sameDraft(toDraft(log as DayLog), toDraft(undefined)) ? null : log;
+}
+
+/**
+ * Lo recuperado al deshacer (`base`) más lo que cambió desde entonces, de `from` a `after`. Lo nuevo gana en su
+ * campo; síntomas, medicación y nota se suman para no perder nada de lo escrito.
+ */
+export function mergeDraft(base: Draft, after: Draft, from: Draft): Draft {
+  const pick = <K extends keyof Draft>(key: K) => (after[key] === from[key] ? base[key] : after[key]);
+  const severity = (d: Draft, id: string) => d.symptoms.find((s) => s.id === id)?.severity;
+  const touched = (id: string) => severity(after, id) !== severity(from, id);
+  const ids = [...new Set([...base.symptoms, ...after.symptoms].map((s) => s.id))];
+  const gone = splitMedication(from.medication).filter((m) => !hasMedication(after.medication, m));
+  const added = splitMedication(after.medication).filter((m) => !hasMedication(from.medication, m));
+  const written = after.notes !== from.notes && after.notes.trim();
+  const notes = !written || !base.notes || base.notes === from.notes ? pick('notes')
+    : written === base.notes.trim() ? base.notes : `${base.notes}\n${after.notes}`;
+  return {
+    flow: pick('flow'),
+    pain: pick('pain'),
+    energy: pick('energy'),
+    mood: pick('mood'),
+    sleepHours: pick('sleepHours'),
+    symptoms: ids.flatMap((id) => {
+      const level = severity(touched(id) ? after : base, id);
+      return level ? { id, severity: level } : [];
+    }),
+    medication: gone.length || added.length
+      ? splitMedication([...splitMedication(base.medication).filter((m) => !hasMedication(gone.join(), m)), ...added].join()).join(', ')
+      : base.medication,
+    notes,
   };
 }
 
@@ -44,7 +83,7 @@ export function parseDrafts(text: string | null): Map<string, Draft> {
     if (!isISODate(date) || !d) continue;
     const scale = (v: unknown, min: number, max: number) => (inRange(v, min, max) ? (v as number) : undefined);
     drafts.set(date, {
-      flow: FLOWS.includes(d.flow) ? d.flow : 'none',
+      flow: FLOWS.includes(d.flow) ? d.flow : undefined,
       pain: scale(d.pain, 0, 10),
       energy: scale(d.energy, 1, 5),
       mood: scale(d.mood, 1, 5),

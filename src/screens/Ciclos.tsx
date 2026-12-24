@@ -1,14 +1,20 @@
+import { useState } from 'preact/hooks';
 import { db } from '../db';
 import { useAsync } from '../hooks';
-import { ACCESSORIES, Pandito } from '../components/Pandito';
-import { counted, cycleLengths, isUsual, meanLength, missedText, periodLength, periodStarts, plural, untilToday, variationText, type DayLog } from '../lib/cycle';
+import { Pandito } from '../components/Pandito';
+import { counted, cycleLengths, hasUnnoted, isUsual, meanLength, missedText, periodLength, periodStarts, plural, untilToday, variationText, type DayLog } from '../lib/cycle';
+import { outfit } from '../lib/collection';
 import { parseISO } from '../lib/dates';
 import { allMedications, medicationFact, sleepPainInsight } from '../lib/insights';
 
 const fmt = (iso: string) => parseISO(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
 
+/** Panditas a la vista antes de «Ver todos». */
+const FEW = 10;
+
 export function Ciclos({ today }: { today: string }) {
   const [all] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
+  const [everyone, setEveryone] = useState(false);
   const logs = untilToday(all, today);
   const starts = periodStarts(logs);
   const lengths = cycleLengths(starts);
@@ -16,6 +22,7 @@ export function Ciclos({ today }: { today: string }) {
     start,
     cycle: lengths[i],
     days: periodLength(logs, start),
+    unnoted: hasUnnoted(logs, start),
   })).reverse();
   // Un ciclo con una regla sin anotar se ve, pero no mueve las cuentas.
   const used = counted(lengths);
@@ -86,13 +93,25 @@ export function Ciclos({ today }: { today: string }) {
 
           <div class="card">
             <h2 class="h2">Colección de panditas</h2>
-            <p class="muted small">Cada ciclo completo suma un pandito a tu colección.</p>
+            <p class="muted small">Cada ciclo completo suma un pandito, y cada seis estrena conjunto. El último va primero.</p>
             <div class="collection">
-              {lengths.map((_, i) => (
-                <Pandito key={i} mood="happy" size={58} accessory={ACCESSORIES[i % ACCESSORIES.length]}
-                  label={`Pandito del ciclo ${i + 1}`} />
-              ))}
+              {lengths.map((_, i) => {
+                const n = lengths.length - i;
+                const { mood, wears, milestone } = outfit(n);
+                return (
+                  (everyone || i < FEW) && (
+                    <span key={n} class={milestone ? 'is-milestone' : ''}>
+                      <Pandito mood={mood} size={58} accessory={wears} label={`Pandito del ciclo ${n}${milestone ? ', especial' : ''}`} />
+                    </span>
+                  )
+                );
+              })}
             </div>
+            {lengths.length > FEW && (
+              <button class="btn btn--ghost" aria-expanded={everyone} onClick={() => setEveryone(!everyone)}>
+                {everyone ? 'Ver menos' : `Ver todos (${lengths.length})`}
+              </button>
+            )}
           </div>
         </>
       )}
@@ -121,11 +140,14 @@ export function Ciclos({ today }: { today: string }) {
                 <tr key={r.start}>
                   <td>{fmt(r.start)}</td>
                   <td>{plural(r.cycle, 'día')}</td>
-                  <td>{plural(r.days, 'día')}</td>
+                  <td>{plural(r.days, 'día')}{r.unnoted && '*'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {rows.some((r) => r.unnoted) && (
+            <p class="muted small">* Entre medias hay algún día con el sangrado sin anotar, que no es lo mismo que «Ninguno».</p>
+          )}
         </div>
       )}
     </section>
