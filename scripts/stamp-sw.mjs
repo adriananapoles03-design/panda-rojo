@@ -12,6 +12,9 @@ const walk = (d) => {
   }
 };
 walk(dir);
+// El minificador puede perder en silencio reglas que no conoce: sin esta, el fondo de las hojas se iría de golpe.
+const css = out.filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(dir, f), 'utf8')).join('');
+if (!/dialog::backdrop\{[^}]*transition:[^}]*allow-discrete/.test(css)) throw new Error('El CSS del build ha perdido la salida de dialog::backdrop');
 const version = Date.now().toString(36);
 const file = join(dir, 'sw.js');
 const src = readFileSync(file, 'utf8')

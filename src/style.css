@@ -23,7 +23,7 @@
   --bar: calc(49px + 1.125rem + env(safe-area-inset-bottom)); /* alto de la barra inferior */
   --strip: 52px; /* alto de la barra de guardar */
   --spring: cubic-bezier(0.34, 1.7, 0.5, 1);
-  --out: cubic-bezier(0.23, 1, 0.32, 1); /* hojas: llegan y se van sin rebote */
+  --out: cubic-bezier(0.23, 1, 0.32, 1); /* hojas: llegan sin rebote */
   --shadow: 0 1px 2px rgb(59 31 23 / 0.06), 0 6px 18px rgb(59 31 23 / 0.06);
   color-scheme: light dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -358,18 +358,24 @@ textarea { resize: vertical; }
 .list .btn, .btn.delete--day { flex-shrink: 0; color: var(--muted); }
 .addrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; }
 .addrow input { flex: 1 1 8rem; width: 0; }
-/* Entra en 240 ms y se va en 170, siempre desde donde esté. Mientras se va no recibe toques. Si el navegador no sabe animar
-   la salida, se cierra al instante; si no la mantiene sobre lo demás (`overlay`), el sitio y la capa ya están puestos. */
-dialog { position: fixed; inset: 0; z-index: 3; width: calc(100% - 28px); max-width: 492px; max-height: calc(100% - 6px - 2em); margin-bottom: calc(14px + env(safe-area-inset-bottom)); color: inherit; }
-dialog, dialog::backdrop { opacity: 0; transition: opacity 0.17s var(--out), transform 0.17s var(--out), display 0.17s allow-discrete, overlay 0.17s allow-discrete; }
-dialog:not([open]) { transform: translateY(24px); }
-dialog:not([open]), dialog:not([open])::backdrop { pointer-events: none; }
-dialog[open], dialog[open]::backdrop { opacity: 1; transition-duration: 0.24s; }
-@starting-style {
-  dialog[open], dialog[open]::backdrop { opacity: 0; }
-  dialog[open] { transform: translateY(24px); }
+/*
+ * Entra en 240 ms y se va en 180, siempre desde donde esté: baja hasta salir de la pantalla, opaca, y se funde al final, para que
+ * sus textos no se mezclen con los de detrás. Mientras se va no recibe toques. Si el navegador no sabe animar la salida, se cierra
+ * al instante; si no la mantiene sobre lo demás (`overlay`), el sitio, la capa y el desplazamiento ya están puestos.
+ */
+dialog {
+  position: fixed; inset: 0; z-index: 3; overflow: auto; width: calc(100% - 28px); max-width: 492px; max-height: calc(100% - 6px - 2em); margin-bottom: calc(14px + env(safe-area-inset-bottom)); color: inherit;
+  opacity: 0; transform: translateY(calc(100% + 14px + env(safe-area-inset-bottom))); pointer-events: none;
+  transition: transform 0.18s ease-out, opacity 0.05s linear 0.13s, display 0.18s allow-discrete, overlay 0.18s allow-discrete;
 }
-dialog::backdrop { background: rgb(13 17 34 / 0.5); }
+dialog[open] { opacity: 1; transform: none; pointer-events: auto; transition: transform 0.24s var(--out), opacity 0.24s var(--out); }
+/* En su propia regla: agrupada con `dialog`, el minificador la pierde. Lo comprueba scripts/stamp-sw.mjs. */
+dialog::backdrop { background: rgb(13 17 34 / 0.5); opacity: 0; pointer-events: none; transition: opacity 0.18s linear, display 0.18s allow-discrete, overlay 0.18s allow-discrete; }
+dialog[open]::backdrop { opacity: 1; pointer-events: auto; transition: opacity 0.24s var(--out); }
+@starting-style {
+  dialog[open] { opacity: 0; transform: translateY(24px); }
+  dialog[open]::backdrop { opacity: 0; }
+}
 dialog p { margin: 0; }
 dialog .btn { flex: 1; }
 .hoja { overscroll-behavior: contain; }
@@ -405,6 +411,7 @@ dialog .btn { flex: 1; }
 
 /* Guía: a pantalla completa, con «Cerrar» siempre a mano. */
 .guia { width: 100%; max-width: 520px; height: 100dvh; max-height: none; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 18px 0; border: 0; border-radius: 0; background: var(--bg); line-height: 1.5; }
+.guia::backdrop { background: none; }
 .guia .h2 { font-size: 1.3125rem; }
 .guia h3 { margin: 28px 0 8px; font-size: 1.125rem; scroll-margin-top: 16px; }
 .guia h4 { margin: 0 0 8px; font-size: 1rem; }
@@ -471,6 +478,7 @@ dialog .btn { flex: 1; }
 @media print {
   :root { color-scheme: light; --bg: #fff; font-size: 11pt; }
   .tabbar, .topbar, .aviso, .btn, dialog, .has-report > :not(.report) { display: none !important; }
+  dialog { transition: none !important; }
   html, body, .app { background: #fff; color: #000; }
   .app { padding: 0; max-width: none; }
   .main { padding: 0; }
