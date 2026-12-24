@@ -101,7 +101,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const view = overview(logs, pauses, today);
   const { pred } = view;
   const info = view.day(date);
-  // En un día pasado la próxima menstruación no viene a cuento.
+  // En un día pasado la próxima regla no viene a cuento.
   const note = date < today && (pred || info.length) ? pastNote(info) : undefined;
   const future = date > today;
   const [adding, setAdding] = useState(false);
@@ -377,7 +377,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             note && <p class="muted">{note}</p>
           ) : pred ? (
             <p class="muted">
-              {due ? 'Puede llegar estos días' : 'Próxima menstruación'}
+              {due ? 'Puede llegar estos días' : 'Próxima regla'}
               <br />
               <strong>{due ?? <><span class="nowrap">{shortDate(pred.from)} –</span> <span class="nowrap">{shortDate(pred.to)}</span></>}</strong>
               <br />
@@ -594,7 +594,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
               <textarea
                 rows={3}
                 value={draft.notes}
-                placeholder="Algo que quieras recordar de hoy"
+                placeholder={`Algo que quieras recordar de ${date === today ? 'hoy' : 'este día'}`}
                 onInput={(e) => setField('notes', (e.target as HTMLTextAreaElement).value)}
               />
             </label>

@@ -608,7 +608,7 @@ describe('sin predicción', () => {
   });
 
   it('dice qué falta para estimar', () => {
-    expect(waitText(overview([], [], '2026-01-12'))).toContain('dos periodos');
+    expect(waitText(overview([], [], '2026-01-12'))).toContain('dos reglas');
     expect(waitText(overview(logs, [], '2026-01-12'))).toBe('Con tu próxima regla sabré cuánto dura tu ciclo y podré estimar fechas.');
   });
 
@@ -692,8 +692,8 @@ describe('pastNote', () => {
     );
   });
 
-  it('antes del primer periodo lo explica, y en el ciclo actual no añade nada', () => {
-    expect(pastNote({ ...day, phase: 'sin estimar', cycleDay: null })).toBe('Es anterior a tu primer periodo anotado.');
+  it('antes de la primera regla lo explica, y en el ciclo actual no añade nada', () => {
+    expect(pastNote({ ...day, phase: 'sin estimar', cycleDay: null })).toBe('Es anterior a tu primera regla anotada.');
     expect(pastNote(day)).toBeNull();
   });
 });

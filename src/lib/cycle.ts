@@ -610,7 +610,7 @@ function phaseAsNoted(date: string, logs: DayLog[], starts: string[], pred: Pred
 /** Lo que conviene explicar de un día pasado, si hay algo. */
 export function pastNote({ cycleDay, length, paused, late }: DayPhase): string | null {
   if (late) return null;
-  if (!cycleDay) return 'Es anterior a tu primer periodo anotado.';
+  if (!cycleDay) return 'Es anterior a tu primera regla anotada.';
   if (!length) return null;
   if (paused) return `Este ciclo duró ${length} días. Coincidió con una pausa, así que no lo estimo.`;
   return `Este ciclo duró ${length} días.${isUsual(length) ? '' : ' Fuera de 21 a 35 prefiero no estimar la ovulación.'}`;
@@ -687,7 +687,7 @@ export function waitText(view: Overview): string {
   const { rest, cycles, stale } = view;
   if (rest === 'paused') return 'Tu diario sigue aquí para lo que quieras anotar.';
   if (rest) return 'Volveré a estimar con tu próxima regla.';
-  if (!cycles.length) return 'Anota el sangrado de cada día. Con dos periodos podré estimar el siguiente.';
+  if (!cycles.length) return 'Anota el sangrado de cada día. Con dos reglas podré estimar la siguiente.';
   const unsure = unsureCycles(view).map((c) => c.length!);
   if (unsure.length) return `${gapText(unsure)} Puedes añadirla o decirme que fue así.`;
   if (stale) return `Hace ${MAX_CYCLE_DAY} días o más de tu última regla anotada. Con la próxima vuelvo a contar.`;

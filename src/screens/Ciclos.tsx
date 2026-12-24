@@ -97,8 +97,8 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
           <h2 class="h2">Tu primer pandito está en camino</h2>
           <p class="muted">
             {rows.length
-              ? 'Ya tienes un periodo anotado. Cuando empiece el siguiente, aquí verás tu ciclo, su duración y tu primer pandito.'
-              : 'Anota tus periodos en Hoy. Al completar un ciclo, aquí verás su duración, tu historial y tu primer pandito.'}
+              ? 'Ya tienes una regla anotada. Cuando empiece la siguiente, aquí verás tu ciclo, su duración y tu primer pandito.'
+              : 'Anota tus reglas en Hoy. Al completar un ciclo, aquí verás su duración, tu historial y tu primer pandito.'}
           </p>
           {!rows.length && addPast}
         </div>
