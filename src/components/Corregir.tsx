@@ -66,7 +66,7 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
           value={last.counts}
           onPick={(counts) => fix([last.start, { counts }])}
           options={[
-            { value: false, label: 'Puede que sí: no cuentes ese ciclo', hint: 'Si recuerdas cuándo fue, anótala desde el calendario.' },
+            { value: false, label: 'Puede que sí: no cuentes ese ciclo', hint: 'Si recuerdas cuándo fue, añádela en Ciclos, con «Añadir una regla pasada».' },
             { value: true, label: 'No, duró eso: cuéntalo' },
           ]}
         />

@@ -1,17 +1,18 @@
 // Añadir una regla pasada: el día en que empezó y cuántos duró, sin teclado. Nada viene elegido: no se supone nada.
 import { useRef, useState } from 'preact/hooks';
 import { addPast, db, undoPast, type Swap } from '../db';
-import { rebaseDraft } from '../borradores';
+import { rebaseDrafts } from '../borradores';
 import { getCare, protect, updateCare } from '../device';
 import { arrowKeys, refresh } from '../hooks';
 import { joined } from '../lib/care';
 import { countCycles, overview, type DayLog, type Overview } from '../lib/cycle';
-import { addDays, parseISO, shortDate } from '../lib/dates';
-import { monthGrid, moveMonth, type Month } from '../lib/day';
-import { addedText, MAX_PAST_DAYS, pastPeriod, planText } from '../lib/past';
+import { addDays } from '../lib/dates';
+import type { Month } from '../lib/day';
+import { addedText, MAX_PAST_DAYS, named, pastPeriod, planText, undoneText } from '../lib/past';
 import type { Pause } from '../lib/pause';
 import { avisar } from './Aviso';
 import { Hoja } from './Hoja';
+import { Mes } from './Mes';
 
 interface Props {
   logs: DayLog[];
@@ -32,31 +33,33 @@ export function ReglaPasada({ logs, view, pauses, today, onPause, onClose }: Pro
   const [days, setDays] = useState<number>();
   const [error, setError] = useState('');
   const busy = useRef(false);
-  const now = parseISO(today);
-  const { y, m } = month ?? { y: now.getFullYear(), m: now.getMonth() };
   const flows = new Map(logs.map((l) => [l.date, l.flow]));
-  const plan = start && days !== undefined ? pastPeriod(logs, start, days || 1, today) : undefined;
+  const plan = start && days !== undefined ? pastPeriod(logs, start, days, today, pauses) : undefined;
   const end = start && addDays(start, (days || 1) - 1);
 
-  /** Deshace la regla entera, salvo los días que hayan cambiado después. */
+  /** Deshace la regla, salvo lo que ella haya cambiado después. */
   const undo = async (swaps: Swap[], known: number | undefined, mine: number | undefined) => {
+    const old = await db.logs.toArray();
     const kept = await undoPast(swaps);
-    for (const { before, after } of swaps) if (!kept.includes(after.date)) rebaseDraft(after.date, after, before);
-    const left = countCycles(await db.logs.toArray(), today);
+    const now = await db.logs.toArray();
+    rebaseDrafts(old, now);
+    const left = countCycles(now, today);
     updateCare((care) => (left <= view.lengths.length && care.pandas === mine ? { ...care, pandas: known } : care));
     await refresh('logs');
-    if (kept.length) return `${kept.length === 1 ? `El ${shortDate(kept[0])} cambió después y lo` : `${kept.length} días cambiaron después y los`} he dejado como ${kept.length === 1 ? 'está' : 'están'}.`;
+    return undoneText(kept, today);
   };
 
   const save = async (dialog: HTMLDialogElement) => {
     if (busy.current || !plan || plan.problem) return;
     busy.current = true;
     try {
-      const swaps = await addPast(start, days || 1, today);
+      const old = await db.logs.toArray();
+      const swaps = await addPast(start, days!, today);
       // Otra ventana anotó algo que choca: al ponerse al día, la hoja dice qué.
       if (!swaps) return await refresh('logs');
-      for (const { before, after } of swaps) rebaseDraft(after.date, before, after);
-      const next = overview(await db.logs.toArray(), pauses, today);
+      const now = await db.logs.toArray();
+      rebaseDrafts(old, now);
+      const next = overview(now, pauses, today);
       const known = getCare().pandas;
       updateCare((care) => joined(care, view.lengths.length, next.lengths.length));
       const mine = getCare().pandas;
@@ -74,31 +77,23 @@ export function ReglaPasada({ logs, view, pauses, today, onPause, onClose }: Pro
   return (
     <Hoja title="¿Cuándo empezó tu regla?" class="past" onClose={onClose}>
       <div class="past__body">
-        <div class="cal-nav">
-          <button class="btn btn--ghost" aria-label="Mes anterior" onClick={() => setMonth(moveMonth(month, -1, today))}>‹</button>
-          <h3 class="h2 cap" aria-live="polite">{new Date(y, m, 1).toLocaleDateString('es', { month: 'long', year: 'numeric' })}</h3>
-          <button class="btn btn--ghost" aria-label="Mes siguiente" disabled={!month} onClick={() => setMonth(moveMonth(month, 1, today))}>›</button>
-        </div>
-        <div class="grid">
-          {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((w) => <span class="wk" key={w}>{w}</span>)}
-          {monthGrid(y, m).map((iso, i) => {
-            if (!iso) return <span class="cell cell--empty" key={`e${i}`} />;
+        <Mes
+          month={month}
+          today={today}
+          until={today}
+          chosen={start}
+          heading="h3"
+          day={(iso) => {
             const flow = flows.get(iso);
             const bled = flow && flow !== 'none';
-            return (
-              <button
-                key={iso}
-                class={`cell ${bled ? `flow--${flow}` : ''} ${iso === today ? 'cell--today' : ''} ${iso === start ? 'is-start' : start && iso > start && iso <= end && iso <= today ? 'is-in' : ''}`}
-                disabled={iso > today}
-                aria-pressed={iso === start}
-                aria-label={`${parseISO(iso).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}${bled ? ', con sangrado anotado' : ''}`}
-                onClick={() => { setStart(iso); setError(''); }}
-              >
-                {parseISO(iso).getDate()}
-              </button>
-            );
-          })}
-        </div>
+            return {
+              class: `${bled ? `flow--${flow}` : ''} ${iso === start ? 'is-start' : start && iso > start && iso <= end && iso <= today ? 'is-in' : ''}`,
+              label: bled ? 'con sangrado anotado' : undefined,
+            };
+          }}
+          onMonth={setMonth}
+          onPick={(iso) => { setStart(iso); setError(''); }}
+        />
         <p id="past-days" class="past__label">¿Cuántos días duró?</p>
         <div class="scale" role="radiogroup" aria-labelledby="past-days" onKeyDown={arrowKeys}>
           {LENGTHS.map((n) => (
@@ -114,20 +109,22 @@ export function ReglaPasada({ logs, view, pauses, today, onPause, onClose }: Pro
             </button>
           ))}
         </div>
-        {onPause && (
-          <p class="muted small">
-            ¿No tienes regla ahora, o prefieres no decirlo? No pasa nada.{' '}
+      </div>
+      <div class="past__foot">
+        <p class="small past__plan" role="status">
+          {error || (plan ? planText(plan, start, days!, today) : start ? `Empezó el ${named(start, today)}. ¿Cuántos días duró, más o menos?` : 'Toca el día en que empezó, más o menos.')}
+        </p>
+        {onPause && !start && (
+          <p class="small muted past__out">
+            ¿Sin regla ahora?{' '}
             <button class="link" onClick={(e) => { e.currentTarget.closest('dialog')!.close(); onPause(); }}>Ahora no estimar</button>
           </p>
         )}
+        <form method="dialog" class="tabs-inline">
+          <button class="btn">Cancelar</button>
+          <button type="button" class="btn btn--primary" disabled={!plan || !!plan.problem} onClick={(e) => save(e.currentTarget.closest('dialog')!)}>Guardar</button>
+        </form>
       </div>
-      <p class="small past__plan" role="status">
-        {error || (plan ? planText(plan, start, days!, today) : start ? `Empezó el ${shortDate(start)}. ¿Cuántos días duró, más o menos?` : 'Toca el primer día. Si no es exacto, no pasa nada.')}
-      </p>
-      <form method="dialog" class="tabs-inline">
-        <button class="btn">Cancelar</button>
-        <button type="button" class="btn btn--primary" disabled={!plan || !!plan.problem} onClick={(e) => save(e.currentTarget.closest('dialog')!)}>Guardar</button>
-      </form>
     </Hoja>
   );
 }

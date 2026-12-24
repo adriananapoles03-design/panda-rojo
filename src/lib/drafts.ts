@@ -69,6 +69,13 @@ export function mergeDraft(base: Draft, after: Draft, from: Draft): Draft {
 
 export const sameDraft = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
 
+/** El borrador cuando el registro cambia por debajo, de `from` a `to`: conserva solo lo que ella cambió. Nada, si ya no cambia nada. */
+export function rebase(draft: Draft, from?: DayLog, to?: DayLog): Draft | undefined {
+  if (sameDraft(toDraft(from), toDraft(to))) return draft;
+  const next = mergeDraft(toDraft(to), draft, toDraft(from));
+  return sameDraft(next, toDraft(to)) ? undefined : next;
+}
+
 /** «Sin detallar» lleva la misma marca que en la base: la versión publicada no perdería el sangrado. */
 export const stringifyDrafts = (drafts: Map<string, Draft>) =>
   JSON.stringify(Object.fromEntries([...drafts].map(([date, d]) => [date, d.flow === 'some' ? { ...d, flow: 'light', flowSome: true } : d])));

@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
-import { drafts, setDraftFor } from '../borradores';
+import { drafts, saving, setDraftFor } from '../borradores';
 import { getCare, makeCopy, protect, updateCare } from '../device';
 import { arrowKeys, refresh, useAsync, useConfirm } from '../hooks';
 import { whenSeen } from '../visto';
@@ -51,9 +51,6 @@ const THUMB = 28;
 const ZERO_KEYS = ['Home', 'ArrowLeft', 'ArrowDown', 'PageDown', 'Enter', ' '];
 
 const SEVERITY = ['leve', 'moderado', 'intenso'];
-
-/** Días que se están guardando: hasta terminar no se sabe con qué comparar su borrador. */
-const saving: string[] = [];
 
 interface Props {
   date: string;

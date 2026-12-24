@@ -12,7 +12,14 @@ const views = new Map<string, Set<(value: unknown) => void>>();
 
 /** Las demás ventanas abiertas de la app: cuando una cambia unos datos, las otras los vuelven a leer. */
 const others = 'BroadcastChannel' in globalThis ? new BroadcastChannel('panda-rojo') : undefined;
-others?.addEventListener('message', (e) => void reload(e.data).catch(() => undefined));
+others?.addEventListener('message', (e) => void reload(e.data, true).catch(() => undefined));
+
+const remote = new Map<string, (old: unknown, now: unknown) => void>();
+
+/** Qué hacer, antes de pintarlos, cuando otra ventana cambia unos datos que aquí ya se habían leído. */
+export function onRemote<T>(key: string, change: (old: T, now: T) => void) {
+  remote.set(key, change as (old: unknown, now: unknown) => void);
+}
 
 /** Vuelve a cargar unos datos tras cambiarlos y actualiza la pantalla que los muestra, sea la que sea. */
 export function refresh(key: string): Promise<void> {
@@ -20,10 +27,11 @@ export function refresh(key: string): Promise<void> {
   return reload(key);
 }
 
-async function reload(key: string): Promise<void> {
+async function reload(key: string, away = false): Promise<void> {
   const load = loaders.get(key);
   if (!load) return;
   const value = await load();
+  if (away && cache.has(key)) remote.get(key)?.(cache.get(key), value);
   cache.set(key, value);
   views.get(key)?.forEach((show) => show(value));
 }

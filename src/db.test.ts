@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { addPast, addSymptom, changePauses, correct, createDb, deleteLog, hideSymptom, importBackup, loadPauses, restoreLog, restoreSymptom, markUnset, restoreSymptoms, saveLog, seedSymptoms, undoPast } from './db';
 import { makeBackup } from './lib/backup';
+import { overview } from './lib/cycle';
 import { startPause } from './lib/pause';
 import { symptomsFor } from './lib/symptoms';
 
@@ -298,8 +299,36 @@ describe('añadir una regla pasada', () => {
     await saveLog({ date: '2026-05-02', flow: 'heavy', symptoms: [] }, database);
     await deleteLog('2026-05-03', database);
     await deleteLog('2026-05-04', database);
-    expect(await undoPast(swaps!, database)).toEqual(['2026-05-02', '2026-05-03']);
+    expect(await undoPast(swaps!, database)).toEqual([{ date: '2026-05-02', rule: true }, { date: '2026-05-03', rule: false }]);
     expect(await all(database)).toEqual([['2026-05-02', 'heavy']]);
+    await database.delete();
+  });
+
+  it('si solo cambió otra cosa de un día, deshacer quita el sangrado y deja lo demás', async () => {
+    const database = createDb('test-past-note');
+    await saveLog({ date: '2026-05-03', pain: 2, symptoms: [] }, database);
+    const swaps = await addPast('2026-05-01', 4, TODAY, database);
+    const save = async (date: string, extra: object) => saveLog({ ...(await database.logs.get(date))!, ...extra }, database);
+    await save('2026-05-01', { notes: 'cansada' });
+    await save('2026-05-02', {}); // guardado otra vez, igual
+    await save('2026-05-03', { pain: 7 });
+    expect(await undoPast(swaps!, database)).toEqual([]);
+    const left = await database.logs.toArray();
+    expect(left.map(({ date, flow, pain, notes }) => ({ date, flow, pain, notes }))).toEqual([
+      { date: '2026-05-01', flow: undefined, pain: undefined, notes: 'cansada' },
+      { date: '2026-05-03', flow: undefined, pain: 7, notes: undefined },
+    ]);
+    expect(overview(left, [], TODAY).cycles).toEqual([]);
+    await database.delete();
+  });
+
+  it('una corrección hecha después pasa al día que sigue siendo de regla', async () => {
+    const database = createDb('test-past-carry');
+    const swaps = await addPast('2026-05-01', 2, TODAY, database);
+    await correct([['2026-05-01', { counts: false }]], database);
+    await saveLog({ date: '2026-05-02', flow: 'heavy', symptoms: [] }, database);
+    expect(await undoPast(swaps!, database)).toEqual([{ date: '2026-05-02', rule: true }]);
+    expect(await database.logs.toArray()).toMatchObject([{ date: '2026-05-02', flow: 'heavy', counts: false }]);
     await database.delete();
   });
 

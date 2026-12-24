@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayLog } from './cycle';
-import { draftToLog, keepDraft, mergeDraft, parseDrafts, pendingDrafts, sameDraft, stringifyDrafts, toDraft, withDraft } from './drafts';
+import { draftToLog, keepDraft, mergeDraft, parseDrafts, pendingDrafts, rebase, sameDraft, stringifyDrafts, toDraft, withDraft } from './drafts';
 
 const log = (date: string, extra: Partial<DayLog> = {}): DayLog => ({ date, flow: 'none', symptoms: [], updatedAt: 0, ...extra });
 
@@ -125,5 +125,22 @@ describe('borrador de una regla sin detallar', () => {
     const text = stringifyDrafts(new Map([['2026-12-22', some]]));
     expect(parseDrafts(text).get('2026-12-22')).toEqual(some);
     expect(JSON.parse(text)['2026-12-22']).toMatchObject({ flow: 'light', notes: 'x' });
+  });
+});
+
+describe('el registro cambió por debajo', () => {
+  const log = (extra: Partial<DayLog>): DayLog => ({ date: '2026-05-01', symptoms: [], updatedAt: 1, ...extra });
+
+  it('el borrador parte de lo nuevo y conserva solo lo que ella cambió', () => {
+    const mine = { ...toDraft(undefined), pain: 6 };
+    expect(rebase(mine, undefined, log({ flow: 'some' }))).toEqual({ ...mine, flow: 'some' });
+    expect(rebase({ ...mine, flow: 'heavy' }, undefined, log({ flow: 'some' }))?.flow).toBe('heavy');
+    expect(rebase({ ...toDraft(log({ flow: 'some' })), pain: 6 }, log({ flow: 'some' }), undefined)).toEqual(mine);
+  });
+
+  it('si ya no cambia nada, no queda borrador; si el registro es el mismo, ni se toca', () => {
+    expect(rebase({ ...toDraft(undefined), pain: 6 }, undefined, log({ pain: 6 }))).toBeUndefined();
+    const mine = { ...toDraft(undefined), notes: 'a' };
+    expect(rebase(mine, log({ notes: 'b' }), log({ notes: 'b', updatedAt: 2 }))).toBe(mine);
   });
 });
