@@ -1327,6 +1327,29 @@ describe('consejo cuando la regla no llega', () => {
   });
 });
 
+describe('respuesta retirada desde otro día de la regla', () => {
+  it('no reaparece al volver a sangrar el día que la guardaba apagada', () => {
+    const save = (all: DayLog[], date: string, flow: DayLog['flow']) => {
+      const changed = carryFix(all, date, bleed(date, 1, flow)[0]);
+      return all.map((l) => changed.find((c) => c.date === l.date) ?? l);
+    };
+    const fix = (all: DayLog[], date: string, change: Parameters<typeof applyFix>[2]) => {
+      const changed = applyFix(all, date, change);
+      return all.map((l) => changed.find((c) => c.date === l.date) ?? l);
+    };
+    let logs = [...bleed('2026-03-01', 3), ...bleed('2026-04-20', 1)];
+    logs = save(fix(logs, '2026-03-01', { counts: false }), '2026-03-01', 'none');
+    expect(periods(logs)[0]).toMatchObject({ start: '2026-03-02', said: false });
+    for (const counts of [undefined, true]) {
+      // Contestado desde el tercer día: ni el inicio ni el día apagado lo tienen ya.
+      const said = fix(logs, '2026-03-03', { counts });
+      expect(periods(said)[0].said).toBe(counts);
+      const [back] = periods(save(said, '2026-03-01', 'medium'));
+      expect([back.start, back.said]).toEqual(['2026-03-01', counts]);
+    }
+  });
+});
+
 describe('ciclo confirmado que se parte', () => {
   const starts = ['2026-03-01', '2026-08-08'];
   const logs = starts.flatMap((s) => bleed(s, 3)).map((l) => (l.date === starts[0] ? { ...l, counts: true } : l));

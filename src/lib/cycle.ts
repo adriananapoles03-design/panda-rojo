@@ -207,6 +207,7 @@ export function applyFix(logs: DayLog[], date: string, change: Fix): DayLog[] {
       // Si el inicio se movió, lo que se dijo del ciclo quedó en otro día: de la misma regla, o del inicio al que sustituyó.
       const replaced = !('period' in change) && d < own.start && diffDays(d, own.start) < MIN_CYCLE_DAYS && !found.some((p) => within(d, p));
       if (!within(d, own) && !replaced) continue;
+      recall(now, 'counts', originOf(now.get(d)!, 'counts', d)); // tampoco queda apagada en el día en que se contestó
       now.set(d, without(now.get(d)!, 'counts'));
     }
   }
