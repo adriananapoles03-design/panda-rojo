@@ -165,6 +165,7 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .opt { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; line-height: 1.35; cursor: pointer; }
 .opt span { flex: 1; min-width: 0; }
 .opt small, .table small { display: block; font-size: 0.875rem; color: var(--muted); }
+summary { padding: 12px 0; color: var(--accent); font-size: 0.875rem; line-height: 1.45; cursor: pointer; }
 /* Se llega aquí desde un enlace: un marco que se ve un momento. */
 .opt--switch { position: relative; }
 .opt--switch::after { content: ''; position: absolute; inset: 0 -8px; border: 2px solid var(--accent); border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity 0.25s ease-out; }
@@ -175,9 +176,10 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .opt [type='radio']:checked { border: 7px solid var(--rust); }
 .opt :checked:not([type='radio']) { background: var(--rust); border-color: var(--rust); }
 .opt [type='checkbox']:checked::before { content: ''; display: block; width: 6px; height: 11px; margin: 1px auto; border: solid var(--on); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+/* La bolita es toda borde: con los colores forzados del sistema, un fondo no se vería. */
 .opt [role='switch'] { width: 52px; height: 32px; border: 1px solid var(--muted); border-radius: 999px; }
-.opt [role='switch'][role='switch']::before { content: ''; display: block; width: 22px; height: 22px; margin: 4px; border: 0; border-radius: 50%; background: var(--muted); transition: transform 0.2s ease-out; }
-.opt [role='switch'][role='switch']:checked::before { background: var(--on); transform: translateX(20px); }
+.opt [role='switch'][role='switch']::before { content: ''; display: block; width: 0; height: 0; margin: 4px; border: 11px solid var(--muted); border-radius: 50%; transition: transform 0.2s ease-out; }
+.opt [role='switch'][role='switch']:checked::before { border-color: var(--on); transform: translateX(20px); }
 
 /* Campos */
 .field { display: grid; gap: 8px; margin: 10px 0; }

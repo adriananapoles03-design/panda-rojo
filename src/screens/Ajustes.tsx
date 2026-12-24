@@ -148,11 +148,11 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
         <h2 class="h2">Mis datos</h2>
         <p class="muted small">
           {safe
-            ? 'Todo se guarda solo en este dispositivo. El navegador ha aceptado no borrarlo para hacer sitio, pero se perdería al borrar sus datos o perder el móvil.'
-            : 'Todo se guarda solo en este dispositivo, y el navegador podría borrarlo si se queda sin sitio. Una copia guardada fuera lo evita.'}
+            ? 'Todo está solo en este dispositivo. El navegador no lo borrará para hacer sitio, pero se pierde si borras sus datos.'
+            : 'Todo está solo en este dispositivo, y el navegador podría borrarlo.'}{' '}
+          Guarda una copia donde solo tú la veas: va sin cifrar.
         </p>
         <p class="copyage">Última copia: <strong>{copyAge(getCare().last, todayISO())}</strong></p>
-        <p class="muted small">La copia lleva datos de salud sin cifrar: guárdala donde solo tú la veas.</p>
         <div class="tabs-inline">
           <button class="btn btn--primary" onClick={async () => { const said = await makeCopy(); if (said) setMsg(said); }}>Hacer copia</button>
           <label class="btn">
@@ -214,13 +214,17 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
                 }}
               />
             </div>
-            <Opciones<Reason | undefined>
-              legend="Motivo (opcional)"
-              value={pause.reason}
-              onPick={(reason) => setPauses((all) => changePause(all, { reason }, todayISO()))}
-              options={[...Object.entries(REASONS).map(([value, label]) => ({ value: value as Reason, label })), { value: undefined, label: 'Prefiero no decirlo' }]}
-            />
-            <p class="muted small">El motivo es solo para ti. Se guarda en este dispositivo y va en tu copia, sin cifrar; en el informe no sale.</p>
+            {/* Sigue abierto al elegir: nada se mueve bajo el dedo y las flechas recorren la lista. */}
+            <details>
+              <summary>{pause.reason ? `Motivo: ${REASONS[pause.reason]}` : 'Añadir un motivo (opcional)'}</summary>
+              <Opciones<Reason | undefined>
+                legend="¿Cuál es el motivo?"
+                value={pause.reason}
+                onPick={(reason) => setPauses((all) => changePause(all, { reason }, todayISO()))}
+                options={[...Object.entries(REASONS).map(([value, label]) => ({ value: value as Reason, label })), { value: undefined, label: 'Prefiero no decirlo' }]}
+              />
+              <p class="muted small">El motivo es solo para ti. Se guarda en este dispositivo y va en tu copia, sin cifrar; en el informe no sale.</p>
+            </details>
             <p class="muted small">Cuando vuelvas, estimaré desde tu próxima regla. Los ciclos que coincidan con la pausa se ven, pero no cuentan.</p>
           </>
         )}
