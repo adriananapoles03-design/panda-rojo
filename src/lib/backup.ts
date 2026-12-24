@@ -66,6 +66,7 @@ function validLog(x: unknown): x is DayLog {
     l.symptoms.every(validSymptomEntry) &&
     (l.medication === undefined || (Array.isArray(l.medication) && l.medication.every((m) => typeof m === 'string'))) &&
     (l.notes === undefined || typeof l.notes === 'string') &&
+    optionalBoolean(l.atLeast) &&
     validFix(l) &&
     (l.off === undefined || (!!l.off && typeof l.off === 'object' && validFix(l.off))) &&
     typeof l.updatedAt === 'number'

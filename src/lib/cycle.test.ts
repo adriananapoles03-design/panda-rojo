@@ -18,6 +18,7 @@ import {
   isOutside,
   lateNote,
   likelyMissed,
+  longBefore,
   meanLength,
   median,
   missedText,
@@ -32,6 +33,7 @@ import {
   plural,
   predictNext,
   stdDev,
+  unsureCycles,
   untilToday,
   variationText,
   savedText,
@@ -567,7 +569,7 @@ describe('días de menstruación', () => {
 describe('ciclo actual con una duración típica fuera de 21 a 35 días', () => {
   it.each([11, 20, 36, 60])('con %i días solo nombra la menstruación', (length) => {
     const starts = ['2026-01-05', addDays('2026-01-05', length)];
-    const pred = predictNext(starts)!;
+    const pred = predictNext(starts, [length > MAX_CYCLE_DAY || undefined])!; // uno tan largo, confirmado
     expect(pred.expected).toBe(addDays(starts[1], length));
     for (let i = 0; i < length; i++) {
       expect(phaseFor(addDays(starts[1], i), pred, 3)).toMatchObject({
@@ -987,8 +989,9 @@ describe('duda', () => {
     const logs = [...regular, ...bleed('2026-05-25', 5)];
     expect(at(logs, '2026-05-25')).toEqual({ kind: 'long', days: 56 });
     for (const counts of [true, false]) expect(at(mark(logs, '2026-03-30', { counts }), '2026-05-25')).toBeNull();
-    // Sin anteriores no hay con qué comparar; con uno, sí.
-    expect(at([...bleed('2026-01-05', 5), ...bleed('2026-03-02', 5)], '2026-03-02')).toBeNull();
+    // Sin anteriores no hay con qué comparar: solo si pasa de 45 días. Con uno, sí.
+    expect(at([...bleed('2026-01-05', 5), ...bleed('2026-02-19', 5)], '2026-02-19')).toBeNull();
+    expect(at([...bleed('2026-01-05', 5), ...bleed('2026-02-20', 5)], '2026-02-20')).toEqual({ kind: 'long', days: 46 });
     expect(at([...bleed('2026-01-05', 5), ...bleed('2026-02-02', 5), ...bleed('2026-03-30', 5)], '2026-03-30')).toEqual({ kind: 'long', days: 56 });
   });
 });
@@ -1095,5 +1098,96 @@ describe('dueUntil', () => {
     expect(dueUntil(pred, addDays(pred.to, 1))).toBeNull();
     expect(dueUntil(null, pred.from)).toBeNull();
     expect(dueUntil(pred, pred.from, pred.to)).toBeNull(); // al mirar otro día, las fechas de siempre
+  });
+});
+
+describe('regla de duración desconocida', () => {
+  const day = (date: string, extra: Partial<DayLog> = {}): DayLog => ({ date, symptoms: [], updatedAt: 0, ...extra });
+  const first = day('2026-01-05', { flow: 'some', atLeast: true });
+  const at = (logs: DayLog[], date: string) => overview(logs, [], '2026-02-10').day(date);
+
+  it('dura al menos lo anotado, hasta que se anota algo más o que ya no había sangrado', () => {
+    expect(periods([first])).toEqual([{ start: '2026-01-05', days: 1, atLeast: true }]);
+    expect(periods([first, ...bleed('2026-01-06', 2)])).toEqual([{ start: '2026-01-05', days: 3 }]);
+    expect(periods([first, day('2026-01-06', { flow: 'none' })])).toEqual([{ start: '2026-01-05', days: 1 }]);
+    expect(periods([first, day('2026-01-06', { pain: 3 })])[0].atLeast).toBe(true);
+  });
+
+  it('los días siguientes no se dan por terminados: sin fase hasta el 7, con el día del ciclo', () => {
+    const logs = [first, ...bleed('2026-02-02', 4)];
+    expect(at(logs, '2026-01-05').phase).toBe('menstrual');
+    for (const d of ['2026-01-06', '2026-01-11']) expect(at(logs, d)).toMatchObject({ phase: 'sin estimar', cycleDay: diffDays('2026-01-05', d) + 1 });
+    expect(at(logs, '2026-01-12').phase).toBe('folicular');
+    expect(pastNote(at(logs, '2026-01-06'))).toBe('Este ciclo duró 28 días.');
+    const now = [...bleed('2026-01-05', 4), day('2026-02-02', { flow: 'some', atLeast: true })];
+    expect(at(now, '2026-02-04')).toMatchObject({ phase: 'sin estimar', cycleDay: 3 });
+    expect(at(now, '2026-02-10').phase).toBe('folicular');
+  });
+
+  it('guardar otra cosa de ese día, o detallarlo, no inventa cuánto duró', () => {
+    const [log] = carryFix([first], first.date, day(first.date, { flow: 'heavy', pain: 4 }));
+    expect(log).toMatchObject({ flow: 'heavy', pain: 4, atLeast: true });
+  });
+});
+
+describe('solo ciclos tan largos que quizá falte una regla', () => {
+  const see = (...starts: string[]) => overview(starts.flatMap((s) => bleed(s, 4)), [], '2026-12-24');
+  const from = (...lengths: number[]) => {
+    const starts = ['2026-12-20'];
+    for (const n of [...lengths].reverse()) starts.unshift(addDays(starts[0], -n));
+    return see(...starts);
+  };
+  const mark = (starts: string[], said: Record<number, boolean>) =>
+    overview(starts.flatMap((s, i) => bleed(s, 4).map((l, k) => (k || said[i] === undefined ? l : { ...l, counts: said[i] }))), [], '2026-12-24');
+
+  it('uno de más de 45 días sin confirmar no da fechas ni media, y se dice', () => {
+    const view = from(160);
+    expect(view.pred).toBeNull();
+    expect(meanLength(view.lengths, view.said)).toBeNull();
+    expect(counted(view.lengths, view.said)).toEqual([]);
+    expect(waitText(view)).toBe('Entre tus reglas pasan 160 días: quizá falte alguna en medio. En Ciclos puedes añadirla o decirme que fue así.');
+    expect(missedText(view.lengths, view.said)).toBe('Entre tus reglas pasan 160 días: quizá falte alguna en medio. Si la recuerdas, añádela. Si fue así, dímelo y lo uso para estimar.');
+    expect(cycleTags(view.cycles[0])).toEqual(['No cuenta: quizá falta una regla']);
+    expect(unsureCycles(view).map((c) => c.length)).toEqual([160]);
+    expect(from(45).pred?.length).toBe(45); // justo 45
+  });
+
+  it('se pregunta en el día en que terminó, y confirmado se usa', () => {
+    const view = from(160);
+    expect(doubtOn('2026-12-20', view)).toEqual({ kind: 'long', days: 160 });
+    expect(longBefore('2026-12-20', view)?.length).toBe(160);
+    const yes = mark([addDays('2026-12-20', -160), '2026-12-20'], { 0: true });
+    expect(yes.pred?.length).toBe(160);
+    expect(meanLength(yes.lengths, yes.said)).toBe(160);
+    expect(doubtOn('2026-12-20', yes)).toBeNull();
+    expect(longBefore('2026-12-20', yes)?.said).toBe(true); // para poder cambiarlo
+    expect(unsureCycles(yes)).toEqual([]);
+    const no = mark([addDays('2026-12-20', -160), '2026-12-20'], { 0: false });
+    expect(no.pred).toBeNull();
+    expect(waitText(no)).toContain('ningún ciclo que cuente');
+  });
+
+  it('dos o tres así tampoco, también si uno parece el doble; con cuatro es lo suyo', () => {
+    for (const lengths of [[60, 62], [60, 62, 61], [50, 160]]) {
+      const view = from(...lengths);
+      expect(view.pred, lengths.join()).toBeNull();
+      expect(unsureCycles(view).map((c) => c.length)).toEqual(lengths);
+      expect(waitText(view)).toContain('quizá falte alguna en medio');
+    }
+    expect(from(60, 62, 61, 60).pred?.length).toBe(61);
+    const starts = [addDays('2026-12-20', -122), addDays('2026-12-20', -62), '2026-12-20'];
+    expect(mark(starts, { 0: true }).pred?.length).toBe(61);
+  });
+
+  it('con alguno de 45 días o menos sigue como estaba, aunque el último sea largo', () => {
+    expect(from(28, 160).pred?.length).toBe(28);
+    expect(from(160, 28).pred?.length).toBe(28);
+    expect(from(28, 60).pred).toMatchObject({ length: 44, wide: true });
+  });
+
+  it('en pausa no se pregunta', () => {
+    const logs = [...bleed('2026-01-05', 4), ...bleed('2026-06-05', 4)];
+    expect(unsureCycles(overview(logs, [{ from: '2026-12-01' }], '2026-12-24'))).toEqual([]);
+    expect(unsureCycles(overview(logs, [{ from: '2026-02-01', to: '2026-04-01' }], '2026-12-24'))).toEqual([]);
   });
 });

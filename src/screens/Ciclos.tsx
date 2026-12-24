@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { db, loadPauses } from '../db';
-import { useAsync } from '../hooks';
+import { correct, db, loadPauses } from '../db';
+import { refresh, useAsync } from '../hooks';
+import { avisar } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
 import { Hoja, Opciones } from '../components/Hoja';
 import { Informe } from '../components/Informe';
 import { Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
-import { counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, meanLength, missedText, overview, plural, untilToday, vagueDays, variationText, waitText, type DayLog } from '../lib/cycle';
+import { counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, meanLength, missedText, overview, plural, unsureCycles, untilToday, vagueDays, variationText, waitText, type DayLog } from '../lib/cycle';
 import { outfit } from '../lib/collection';
 import { shortDate } from '../lib/dates';
 import { sleepPainInsight } from '../lib/insights';
@@ -60,6 +61,23 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
 
   const addPast = <button class="btn btn--ghost" onClick={() => setAdding(true)}>Añadir una regla pasada</button>;
 
+  const unsure = unsureCycles(view).map((c) => c.start);
+  const one = unsure.length === 1;
+  const count = (counts?: boolean) => correct(unsure.map((start) => [start, { counts }])).then(() => refresh('logs'));
+  const confirm = (
+    <button
+      class="btn"
+      onClick={() =>
+        count(true).then(
+          () => avisar({ text: one ? 'Ese ciclo ya cuenta.' : 'Esos ciclos ya cuentan.', undo: () => count() }),
+          () => avisar({ text: 'No se pudo guardar. Prueba otra vez.' }),
+        )
+      }
+    >
+      {one ? 'Contar este ciclo' : 'Contar estos ciclos'}
+    </button>
+  );
+
   const pattern = sleepPainInsight(logs);
 
   return (
@@ -89,8 +107,9 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
       {lengths.length === 1 && (
         <div ref={panditas} class="card empty" tabIndex={-1}>
           <Pandito mood={outfit(1).mood} size={132} accessory={outfit(1).wears} label="Pandito del ciclo 1" />
-          <h2 class="h2">Tu primer ciclo duró {plural(lengths[0], 'día')}</h2>
-          <p class="muted">Y con él llegó tu primer pandito. Cada ciclo completo suma otro.</p>
+          <h2 class="h2">{one ? '¿Falta una regla en medio?' : `Tu primer ciclo duró ${plural(lengths[0], 'día')}`}</h2>
+          <p class="muted">{one ? missed : 'Y con él llegó tu primer pandito. Cada ciclo completo suma otro.'}</p>
+          {one && confirm}
           {apart > 0 && <p class="muted small">Este ciclo no cuenta para las estimaciones. Lo ves en el historial.</p>}
         </div>
       )}
@@ -108,6 +127,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
             </div>
             {variation && <p class="muted small">{variation}</p>}
             {missed && <p class="muted small">{missed}</p>}
+            {unsure.length > 0 && confirm}
             {apart > 0 && <p class="muted small">{apart === 1 ? 'Un ciclo queda' : `${apart} ciclos quedan`} fuera de estas cuentas. Lo ves en el historial.</p>}
           </div>
 
@@ -179,7 +199,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
                     {r.doubt && <small>¿Es una regla?</small>}
                   </td>
                   <td>{r.length ? plural(r.length, 'día') : 'en curso'}</td>
-                  <td>{plural(r.days, 'día')}{r.unnoted && '*'}</td>
+                  <td>{r.atLeast && 'al menos '}<span class="nowrap">{plural(r.days, 'día')}{r.unnoted && '*'}</span></td>
                 </tr>
               ))}
             </tbody>

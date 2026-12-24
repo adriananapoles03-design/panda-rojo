@@ -7,6 +7,7 @@ export interface ReportCycle {
   start: string;
   length?: number; // sin valor, en curso
   days: number;
+  atLeast?: boolean; // no se sabe cuánto duró
   heavy: number;
   vague?: number; // días de regla sin detallar, si los hay: no se sabe si alguno fue abundante
   pain?: number;
@@ -55,13 +56,14 @@ export function buildReport(all: DayLog[], view: Overview, today: string, months
 
   const cycles = view.cycles
     .filter((c) => c.start >= from)
-    .map(({ start, length, days, counts, fixed }) => {
+    .map(({ start, length, days, atLeast, counts, fixed }) => {
       const own = <T extends { date: string }>(xs: T[]) => xs.filter((l) => l.date >= start && (!length || l.date < addDays(start, length)));
       const pains = own(past).flatMap((l) => l.pain ?? []);
       return {
         start,
         length,
         days,
+        atLeast,
         heavy: own(past).filter((l) => l.flow === 'heavy').length,
         vague: vagueDays(past, { start, days }) || undefined,
         pain: pains.length ? Math.max(...pains) : undefined,

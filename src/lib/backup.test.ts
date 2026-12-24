@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeBackup, parseBackup, readLog } from './backup';
+import type { DayLog } from './cycle';
 import type { Pause } from './pause';
 
 const log = { date: '2026-01-05', flow: 'medium', symptoms: [{ id: 's-1', severity: 2 }], updatedAt: 1 };
@@ -136,5 +137,14 @@ describe('regla sin detallar en la copia', () => {
 
   it('si después se detalló, manda lo detallado', () => {
     expect(readLog({ ...some, flow: 'heavy', flowSome: true })).toEqual({ ...some, flow: 'heavy' });
+  });
+});
+
+describe('regla de duración desconocida en la copia', () => {
+  it('va y vuelve, y si viene dañada no se importa', () => {
+    const log: DayLog = { date: '2026-05-01', flow: 'some', atLeast: true, symptoms: [], updatedAt: 1 };
+    const copy = JSON.stringify(makeBackup([log], []));
+    expect(parseBackup(copy).logs).toEqual([log]);
+    expect(() => parseBackup(copy.replace('"atLeast":true', '"atLeast":"sí"'))).toThrow('dañada');
   });
 });

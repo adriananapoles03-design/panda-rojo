@@ -34,7 +34,7 @@ const SCENARIOS = {
 };
 for (const [name, s] of Object.entries(SCENARIOS)) {
   for (const n of [1, 2, 3, 6]) {
-    let hits = 0, margin = 0, error = 0, late = 0, wide = 0;
+    let hits = 0, margin = 0, error = 0, late = 0, wide = 0, none = 0;
     for (let i = 0; i < WOMEN; i++) {
       const mean = s.mean + s.between * normal();
       const sd = s.within();
@@ -45,14 +45,17 @@ for (const [name, s] of Object.entries(SCENARIOS)) {
       const starts = ['2024-01-01'];
       for (let c = 0; c < n; c++) starts.push(addDays(starts[c], one() + (uniform() < s.missed ? one() : 0)));
       const p = predictNext(starts);
-      const real = addDays(p.lastStart, one());
+      const real = addDays(starts[n], one());
+      // Solo hay ciclos de más de 45 días: no se da fecha hasta que se confirmen.
+      if (!p) { none++; continue; }
       hits += real >= p.from && real <= p.to;
       margin += diffDays(p.expected, p.to);
       error += Math.abs(diffDays(p.expected, real));
       late += diffDays(p.to, real) > 1;
       wide += p.wide;
     }
-    console.log(`  ${name}, ${n} ciclos: ${pct(hits, WOMEN)}, ±${(margin / WOMEN).toFixed(1)}, ${(error / WOMEN).toFixed(1)} días, retraso ${pct(late, WOMEN)}, sin afinar ${pct(wide, WOMEN)}`);
+    const given = WOMEN - none;
+    console.log(`  ${name}, ${n} ciclos: ${pct(hits, given)}, ±${(margin / given).toFixed(1)}, ${(error / given).toFixed(1)} días, retraso ${pct(late, given)}, sin afinar ${pct(wide, given)}, sin fecha ${pct(none, WOMEN)}`);
   }
 }
 

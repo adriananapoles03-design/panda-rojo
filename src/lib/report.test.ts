@@ -77,3 +77,10 @@ describe('regla sin detallar en el informe', () => {
     expect(r.cycles[1].vague).toBeUndefined();
   });
 });
+
+describe('regla de duración desconocida en el informe', () => {
+  it('se da como un mínimo', () => {
+    const all = [day('2026-03-02', { flow: 'some', atLeast: true }), ...bleed('2026-03-30', REGLA)];
+    expect(report(undefined, all).cycles.map((c) => [c.days, c.atLeast])).toEqual([[1, true], [5, undefined]]);
+  });
+});
