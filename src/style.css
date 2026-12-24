@@ -205,12 +205,19 @@ summary { padding: 12px 0; color: var(--accent); font-size: 0.875rem; line-heigh
 
 /* Campos */
 .field { display: grid; gap: 8px; margin: 10px 0; }
-.field > span, .field > label { font-size: 0.875rem; color: var(--muted); }
-.field__head { display: flex; justify-content: space-between; line-height: 1.43; }
-.unset { font-size: 0.875rem; font-weight: 400; color: var(--muted); }
+/* Todos los rótulos de Hoy son iguales que los de las tarjetas (`.h2`). El renglón más alto se compensa: nada crece. */
+.field > span, .field > label { margin-bottom: -4px; font-size: 1rem; font-weight: 700; line-height: 1.25rem; }
+.field > .field__head { margin: 0; }
+.field--row > label { margin: -2px 0; }
+/* En Ajustes, un dato que depende de lo de arriba. */
+.field--sub > label { font-size: 0.875rem; font-weight: 400; color: var(--muted); }
+.field__head { display: flex; justify-content: space-between; }
+/* Lo que acompaña a un rótulo: cómo está ese dato. */
+.unset { font-size: 0.875rem; font-weight: 400; line-height: 1; color: var(--muted); }
+.unset strong { color: var(--ink); }
 .unset--off { visibility: hidden; }
 /* 44px de zona táctil sin mover el control de abajo. */
-.field__head .link { margin-top: -24px; padding: 24px 0 0 16px; line-height: inherit; color: var(--muted); }
+.field__head .link { margin-top: -24px; padding: 24px 0 0 16px; line-height: inherit; font-weight: 400; color: var(--muted); }
 .field--row { display: flex; flex-wrap: wrap; align-items: center; }
 .field--row label { flex: 1 1 6.5rem; }
 .steps { display: flex; gap: 8px; }
@@ -248,7 +255,7 @@ textarea { resize: vertical; }
 /* Síntomas */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .field .chips { margin: 0; }
-.chip { border: 1px solid var(--line); background: var(--field); border-radius: 999px; padding: 8px 12px; cursor: pointer; font-size: 0.875rem; max-width: 100%; overflow-wrap: anywhere; }
+.chip { border: 1px solid var(--line); background: var(--field); border-radius: 22px; padding: 8px 12px; cursor: pointer; font-size: 0.875rem; max-width: 100%; overflow-wrap: anywhere; }
 .chip.is-on { background: var(--soft); border-color: var(--head); }
 /* En Ajustes, un toque pregunta y otro quita. La pregunta ocupa lo mismo que el nombre: nada se mueve bajo el dedo. */
 .chip--quit { position: relative; min-width: 5.5rem; }

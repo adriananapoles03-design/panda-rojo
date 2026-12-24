@@ -193,7 +193,7 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
         </label>
         {pause && (
           <>
-            <div class="field field--row">
+            <div class="field field--row field--sub">
               <label for="pause-from">Desde</label>
               <input
                 id="pause-from"

@@ -147,7 +147,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const asks = info.open && date === today;
   // Lo que más se consulta es la fecha; con retraso, en plena regla, si quizá sigue o si no se puede afinar, manda el titular.
   const dateFirst = pred && !pred.wide && !late && note === undefined && info.phase !== 'menstrual' && !info.open;
-  const painLabel = `El peor dolor ${date === today ? 'de hoy' : 'del día'}`;
+  const painLabel = `Peor dolor ${date === today ? 'de hoy' : 'del día'}`;
   const mood = panditoMood(draft);
   // Con dolor o mal ánimo, ni al confirmar está contento.
   const cheer = mood === 'comfort' ? mood : 'happy';
@@ -501,21 +501,19 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           <div class="card">
             <div class="field">
               <span class="field__head">
-                {draft.pain === undefined ? `${painLabel} · sin anotar` : (
-                  <>
-                    <span>{painLabel}: <strong>{draft.pain}</strong>/10</span>
-                    <button
-                      class="link"
-                      aria-label="Quitar el dolor anotado"
-                      onClick={(e) => {
-                        // El botón desaparece: el foco pasa al control.
-                        e.currentTarget.closest('.field')?.querySelector('input')?.focus();
-                        setField('pain', undefined);
-                      }}
-                    >
-                      Quitar
-                    </button>
-                  </>
+                <span>{painLabel}<span class="unset"> · {draft.pain === undefined ? 'sin anotar' : <><strong>{draft.pain}</strong>/10</>}</span></span>
+                {draft.pain !== undefined && (
+                  <button
+                    class="link"
+                    aria-label="Quitar el dolor anotado"
+                    onClick={(e) => {
+                      // El botón desaparece: el foco pasa al control.
+                      e.currentTarget.closest('.field')?.querySelector('input')?.focus();
+                      setField('pain', undefined);
+                    }}
+                  >
+                    Quitar
+                  </button>
                 )}
               </span>
               <input
@@ -606,7 +604,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
 
           <div class="card">
             <div class="field">
-              <label for="medication">Medicación (separada por comas)</label>
+              <label for="medication">Medicación{!usual.length && <span class="unset"> (separada por comas)</span>}</label>
               {usual.length > 0 && (
                 <div class="chips" role="group" aria-label="Las que más usas">
                   {usual.map((m) => {
@@ -737,7 +735,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
 function Scale({ label, value, faces, onPick }: { label: string; value?: number; faces?: boolean; onPick: (v: number) => void }) {
   return (
     <div class="field">
-      <span>{label}{faces && value && ` · ${FEELINGS[value - 1]}`}</span>
+      <span>{label}{faces && value && <span class="unset"> · {FEELINGS[value - 1]}</span>}</span>
       <div class="scale" role="radiogroup" aria-label={label} onKeyDown={arrowKeys}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
