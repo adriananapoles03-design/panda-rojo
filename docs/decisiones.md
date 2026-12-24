@@ -81,3 +81,9 @@ La evaluación siguiente da 32/40, sin fallos graves y con uno importante: en pl
 68. **Una sola marca, «Algo anotado», en el calendario.** Sustituye a la de síntomas y a la raya de «sangrado sin anotar», casi igual al punto de «Ninguno». Sale si hay síntomas, o si ese día se anotó cualquier cosa sin decir nada del sangrado: un día con solo dolor, ánimo, sueño o una nota no puede parecer vacío. Con el sangrado anotado, lo demás no se marca, porque ya se ve que hay registro. Los lectores de pantalla sí distinguen: «con síntomas», «algo anotado», «sangrado sin anotar».
 69. **«El peor dolor de hoy» pasa a «Peor dolor».** El día ya está en la cabecera. Así, en 320 px, el valor y «Quitar» caben en la misma línea y nada baja al anotarlo; los lectores de pantalla siguen oyendo «de hoy» o «del día».
 70. **Las menstruaciones se agrupan una vez por lista de registros** y se recuerdan mientras esa lista exista. Con 5 años de datos, cada día del calendario y cada fila del historial repetían la cuenta entera. El resultado no cambia, y nada se guarda en el dispositivo.
+
+## Cierre · 24 de diciembre de 2026
+
+La quinta evaluación da 32/40, sin fallos graves ni importantes. Se cumple la decisión 2: después de este PR se para. Lo siguiente que más enseñará es verla usar en su móvil.
+
+71. **Un último PR con lo que quedaba, sin otra vuelta de evaluación.** Las notas se han estabilizado (31, 32, 32): seguir sin que la use una persona sería cambiar por cambiar.
