@@ -16,8 +16,8 @@ const NOW = [
 ];
 
 const SOON = [
-  ['Falta, sangrado raro y dolor', 'Te ha faltado una regla, tienes un sangrado raro y te duele el vientre. Puede ser un embarazo fuera del útero, aunque no tengas una prueba positiva.'],
-  ['Malestar con tampón o copa', 'Fiebre, escalofríos con dolor muscular, vómitos y diarrea, o una erupción. Quítatelo y dilo al llamar.'],
+  ['Falta, sangrado raro y dolor', 'Te ha faltado una regla, tienes un sangrado raro y te duele el vientre o la punta del hombro. Puede ser un embarazo fuera del útero, aunque no tengas una prueba positiva.'],
+  ['Malestar con tampón o copa', 'Cualquiera de estas: fiebre, escalofríos con dolor muscular, vómitos y diarrea, o una erupción. Quítatelo y dilo al llamar.'],
   ['Mucho sangrado y mareo', 'Sangras mucho y te mareas o se te acelera el pulso.'],
   ['Dolor que no cede', 'El dolor es muy fuerte y los analgésicos no ayudan.'],
 ];
@@ -44,6 +44,7 @@ const SOURCES: [string, string][] = [
   ['NHS: sangrado tras la menopausia', NHS + 'symptoms/post-menopausal-bleeding/'],
   ['NHS: embarazo fuera del útero', NHS + 'conditions/ectopic-pregnancy/'],
   ['NHS: shock tóxico', NHS + 'conditions/toxic-shock-syndrome/'],
+  ['Comisión Europea: el 112', 'https://digital-strategy.ec.europa.eu/en/policies/112'],
   ['NHS: prueba de embarazo', NHS + 'pregnancy/trying-for-a-baby/doing-a-pregnancy-test/'],
   ['ACOG: sangrado anormal', 'https://www.acog.org/womens-health/faqs/abnormal-uterine-bleeding'],
   ['ACOG: la primera regla', 'https://www.acog.org/womens-health/faqs/your-first-period'],
