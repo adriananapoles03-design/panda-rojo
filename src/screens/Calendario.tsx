@@ -1,9 +1,10 @@
 import { db } from '../db';
 import { useAsync } from '../hooks';
-import { FLOWS } from './Hoy';
-import { cycleLengths, meanLength, periodStarts, phaseOn, predictNext, untilToday, type DayLog } from '../lib/cycle';
+import { drafts, FLOWS } from './Hoy';
+import { periodStarts, phaseOn, predictNext, untilToday, type DayLog } from '../lib/cycle';
 import { parseISO, toISO } from '../lib/dates';
 import { moveMonth, type Month } from '../lib/day';
+import { pendingDrafts } from '../lib/drafts';
 
 interface Props {
   month: Month;
@@ -33,15 +34,12 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
   const pred = predictNext(starts);
   // Caducada o demasiado amplia, marcarla llenaría el mes sin orientar.
   const dates = pred && !pred.wide && today <= pred.to ? pred : null;
+  const unsaved = pendingDrafts(drafts, logs, today);
   const byDate = new Map(logs.map((l) => [l.date, l]));
   const cells = monthGrid(cursor.y, cursor.m);
   const title = new Date(cursor.y, cursor.m, 1).toLocaleDateString('es', { month: 'long', year: 'numeric' });
 
   const move = (delta: number) => onMonth(moveMonth(month, delta, today));
-
-  // Las mismas cuentas que en Ciclos: todos los ciclos completos.
-  const lengths = cycleLengths(starts);
-  const average = meanLength(lengths);
 
   const days = cells.map((iso) => {
     if (!iso) return null;
@@ -49,7 +47,8 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
     return {
       iso,
       log,
-      flow: log && log.flow !== 'none' ? log.flow : '',
+      flow: log?.flow !== 'none' ? log?.flow : undefined,
+      draft: unsaved.includes(iso),
       inPred: dates && iso >= dates.from && iso <= dates.to,
       info: phaseOn(iso, past, starts, pred),
     };
@@ -76,7 +75,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
           ))}
           {days.map((day, i) => {
             if (!day) return <span class="cell cell--empty" key={`e${i}`} />;
-            const { iso, log, flow, inPred, info } = day;
+            const { iso, log, flow, draft, inPred, info } = day;
             const classes = [
               'cell',
               flow && `flow--${flow}`,
@@ -95,7 +94,9 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
                 aria-label={[
                   parseISO(iso).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }),
                   flow && `sangrado ${FLOWS.find((f) => f.value === flow)?.label.toLowerCase()}${info.outside ? ', fuera de la regla' : ''}`,
-                  log?.symptoms.length ? 'con síntomas' : log && !flow && 'anotado, sin sangrado ni síntomas',
+                  log && !flow && (log.flow ? 'sin sangrado' : 'sangrado sin anotar'),
+                  log?.symptoms.length && 'con síntomas',
+                  draft && 'cambios sin guardar',
                   inPred && 'predicción de periodo',
                   info.fertile && 'ventana fértil estimada',
                 ]
@@ -103,7 +104,9 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
                   .join(', ')}
               >
                 {parseISO(iso).getDate()}
-                {log && (log.symptoms.length > 0 ? <span class="cell__dot" /> : !flow && <span class="cell__log" />)}
+                {draft && <span class="cell__draft" />}
+                {log && !flow && <span class={log.flow ? 'cell__none' : 'cell__unset'} />}
+                {log && log.symptoms.length > 0 && <span class="cell__dot" />}
               </button>
             );
           })}
@@ -118,13 +121,14 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
           {shows((d) => d.inPred) && <li><i class="sw sw--pred" /> Predicción</li>}
           {shows((d) => d.info.fertile) && <li><i class="sw sw--fertile" /> Ventana fértil estimada</li>}
           {shows((d) => d.log?.symptoms.length) && <li><i class="sw sw--dot" /> Síntomas</li>}
-          {shows((d) => d.log && !d.flow && !d.log.symptoms.length) && (
-            <li><i class="sw sw--log"><b class="cell__log" /></i> Solo anotado</li>
-          )}
+          {shows((d) => d.log?.flow === 'none') && <li><i class="sw sw--mark"><b class="cell__none" /></i> Sin sangrado</li>}
+          {shows((d) => d.log && !d.log.flow) && <li><i class="sw sw--mark"><b class="cell__unset" /></i> Sangrado sin anotar</li>}
+          {shows((d) => d.draft) && <li><i class="sw sw--mark"><b class="cell__draft" /></i> Cambios sin guardar</li>}
         </ul>
         {shows((d) => d.info.fertile) && (
           <p class="warn">La ventana fértil es una estimación por calendario: no sirve para evitar un embarazo.</p>
         )}
+        {shows((d) => d.inPred) && <p class="muted small">Las fechas son estimaciones, no diagnósticos.</p>}
         {pred && !dates && (
           <p class="muted small">
             {today > pred.to
@@ -132,17 +136,6 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
               : 'Tus ciclos varían mucho; aún no puedo afinar, así que no marco la próxima menstruación.'}
           </p>
         )}
-      </div>
-
-      <div class="card">
-        <h2 class="h2">Resumen</h2>
-        <p class="muted">
-          Ciclos completos: <strong>{lengths.length}</strong> · Duración media:{' '}
-          <strong>{average !== null ? `${Math.round(average)} días` : lengths.length ? 'aún no la sé' : 'sin datos'}</strong>
-        </p>
-        <p class="muted small">
-          Son estimaciones, no diagnósticos.
-        </p>
       </div>
     </section>
   );
