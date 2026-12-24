@@ -1,6 +1,6 @@
 // Patrones entre registros. Son asociaciones observadas, no causas. Umbrales y porqués en docs/rigor.md.
 import type { DayLog } from './cycle';
-import { addDays } from './dates';
+import { diffDays } from './dates';
 
 export function pearson(xs: number[], ys: number[]): number | null {
   const n = xs.length;
@@ -24,26 +24,34 @@ const MIN_PAIRS = 30;
 /** Días hacia delante en los que se mira si los registros se parecen. */
 const MAX_LAG = 14;
 
-/** Cuánto se parece cada día al de `k` días después (autocorrelación). Solo usa los pares de días que existen. */
-function alike(dates: string[], xs: number[], k: number): number {
+/** Lo que cada día se aparta de la media, por número de día. */
+function offMean(days: number[], xs: number[]): Map<number, number> {
   const m = xs.reduce((a, b) => a + b, 0) / xs.length;
-  const byDate = new Map(dates.map((d, i) => [d, xs[i] - m]));
+  return new Map(days.map((d, i) => [d, xs[i] - m]));
+}
+
+/** Cuánto se parece cada día al de `k` días después (autocorrelación). Solo usa los pares de días que existen. */
+function alike(byDay: Map<number, number>, k: number): number {
   let sum = 0;
   let pairs = 0;
-  for (const [d, x] of byDate) {
-    const later = byDate.get(addDays(d, k));
+  let squares = 0;
+  for (const [d, x] of byDay) {
+    squares += x * x;
+    const later = byDay.get(d + k);
     if (later === undefined) continue;
     sum += x * later;
     pairs++;
   }
-  return pairs ? sum / pairs / (xs.reduce((a, x) => a + (x - m) ** 2, 0) / xs.length) : 0;
+  return pairs ? sum / pairs / (squares / byDay.size) : 0;
 }
 
 /** Días que valen de verdad: si los dos registros cambian despacio, muchos días seguidos cuentan como pocos. */
 function effectiveDays(dates: string[], xs: number[], ys: number[]): number {
   const n = dates.length;
+  const days = dates.map((d) => diffDays(dates[0], d));
+  const [a, b] = [offMean(days, xs), offMean(days, ys)];
   let shared = 0;
-  for (let k = 1; k <= MAX_LAG; k++) shared += (1 - k / n) * alike(dates, xs, k) * alike(dates, ys, k);
+  for (let k = 1; k <= MAX_LAG; k++) shared += (1 - k / n) * alike(a, k) * alike(b, k);
   return n / (1 + 2 * Math.max(0, shared));
 }
 

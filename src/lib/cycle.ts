@@ -77,6 +77,15 @@ export interface Period {
  * de poder abrir otro ciclo.
  */
 export function periods(logs: DayLog[]): Period[] {
+  let found = grouped.get(logs);
+  if (!found) grouped.set(logs, (found = groupPeriods(logs)));
+  return found;
+}
+
+/** Cada día y cada fila preguntan por lo mismo: se agrupa una vez por lista, que nunca se modifica. */
+const grouped = new WeakMap<DayLog[], Period[]>();
+
+function groupPeriods(logs: DayLog[]): Period[] {
   const out: Period[] = [];
   let before = ''; // último día con sangrado de regla, dentro o fuera
   let outside = false;
@@ -335,8 +344,9 @@ export const periodLength = (logs: DayLog[], start: string): number =>
 
 /** ¿Hay algún día sin sangrado anotado, ni siquiera «ninguno», dentro de la menstruación que empieza en `start`? */
 export function hasUnnoted(logs: DayLog[], start: string): boolean {
-  const noted = new Set(logs.filter((l) => l.flow).map((l) => l.date));
-  return Array.from({ length: periodLength(logs, start) }, (_, i) => addDays(start, i)).some((d) => !noted.has(d));
+  const days = periodLength(logs, start);
+  const end = addDays(start, days);
+  return logs.filter((l) => l.flow && l.date >= start && l.date < end).length < days;
 }
 
 /** Días de esa menstruación en los que no se dijo cuánto se sangró. */
@@ -744,7 +754,7 @@ export function cycleTags({ fixed, said, length, counts, paused }: Cycle): strin
 }
 
 /** El ciclo cuya regla incluye ese día. */
-export const cycleOf = (date: string, { cycles }: Overview) => cycles.find((c) => date >= c.start && date < addDays(c.start, c.days));
+export const cycleOf = (date: string, { cycles }: Overview) => cycles.find((c, i) => date >= c.start && !(date >= cycles[i + 1]?.start) && date < addDays(c.start, c.days));
 
 export interface Doubt {
   kind: 'short' | 'near' | 'long';

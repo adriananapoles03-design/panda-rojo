@@ -29,8 +29,13 @@ export function diffDays(a: string, b: string): number {
 export const isISODate = (s: unknown): s is string =>
   typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(parseISO(s)) === s; // el 31 de febrero no existe
 
+const formats: Record<string, Intl.DateTimeFormat> = {};
+
+/** Una fecha en español. Cada formato se crea una vez, que es lo que cuesta, y en UTC: así vale aunque cambie la zona horaria. */
+export const formatDate = (iso: string, options: Intl.DateTimeFormatOptions) =>
+  (formats[JSON.stringify(options)] ??= new Intl.DateTimeFormat('es', { ...options, timeZone: 'UTC' })).format(new Date(iso));
+
 /** Fecha corta en español: «26 dic», o «26 dic 2026» con el año. */
-export const shortDate = (iso: string, year?: boolean) =>
-  parseISO(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: year ? 'numeric' : undefined });
+export const shortDate = (iso: string, year?: boolean) => formatDate(iso, { day: 'numeric', month: 'short', year: year ? 'numeric' : undefined });
 
 export const todayISO = (): string => toISO(new Date());

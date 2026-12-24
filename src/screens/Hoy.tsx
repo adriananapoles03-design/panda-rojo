@@ -31,7 +31,7 @@ import {
 } from '../lib/cycle';
 import { collected, copyAge, met, offerCopy, postponed, remindCopy, shown } from '../lib/care';
 import { award, outfit } from '../lib/collection';
-import { addDays, parseISO, shortDate, todayISO } from '../lib/dates';
+import { addDays, formatDate, parseISO, shortDate, todayISO } from '../lib/dates';
 import { draftToLog, keepDraft, mergeDraft, pendingDrafts, sameDraft, toDraft, type Draft } from '../lib/drafts';
 import { parseSleep, showSleep, stepSleep, toggle, usualSleep } from '../lib/fields';
 import { hasMedication, joinTyped, recentMedications, splitTyped, toggleMedication, type Typed } from '../lib/medication';
@@ -381,7 +381,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     </div>
   );
 
-  const inWords = (options: Intl.DateTimeFormatOptions) => parseISO(date).toLocaleDateString('es', options);
+  const inWords = (options: Intl.DateTimeFormatOptions) => formatDate(date, options);
 
   return (
     <section ref={page} class="screen">
