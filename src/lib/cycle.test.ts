@@ -4,6 +4,7 @@ import {
   applyFix,
   carryFix,
   basisText,
+  bringBack,
   counted,
   cycleLengths,
   cycleTags,
@@ -29,6 +30,7 @@ import {
   stdDev,
   untilToday,
   variationText,
+  settle,
   waitText,
   type DayLog,
 } from './cycle';
@@ -655,7 +657,7 @@ describe('corregir', () => {
     /** Guarda o borra un día como hace la base. */
     const edited = (logs: DayLog[], date: string, flow?: DayLog['flow'] | null) => {
       const old = logs.find((l) => l.date === date);
-      const next = flow === null ? undefined : { date, symptoms: [], updatedAt: 1, ...old, period: undefined, counts: undefined, instead: undefined, flow };
+      const next = flow === null ? undefined : { date, symptoms: old?.symptoms ?? [], updatedAt: 1, flow };
       const changed = carryFix(logs, date, next);
       const rest = logs.filter((l) => l.date !== date && !changed.some((c) => c.date === l.date));
       return [...rest, ...changed].sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -685,16 +687,70 @@ describe('corregir', () => {
       expect(periodStarts(after)).toEqual(starts);
     });
 
-    it('un día añadido justo antes hereda el «no», salvo que siga una regla', () => {
+    it('un día añadido justo antes de un «no» no lo hereda: abre ciclo si le toca, y se pregunta', () => {
       for (const day of ['2026-03-15', '2026-03-14']) {
         const after = edited(no, day, 'light');
-        expect(periodStarts(after)).toEqual(starts);
-        expect(denied(after)).toEqual([day]);
+        expect(periodStarts(after)).toContain(day);
+        expect(denied(after)).toEqual(['2026-03-16']);
+        expect(doubtOn(day, overview(after, [], '2026-04-01'))).not.toBeNull();
       }
       const tail = fix([...bleed('2026-01-05', 3), ...bleed('2026-01-09', 2)], '2026-01-09', { period: false });
       const joined = edited(tail, '2026-01-08', 'light');
       expect(periods(joined)).toEqual([{ start: '2026-01-05', days: 4 }]);
       expect(denied(joined)).toEqual(['2026-01-09']);
+    });
+
+    it('vaciar y volver a anotar un día de una regla de verdad no la quita', () => {
+      const logs = fix(['2026-09-28', '2026-10-28', '2026-11-26'].flatMap((s) => bleed(s, 4)), '2026-11-27', { period: false });
+      for (const flow of ['spotting', 'none', undefined, null] as const) {
+        const back = edited(edited(logs, '2026-11-26', flow), '2026-11-26', 'light');
+        expect(periodStarts(back)).toEqual(['2026-09-28', '2026-10-28', '2026-11-26']);
+        expect(denied(back)).toEqual(['2026-11-27']);
+      }
+      const view = overview(logs, [], '2026-12-01');
+      expect(doubtOn('2026-11-26', view)).toEqual({ kind: 'near', days: 29 });
+      expect(fixNote(logs.find((l) => l.date === '2026-11-26'), view)?.action).toBe('¿Es una regla?');
+      const said = fix(logs, '2026-11-26', { period: true });
+      expect(doubtOn('2026-11-26', overview(said, [], '2026-12-01'))).toBeNull();
+    });
+
+    it('un día corregido recupera su respuesta si vuelve a tener el mismo sangrado', () => {
+      const spot = fix([...regular, ...bleed('2026-04-26', 1, 'spotting')], '2026-04-26', { period: true });
+      const early = fix([...bleed('2026-01-05', 2), ...bleed('2026-01-13', 4)], '2026-01-13', { period: true });
+      const middle = fix(fix(regular, '2026-02-04', { period: true }), '2026-02-04', { counts: false });
+      for (const [logs, date] of [[spot, '2026-04-26'], [early, '2026-01-13'], [middle, '2026-02-04'], [no, '2026-03-16']] as const) {
+        const { flow } = logs.find((l) => l.date === date)!;
+        const back = edited(edited(logs, date, 'none'), date, flow);
+        expect(periods(back)).toEqual(periods(logs));
+        expect(back.filter((l) => l.period !== undefined || l.counts !== undefined)).toHaveLength(1);
+      }
+    });
+
+    it('no recupera la suya si en el otro día se contestó algo más nuevo', () => {
+      const off = edited(no, '2026-03-16', 'none');
+      const yes = fix(off, '2026-03-17', { period: undefined });
+      expect(periodStarts(yes)).toContain('2026-03-17');
+      const back = edited(yes, '2026-03-16', 'light');
+      expect(periodStarts(back)).toContain('2026-03-16');
+      expect(denied(back)).toEqual([]);
+    });
+
+    it('al devolver un día borrado, su respuesta no queda también en otro', () => {
+      const out = fix(regular, '2026-02-02', { counts: false });
+      for (const [logs, date, next] of [[no, '2026-03-16', '2026-03-17'], [out, '2026-02-02', '2026-02-03']] as const) {
+        const log = logs.find((l) => l.date === date)!;
+        const without = edited(edited(logs, date, null), next, 'none');
+        const back = bringBack(without, log);
+        const all = [...without.filter((l) => !back.some((b) => b.date === l.date)), ...back];
+        expect(all.filter((l) => l.period !== undefined || l.counts !== undefined).map((l) => l.date)).toEqual([date]);
+      }
+    });
+
+    it('deshacer un borrado también la quita del inicio si había pasado a un día anterior', () => {
+      const logs = mark(regular, '2026-02-04', { counts: false });
+      const log = logs.find((l) => l.date === '2026-02-04')!;
+      const back = bringBack(edited(logs, '2026-02-04', null), log);
+      expect(back.map((l) => [l.date, l.counts])).toEqual([['2026-02-02', undefined], ['2026-02-04', false]]);
     });
 
     it('volver a guardar un día que ya sangraba no mueve la respuesta', () => {
@@ -725,6 +781,23 @@ describe('corregir', () => {
     expect(second(fix(moved, '2026-02-04', { counts: true }))).toMatchObject({ said: true, counts: true });
     expect(second(fix(moved, '2026-02-04', { counts: undefined })).said).toBeUndefined();
     expect(second(fix(moved, '2026-02-04', { period: undefined, counts: undefined }))).toMatchObject({ start: '2026-02-02', said: false });
+  });
+
+  it('un día sin sangrado no se corrige', () => {
+    for (const flow of ['none', undefined] as const) {
+      expect(applyFix([{ ...bleed('2026-01-05', 1)[0], flow }], '2026-01-05', { period: true })).toEqual([]);
+    }
+  });
+
+  it('de dos reglas elegidas a menos de 10 días queda la corregida más tarde, y la otra se puede recuperar', () => {
+    const [a] = bleed('2026-03-18', 1);
+    const [b] = bleed('2026-03-22', 1);
+    const both = [{ ...a, period: true, updatedAt: 9 }, { ...b, period: true, updatedAt: 5 }];
+    const changed = settle(both);
+    const logs = both.map((l) => changed.find((c) => c.date === l.date) ?? l);
+    expect(logs.filter((l) => l.period).map((l) => l.date)).toEqual(['2026-03-18']);
+    expect(fix(logs, '2026-03-18', { period: undefined }).filter((l) => l.period).map((l) => l.date)).toEqual(['2026-03-22']);
+    expect(settle(logs)).toEqual([]);
   });
 
   it('una corrección en un día sin sangrado no inventa una regla', () => {

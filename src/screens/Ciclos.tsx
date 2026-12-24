@@ -35,7 +35,7 @@ export function Ciclos({ today }: { today: string }) {
   const logs = untilToday(all, today);
   const view = overview(all, pauses, today);
   const { lengths, said } = view;
-  const rows = view.cycles.map((c) => ({ ...c, unnoted: hasUnnoted(logs, c.start), tags: cycleTags(c), doubt: doubtOn(c.start, view)?.kind === 'short' })).reverse();
+  const rows = view.cycles.map((c) => ({ ...c, unnoted: hasUnnoted(logs, c.start), tags: cycleTags(c), doubt: ['short', 'near'].includes(doubtOn(c.start, view)?.kind ?? '') })).reverse();
   const dropped = logs.filter((l) => l.period === false && isBleeding(l));
   // Un ciclo con una regla sin anotar, o que se pidió no contar, se ve, pero no mueve las cuentas.
   const used = counted(lengths, said);

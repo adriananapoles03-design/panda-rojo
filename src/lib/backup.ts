@@ -1,5 +1,5 @@
 // Copia de seguridad: validación estricta antes de importar nada.
-import type { DayLog, Flow, Severity, SymptomEntry } from './cycle';
+import type { DayLog, Fix, Flow, Severity, SymptomEntry } from './cycle';
 import { addDays, isISODate, todayISO } from './dates';
 import { validPause, type Pause } from './pause';
 import type { Symptom } from './symptoms';
@@ -41,6 +41,14 @@ export function validSymptomEntry(x: unknown): x is SymptomEntry {
   return !!e && typeof e.id === 'string' && [1, 2, 3].includes(e.severity as Severity);
 }
 
+const optionalDate = (v: unknown) => v === undefined || isISODate(v);
+
+const validFix = ({ period, counts, instead, from }: Fix) =>
+  optionalBoolean(period) &&
+  optionalBoolean(counts) &&
+  (instead === undefined || (Array.isArray(instead) && instead.every(isISODate))) &&
+  (from === undefined || (!!from && typeof from === 'object' && optionalDate(from.period) && optionalDate(from.counts)));
+
 function validLog(x: unknown): x is DayLog {
   const l = x as DayLog;
   return (
@@ -55,9 +63,8 @@ function validLog(x: unknown): x is DayLog {
     l.symptoms.every(validSymptomEntry) &&
     (l.medication === undefined || (Array.isArray(l.medication) && l.medication.every((m) => typeof m === 'string'))) &&
     (l.notes === undefined || typeof l.notes === 'string') &&
-    optionalBoolean(l.period) &&
-    optionalBoolean(l.counts) &&
-    (l.instead === undefined || (Array.isArray(l.instead) && l.instead.every(isISODate))) &&
+    validFix(l) &&
+    (l.off === undefined || (!!l.off && typeof l.off === 'object' && validFix(l.off))) &&
     typeof l.updatedAt === 'number'
   );
 }

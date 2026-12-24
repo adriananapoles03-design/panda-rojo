@@ -24,6 +24,8 @@ export interface DayLog {
   period?: boolean; // corregido a mano: aquí empieza una regla, o este sangrado no lo es
   counts?: boolean; // corregido a mano, en el inicio: si el ciclo entra o no en las cuentas
   instead?: string[]; // al elegir esta regla dejaron de valer las elegidas estos días; vuelven si se restablece
+  from?: { period?: string; counts?: string }; // el día en que se contestó, si la respuesta pasó de otro
+  off?: Pick<DayLog, 'period' | 'counts' | 'instead' | 'from'>; // lo que valía aquí antes de quitar el sangrado, por si vuelve
   updatedAt: number; // marca de tiempo local, para sincronizar después
 }
 
@@ -94,37 +96,84 @@ export function periods(logs: DayLog[]): Period[] {
   return out;
 }
 
-export type Fix = Partial<Pick<DayLog, 'period' | 'counts' | 'instead'>>;
+export type Fix = Partial<Pick<DayLog, 'period' | 'counts' | 'instead' | 'from'>>;
 
-export const fixOf = ({ period, counts, instead }: DayLog): Fix => ({ period, counts, instead });
+/** Lo que se puede contestar: qué es ese sangrado y si el ciclo cuenta. */
+const ANSWERS = ['period', 'counts'] as const;
+type Answer = (typeof ANSWERS)[number];
 
 const within = (date: string, p: Period) => date >= p.start && date < addDays(p.start, p.days);
 
 /** ¿Hay otra regla elegida tan cerca que no caben las dos? */
-export const clashes = (logs: DayLog[], date: string) =>
-  logs.some((l) => l.period && isBleeding(l) && l.date !== date && Math.abs(diffDays(l.date, date)) < MIN_CYCLE_DAYS);
+const near = (a: DayLog, b: DayLog) => !!a.period && !!b.period && isBleeding(a) && isBleeding(b) && a.date !== b.date && Math.abs(diffDays(a.date, b.date)) < MIN_CYCLE_DAYS;
 
-/** Los registros que cambian al corregir un día; con `undefined` se quita la corrección. El sangrado no se toca. */
+/** Quita una respuesta; las demás siguen. */
+function without<T extends Fix>(fix: T, key: Answer): T {
+  const { [key]: _, ...from } = fix.from ?? {};
+  return { ...fix, [key]: undefined, ...(key === 'period' && { instead: undefined }), from: Object.keys(from).length ? from : undefined };
+}
+
+/** Pone en un día la respuesta que venía de `origin`. */
+function given<T extends Fix>(to: T, key: Answer, answer: Fix, date: string, origin: string): T {
+  const clean = without(to, key);
+  return {
+    ...clean,
+    [key]: answer[key],
+    ...(key === 'period' && { instead: answer.instead }),
+    ...(origin !== date && { from: { ...clean.from, [key]: origin } }),
+  };
+}
+
+type Days = Map<string, DayLog>;
+const byDay = (logs: DayLog[]): Days => new Map(logs.map((l) => [l.date, l]));
+const originOf = (fix: Fix, key: Answer, date: string) => fix.from?.[key] ?? date;
+
+/** Quita una respuesta de los días a los que pasó, y de los que la guardan apagada. */
+function recall(days: Days, key: Answer, origin: string) {
+  for (const [date, day] of days) {
+    let log = day.from?.[key] === origin ? without(day, key) : day;
+    if (log.off?.[key] !== undefined && originOf(log.off, key, date) === origin) log = { ...log, off: without(log.off, key) };
+    days.set(date, log);
+  }
+}
+
+/** ¿Volvió ya esa respuesta a un día anterior, de los que la tuvieron? Entonces manda allí. */
+const heldBefore = (days: Days, key: Answer, origin: string, date: string) =>
+  [...days.values()].some((l) => l.date >= origin && l.date < date && l[key] !== undefined && originOf(l, key, l.date) === origin);
+
+const changedFrom = (logs: DayLog[], days: Days) => {
+  const old = byDay(logs);
+  return [...days.values()].filter((l) => old.get(l.date) !== l);
+};
+
+/**
+ * Los registros que cambian al corregir un día; con `undefined` se quita la corrección. El sangrado no se toca, y un día
+ * sin sangrado no se corrige.
+ */
 export function applyFix(logs: DayLog[], date: string, change: Fix): DayLog[] {
-  const now = new Map(logs.map((l) => [l.date, l]));
+  const now = byDay(logs);
   const day = now.get(date);
-  if (!day) return [];
-  const set = (d: string, fix: Fix) => now.set(d, { ...now.get(d)!, ...fix });
+  if (!isBleeding(day)) return [];
+  const all = () => [...now.values()];
   const found = periods(logs);
   const own = found.find((p) => within(date, p));
 
-  set(date, change);
+  for (const key of ANSWERS) {
+    if (!(key in change)) continue;
+    recall(now, key, originOf(day!, key, date));
+    now.set(date, { ...without(now.get(date)!, key), [key]: change[key] });
+  }
   if (change.period) {
     // Dos reglas no caben en menos de 10 días: la última elegida sustituye a la otra, y se apunta cuál era.
-    const near = logs.filter((l) => l.period && l.date !== date && Math.abs(diffDays(l.date, date)) < MIN_CYCLE_DAYS);
-    for (const l of near) set(l.date, { period: undefined, instead: l.instead?.filter((d) => d !== date) });
-    const instead = [...new Set([...near.map((l) => l.date), ...(day.instead ?? [])])];
-    set(date, { instead: instead.length ? instead : undefined });
+    const others = all().filter((l) => near(l, now.get(date)!));
+    for (const l of others) now.set(l.date, { ...without(l, 'period'), instead: l.instead?.filter((d) => d !== date) });
+    const instead = [...new Set([...others.map((l) => l.date), ...(day!.instead ?? [])])];
+    now.set(date, { ...now.get(date)!, instead: instead.length ? instead : undefined });
   } else if ('period' in change) {
-    set(date, { instead: undefined });
-    for (const d of (day.period && day.instead) || []) {
+    for (const d of (day!.period && day!.instead) || []) {
       const old = now.get(d);
-      if (old && isBleeding(old) && old.period === undefined && !clashes([...now.values()], d)) set(d, { period: true });
+      const back = old && { ...old, period: true };
+      if (back && isBleeding(old) && old.period === undefined && !all().some((l) => near(l, back))) now.set(d, back);
     }
   }
   if ('counts' in change && own) {
@@ -132,53 +181,105 @@ export function applyFix(logs: DayLog[], date: string, change: Fix): DayLog[] {
       if (d === date || counts === undefined) continue;
       // Si el inicio se movió, lo que se dijo del ciclo quedó en otro día: de la misma regla, o del inicio al que sustituyó.
       const replaced = !('period' in change) && d < own.start && diffDays(d, own.start) < MIN_CYCLE_DAYS && !found.some((p) => within(d, p));
-      if (within(d, own) || replaced) set(d, { counts: undefined });
+      if (within(d, own) || replaced) now.set(d, without(now.get(d)!, 'counts'));
     }
   }
-  return logs.flatMap((l) => (now.get(l.date) === l ? [] : now.get(l.date)!));
+  return changedFrom(logs, now);
 }
 
+/** El siguiente día del mismo sangrado. */
+const nextOf = (logs: DayLog[], date: string) =>
+  logs.filter((l) => inPeriods(l) && l.date > date && diffDays(date, l.date) <= MIN_GAP_DAYS).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
+
+const startsOn = (logs: DayLog[], date: string) => periods(logs).some((p) => p.start === date);
+
 /**
- * Los registros que quedan al guardar `next` en un día, o al borrarlo si no hay `next`. Lo que se corrigió vale para
- * todo ese sangrado, no para un solo día: si el día corregido deja de sangrar pasa al siguiente, y si se añade uno
- * justo antes de un «no es una regla», pasa a él. Sin nada corregido no cambia ningún otro día.
+ * Los registros que cambian al guardar `next` en un día, o al borrarlo si no hay `next`. Lo que se corrigió vale para
+ * todo ese sangrado: si el día corregido deja de sangrar, pasa a otro posterior, y el día lo guarda apagado (`off`) por
+ * si vuelve. Un día que no estaba corregido nunca recibe la respuesta de otro posterior: podría borrar una regla.
  */
 export function carryFix(logs: DayLog[], date: string, next?: DayLog): DayLog[] {
-  const old = logs.find((l) => l.date === date);
-  const rest = logs.filter((l) => l.date !== date);
-  const day = next && old && isBleeding(next) ? { ...next, ...fixOf(old) } : next;
-  const now = day ? [...rest, day] : rest;
+  const now = byDay(logs);
+  const all = () => [...now.values()];
+  const old = now.get(date);
   const was = !!old && inPeriods(old);
-  const is = !!day && inPeriods(day);
-  if (was === is) return day ? [day] : [];
+  now.delete(date);
+  const rest = all();
+  if (next) now.set(date, { ...next, period: old?.period, counts: old?.counts, instead: old?.instead, from: old?.from, off: old?.off });
+  const is = all().some((l) => l.date === date && inPeriods(l));
 
-  const after = rest.filter((l) => inPeriods(l) && l.date > date && diffDays(date, l.date) <= MIN_GAP_DAYS).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
-  const found = periods(now);
-  const starts = (d: string) => found.some((p) => p.start === d);
-  const changed = new Map<string, DayLog>(day && [[date, day]]);
-  const set = (log: DayLog, fix: Fix) => changed.set(log.date, { ...(changed.get(log.date) ?? log), ...fix });
-
-  if (is) {
-    if (after?.period === false && day.period === undefined && starts(date)) {
-      set(day, { period: false });
-      set(after, { period: undefined });
-    }
-  } else if (old) {
+  if (old && !is) {
+    const moved: Partial<Record<Answer, boolean>> = {};
+    const after = was ? nextOf(rest, date) : undefined;
     if (after && after.period === undefined) {
-      if (old.period ? !starts(after.date) : old.period === false || (denied(logs, date) && starts(after.date))) {
-        set(after, { period: !!old.period, instead: old.instead });
-        if (day && old.period !== undefined) set(day, { period: undefined, instead: undefined });
-      }
+      const dry = old.period === undefined && denied(logs, date) && startsOn(rest, after.date);
+      moved.period = old.period === false || (!!old.period && !startsOn([...rest, { ...old, period: undefined }], date));
+      if (dry) now.set(after.date, given(after, 'period', { period: false }, after.date, date));
+      if (moved.period) now.set(after.date, given(after, 'period', old, after.date, originOf(old, 'period', date)));
     }
-    const own = old.counts !== undefined && periods(logs).find((p) => within(date, p));
-    const start = own && periods(now.map((l) => changed.get(l.date) ?? l)).find((p) => within(p.start, own));
-    const heir = start && rest.find((l) => l.date === start.start);
-    if (heir && start.said === undefined) {
-      set(heir, { counts: old.counts });
-      if (day) set(day, { counts: undefined });
+    const own = was && old.counts !== undefined && periods(logs).find((p) => within(date, p));
+    const start = own && periods(all()).find((p) => within(p.start, own));
+    if (start && start.said === undefined) {
+      moved.counts = true;
+      now.set(start.start, given(now.get(start.start)!, 'counts', old, start.start, originOf(old, 'counts', date)));
+    }
+    for (const key of ANSWERS) {
+      const day = now.get(date);
+      if (!day || old[key] === undefined || (isBleeding(day) && !moved[key])) continue;
+      now.set(date, { ...without(day, key), off: given(day.off ?? {}, key, old, date, originOf(old, key, date)) });
     }
   }
-  return [...changed.values()];
+
+  const day = now.get(date);
+  if (day && !was && (is || (day.off?.period && isBleeding(day)))) {
+    for (const key of ANSWERS) {
+      const off = day.off?.[key];
+      const origin = originOf(day.off ?? {}, key, date);
+      if (off === undefined) {
+        // Se borró y se ha vuelto a anotar: lo que pasó a otro día ya es de ese día.
+        for (const l of all()) if (l.from?.[key] === date) now.set(l.date, given(l, key, l, l.date, l.date));
+        continue;
+      }
+      if (day[key] !== undefined || heldBefore(now, key, origin, date)) continue;
+      // Un sangrado que entretanto ya es una regla no se pierde por volver a anotar este.
+      const after = nextOf(rest, date);
+      if (key === 'period' && !off && after?.period === undefined && after && startsOn(rest, after.date)) continue;
+      recall(now, key, origin);
+      const back = given(now.get(date)!, key, day.off!, date, origin);
+      if (key === 'counts' || !all().some((l) => near(l, back))) now.set(date, back);
+    }
+    now.set(date, { ...now.get(date)!, off: undefined });
+  }
+  return changedFrom(logs, now);
+}
+
+/** Los registros que cambian al devolver un día borrado. Su respuesta vuelve con él, salvo que haya otra más nueva. */
+export function bringBack(logs: DayLog[], log: DayLog): DayLog[] {
+  const now = byDay(logs);
+  let back = log;
+  for (const key of ANSWERS) {
+    const origin = originOf(log, key, log.date);
+    if (log[key] !== undefined && heldBefore(now, key, origin, log.date)) back = without(back, key);
+    else if (log.off?.[key] === undefined) recall(now, key, origin);
+  }
+  if ([...now.values()].some((l) => near(l, back))) back = without(back, 'period');
+  return [...changedFrom(logs, now), back];
+}
+
+/** Los registros que cambian para que no queden dos reglas elegidas a menos de 10 días: vale la corregida más tarde. */
+export function settle(logs: DayLog[]): DayLog[] {
+  const now = byDay(logs);
+  const chosen = logs.filter((l) => l.period && isBleeding(l)).sort((a, b) => b.updatedAt - a.updatedAt || (a.date < b.date ? 1 : -1));
+  const kept: string[] = [];
+  for (const log of chosen) {
+    const winner = kept.map((d) => now.get(d)!).find((l) => near(l, log));
+    if (!winner) kept.push(log.date);
+    else {
+      now.set(winner.date, { ...winner, instead: [...new Set([...(winner.instead ?? []), log.date])] });
+      now.set(log.date, without(log, 'period'));
+    }
+  }
+  return changedFrom(logs, now);
 }
 
 /** ¿El sangrado seguido que llega hasta ese día empieza por un «no es una regla»? */
@@ -437,6 +538,7 @@ export interface Cycle extends Period {
   length?: number; // sin valor, el ciclo en curso
   counts: boolean; // entra en la media y en la predicción
   paused: boolean; // coincide con una pausa de las estimaciones
+  near: boolean; // a 2 días o menos hay un sangrado del que se dijo que no es una regla
 }
 
 export interface Overview {
@@ -460,10 +562,11 @@ export function overview(logs: DayLog[], pauses: Pause[], today: string): Overvi
   const paused = starts.map((s, i) => touches(pauses, s, starts[i + 1]));
   const said = found.map((p, i) => p.said ?? (paused[i] ? false : undefined));
   const missed = likelyMissed(lengths, said);
+  const denials = past.filter((l) => l.period === false && isBleeding(l));
   const rest = activePause(pauses) ? 'paused' : paused[paused.length - 1] ? 'resuming' : null;
   const pred = rest ? null : predictNext(starts, said);
   return {
-    cycles: found.map((p, i) => ({ ...p, length: lengths[i], counts: !missed[i] && said[i] !== false, paused: paused[i] })),
+    cycles: found.map((p, i) => ({ ...p, length: lengths[i], counts: !missed[i] && said[i] !== false, paused: paused[i], near: denials.some((l) => Math.abs(diffDays(l.date, p.start)) <= MIN_GAP_DAYS) })),
     lengths,
     said,
     pred,
@@ -502,8 +605,8 @@ export function cycleTags({ fixed, said, length, counts, paused }: Cycle): strin
 export const cycleOf = (date: string, { cycles }: Overview) => cycles.find((c) => date >= c.start && date < addDays(c.start, c.days));
 
 export interface Doubt {
-  kind: 'short' | 'long';
-  days: number; // lo que duró el ciclo que terminó ese día
+  kind: 'short' | 'near' | 'long';
+  days: number; // lo que duró el ciclo que terminó ese día, o 0 si no hay anterior
 }
 
 /** El ciclo que termina ese día y con qué se compara: los 6 anteriores. */
@@ -525,17 +628,21 @@ export function longBefore(date: string, view: Overview): Cycle | null {
 
 /**
  * ¿Hay algo que preguntar del inicio de ese día? Solo si deja un ciclo de menos de 21 días en quien no suele tenerlos,
- * o uno de más de 1,5 veces la mediana de los 6 anteriores. Contestar, o haber confirmado antes uno así, la calla.
+ * si a 2 días o menos hay un «no es una regla», o si el ciclo que termina dura más de 1,5 veces la mediana de los 6
+ * anteriores. Contestar, o haber confirmado antes un ciclo así, la calla.
  */
 export function doubtOn(date: string, view: Overview): Doubt | null {
+  const start = view.cycles.find((c) => c.start === date);
   const end = endingOn(date, view);
-  if (!end) return null;
+  const days = end?.last.length ?? 0;
+  const near = start?.near && !start.fixed && !start.paused && !view.rest ? ({ kind: 'near', days } as const) : null;
+  if (!end) return near;
   const { last, before, typical, next, long } = end;
-  const days = last.length!;
   if (days < 21) {
     const known = before.some((c, j) => c.length! < 21 && (before[j + 1] ?? last).fixed);
-    return next.fixed || known || (typical !== null && typical < 21) ? null : { kind: 'short', days };
+    return next.fixed || known || (typical !== null && typical < 21) ? near : { kind: 'short', days };
   }
+  if (near) return near;
   return long(days) && last.said === undefined && !before.some((c) => c.said && long(c.length!)) ? { kind: 'long', days } : null;
 }
 
@@ -543,6 +650,7 @@ export function doubtOn(date: string, view: Overview): Doubt | null {
 export function fixNote(log: DayLog | undefined, view: Overview): { text: string; action: string } | null {
   if (!log || !isBleeding(log)) return null;
   const doubt = doubtOn(log.date, view);
+  if (doubt?.kind === 'near') return { text: 'Muy cerca hay un sangrado que dijiste que no es una regla.', action: '¿Es una regla?' };
   if (doubt)
     return { text: `Han pasado ${doubt.days} días desde tu regla anterior.`, action: doubt.kind === 'short' ? '¿Es una regla?' : '¿Faltó alguna?' };
   const said = view.cycles.find((c) => c.start === log.date)?.said;

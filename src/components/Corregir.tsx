@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { correct } from '../db';
 import { refresh } from '../hooks';
-import { cycleOf, doubtOn, longBefore, MIN_CYCLE_DAYS, plural, type DayLog, type Fix, type Overview } from '../lib/cycle';
+import { cycleOf, doubtOn, isBleeding, longBefore, MIN_CYCLE_DAYS, plural, type DayLog, type Fix, type Overview } from '../lib/cycle';
 import { diffDays, shortDate } from '../lib/dates';
 import { Hoja, Opciones } from './Hoja';
 
@@ -33,6 +33,9 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
   const part = first.inside ?? (inside ? inside.start : undefined);
   const changed = log?.period !== undefined || cycle?.said !== undefined || last?.said !== undefined;
 
+  // Puede haberse quitado en otra ventana con la hoja abierta.
+  const dry = !isBleeding(log);
+
   const fix = async (...changes: [string, Fix][]) => {
     try {
       await correct(changes);
@@ -45,12 +48,17 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
 
   return (
     <Hoja title={`Sangrado del ${shortDate(date, true)}`} back={back} onClose={onClose}>
-      {first.doubt?.kind === 'short' && (
+      {dry && <p class="status" role="status">Este día ya no tiene sangrado anotado, así que no hay nada que corregir.</p>}
+      {!dry && first.doubt?.kind === 'near' && (
+        <p class="muted small">A uno o dos días hay un sangrado que dijiste que no es una regla. ¿Este sí lo es? Tú lo sabes mejor.</p>
+      )}
+      {!dry && first.doubt?.kind === 'short' && (
         <p class="muted small">Empezó {first.doubt.days} días después de tu regla anterior. Puede ser otra regla o un sangrado suelto: tú lo sabes mejor.</p>
       )}
       {last && (
         <Opciones
           legend={`El ciclo anterior duró ${last.length ?? first.long!.length} días. ¿Faltó anotar alguna regla?`}
+          disabled={dry}
           value={last.counts}
           onPick={(counts) => fix([last.start, { counts }])}
           options={[
@@ -61,6 +69,7 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
       )}
       <Opciones
         legend="¿Qué es este sangrado?"
+        disabled={dry}
         value={cycle ? 'start' : inside ? 'part' : 'no'}
         onPick={(v) => fix([date, { period: v === 'part' ? undefined : v === 'start' }])}
         options={[
@@ -72,7 +81,7 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
       {first.length && (
         <Opciones
           legend={`Este ciclo duró ${plural(cycle?.length ?? first.length, 'día')}. ¿Lo cuento para la media y las fechas?`}
-          disabled={!cycle}
+          disabled={dry || !cycle}
           value={cycle?.counts}
           onPick={(counts) => fix([date, { counts }])}
           options={[{ value: true, label: 'Sí, cuéntalo' }, { value: false, label: 'No contar este ciclo' }]}
@@ -83,7 +92,7 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
         <button
           type="button"
           class="btn"
-          disabled={!changed}
+          disabled={dry || !changed}
           onClick={(e) => {
             // Se apaga al terminar: el foco sigue dentro de la hoja.
             e.currentTarget.closest('dialog')!.querySelector('h2')!.focus({ preventScroll: true });

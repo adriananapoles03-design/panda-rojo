@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { db, deleteLog, loadPauses, restoreLog, saveLog, type Deleted } from '../db';
+import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
 import { getCare, makeCopy, protect, updateCare } from '../device';
 import { arrowKeys, refresh, useAsync, useConfirm } from '../hooks';
 import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
@@ -225,7 +225,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
   const remove = async (text: string, unsaved?: Draft) => {
     if (removing.current) return;
     removing.current = true;
-    let before: Deleted | undefined;
+    let before: DayLog | undefined;
     try {
       before = await deleteLog(date);
     } catch {
@@ -235,8 +235,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
     }
     // Ya lo había borrado otra copia abierta de la app: basta con ponerse al día.
     if (!before) return refresh('logs');
-    const gone = before;
-    const { log } = gone;
+    const log = before;
     setDraftFor(date);
     setTyped(undefined);
     await refresh('logs');
@@ -244,7 +243,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
       text,
       tag: `borrado ${date}`,
       undo: async () => {
-        if (await restoreLog(gone)) return recover(unsaved ?? toDraft(log), toDraft(undefined), log);
+        if (await restoreLog(log)) return recover(unsaved ?? toDraft(log), toDraft(undefined), log);
         await refresh('logs');
         return `El ${shortDate(date)} ya tiene algo nuevo guardado y lo he dejado como está.`;
       },

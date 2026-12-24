@@ -105,16 +105,16 @@ describe('base local', () => {
 
     await deleteLog(old.date, database);
     await saveLog(newer, database);
-    expect(await restoreLog({ log: old, passed: [] }, database)).toBe(false);
+    expect(await restoreLog(old, database)).toBe(false);
     expect((await database.logs.get(old.date))?.notes).toBe('nuevo');
 
     await deleteLog(old.date, database);
     await importBackup(makeBackup([{ ...newer, notes: 'importado', updatedAt: 1 }], []), database);
-    expect(await restoreLog({ log: old, passed: [] }, database)).toBe(false);
+    expect(await restoreLog(old, database)).toBe(false);
     expect((await database.logs.get(old.date))?.notes).toBe('importado');
 
     await deleteLog(old.date, database);
-    expect(await restoreLog({ log: old, passed: [] }, database)).toBe(true);
+    expect(await restoreLog(old, database)).toBe(true);
     expect(await database.logs.get(old.date)).toEqual(old);
     await database.delete();
   });
@@ -135,7 +135,7 @@ describe('base local', () => {
     expect(saved.flow).toBeUndefined();
     expect(await raw(database)).toEqual([{ ...marked, updatedAt: saved.updatedAt }]);
     await deleteLog(unset.date, database);
-    await restoreLog({ log: unset, passed: [] }, database);
+    await restoreLog(unset, database);
     expect(await raw(database)).toEqual([marked]);
     await deleteLog(unset.date, database);
     await importBackup({ ...makeBackup([], []), logs: [unset] }, database);
@@ -214,6 +214,30 @@ describe('base local', () => {
     await correct([['2026-05-03', { period: true }]], database);
     await restoreLog(old!, database);
     expect((await database.logs.toArray()).filter((l) => l.period).map((l) => l.date)).toEqual(['2026-05-03']);
+    await database.delete();
+  });
+
+  it('deshacer no deja la respuesta repetida aunque pasara a un tercer día', async () => {
+    const database = createDb('test-carry-far');
+    for (const date of three) await saveLog({ date, flow: 'light', symptoms: [] }, database);
+    await correct([['2026-05-01', { period: false }]], database);
+    const gone = await deleteLog('2026-05-01', database);
+    await saveLog({ date: '2026-05-02', flow: 'none', symptoms: [] }, database);
+    expect(await denied(database)).toEqual(['2026-05-03']);
+    await restoreLog(gone!, database);
+    expect(await denied(database)).toEqual(['2026-05-01']);
+    await database.delete();
+  });
+
+  it('importar no deja dos reglas elegidas a menos de 10 días', async () => {
+    const database = createDb('test-import-near');
+    for (const date of three) await saveLog({ date, flow: 'light', symptoms: [] }, database);
+    await correct([['2026-05-03', { period: true }]], database);
+    const old = { date: '2026-04-29', flow: 'light' as const, symptoms: [], updatedAt: 1, period: true };
+    await importBackup(makeBackup([old], []), database);
+    const logs = await database.logs.toArray();
+    expect(logs.filter((l) => l.period).map((l) => l.date)).toEqual(['2026-05-03']);
+    expect(logs.find((l) => l.period)?.instead).toEqual(['2026-04-29']);
     await database.delete();
   });
 
