@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays, diffDays, toISO, parseISO } from './dates';
 import {
   adviceSeen,
+  alikeText,
   applyFix,
   carryFix,
   basisText,
@@ -20,6 +21,7 @@ import {
   lateAdvice,
   likelyMissed,
   longBefore,
+  lookAlike,
   meanLength,
   median,
   missedText,
@@ -307,6 +309,27 @@ describe('ciclos en los que quizá faltó anotar una regla', () => {
       'Un ciclo de 56 días dura mucho más que los de alrededor: quizá faltó anotar una regla. Sigue en tu historial, pero no cuenta para la media, el rango ni las estimaciones.',
     );
     expect(missedText([28, 28, 56, 28, 28, 28, 57])).toContain('Los ciclos de 56 y 57 días duran mucho más');
+  });
+});
+
+describe('ciclos que duran casi lo mismo', () => {
+  it('lo son hasta con 3 días de diferencia, si todos están dentro de lo habitual', () => {
+    expect(lookAlike([27, 28, 30])).toBe(true);
+    expect(lookAlike([28, 28])).toBe(true);
+    expect(lookAlike([27, 28, 31])).toBe(false);
+    expect(lookAlike([40, 41, 40])).toBe(false); // el gráfico dice que se salen de 21 a 35
+    expect(lookAlike([35, 36])).toBe(false);
+  });
+
+  it('dice entre cuántos días duran los últimos', () => {
+    expect(alikeText([27, 28, 29], [24, 33, 27, 28, 29])).toBe('Tus últimos 3 ciclos duran entre 27 y 29 días.');
+    expect(alikeText([28, 28], [24, 28, 28])).toBe('Tus últimos 2 ciclos duran 28 días.');
+    expect(alikeText([27, 28], [])).toBe('Tus últimos 2 ciclos duran entre 27 y 28 días.');
+  });
+
+  it('calla si ya lo dice el rango de arriba, o si hay gráfico', () => {
+    expect(alikeText([27, 28, 29], [29, 27, 28, 29])).toBeNull();
+    expect(alikeText([24, 33], [24, 33, 40])).toBeNull();
   });
 });
 

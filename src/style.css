@@ -91,6 +91,10 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .nowrap { white-space: nowrap; }
 .card { background: var(--card); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); border: 1px solid var(--line); }
 .h2 { margin: 0 0 10px; font-size: 1rem; }
+/* El enlace, de 44px, se apoya en el relleno: la tarjeta no crece. */
+.card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin: -12px 0 -8px; }
+.card__head .h2 { margin: 0; }
+.card__head .link { white-space: normal; text-align: left; }
 .muted { color: var(--muted); margin: 6px 0 0; line-height: 1.45; }
 .card.muted, .plain { margin: 0; }
 .small { font-size: 0.875rem; }

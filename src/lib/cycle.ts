@@ -389,6 +389,21 @@ export function variationText(lengths: number[]): string | null {
   return `Tus ciclos suelen variar ${days === 1 ? 'alrededor de un día' : `unos ${days} días`}.`;
 }
 
+/** Ciclos que enseña el gráfico. */
+export const CHARTED = 12;
+/** Días de diferencia que en el gráfico casi no se ven: menos de una décima parte de su alto. */
+const ALIKE_DAYS = 3;
+
+/** ¿Duran casi lo mismo y ninguno se sale de lo habitual? Entonces el gráfico no aporta: serían barras iguales. */
+export const lookAlike = (lengths: number[]) => lengths.every(isUsual) && Math.max(...lengths) - Math.min(...lengths) <= ALIKE_DAYS;
+
+/** Lo que se vería en el gráfico de los últimos ciclos cuando no hace falta, salvo que ya lo diga el rango de los que cuentan (`used`). */
+export function alikeText(recent: number[], used: number[]): string | null {
+  const [min, max] = [Math.min(...recent), Math.max(...recent)];
+  if (!lookAlike(recent) || (min === Math.min(...used) && max === Math.max(...used))) return null;
+  return `Tus últimos ${recent.length} ciclos duran ${min === max ? plural(min, 'día') : `entre ${min} y ${max} días`}.`;
+}
+
 /** Ciclos recientes que miran la predicción y la búsqueda de reglas sin anotar. */
 const RECENT = 6;
 

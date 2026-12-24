@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { correct, db, loadPauses } from '../db';
 import { refresh, useAsync } from '../hooks';
 import { avisar } from '../components/Aviso';
@@ -7,7 +7,7 @@ import { Hoja, Opciones } from '../components/Hoja';
 import { Informe } from '../components/Informe';
 import { Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
-import { counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, meanLength, missedText, overview, plural, unsureCycles, untilToday, vagueDays, variationText, waitText, type DayLog } from '../lib/cycle';
+import { alikeText, CHARTED, counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, lookAlike, meanLength, missedText, overview, plural, unsureCycles, untilToday, vagueDays, variationText, waitText, type DayLog } from '../lib/cycle';
 import { outfit } from '../lib/collection';
 import { shortDate } from '../lib/dates';
 import { sleepPainInsight } from '../lib/insights';
@@ -16,8 +16,26 @@ import { buildReport } from '../lib/report';
 import type { Symptom } from '../lib/symptoms';
 import { settled } from '../navegacion';
 
-/** Panditas a la vista antes de «Ver todos». */
+/** Panditas y filas del historial a la vista antes de «Ver todos». */
 const FEW = 10;
+const ROWS = 6;
+
+/** Despliega una lista larga. Al plegarla, el botón sube con ella: la página lo sigue. */
+function VerTodos({ total, open, onToggle }: { total: number; open: boolean; onToggle: () => void }) {
+  return (
+    <button
+      class="btn btn--ghost"
+      aria-expanded={open}
+      onClick={(e) => {
+        const button = e.currentTarget;
+        onToggle();
+        if (open) requestAnimationFrame(() => button.scrollIntoView({ block: 'center' }));
+      }}
+    >
+      {open ? 'Ver menos' : `Ver todos (${total})`}
+    </button>
+  );
+}
 
 /** `aim`: se llega desde Hoy para ver el pandito recién ganado. */
 export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
@@ -31,6 +49,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
     panditas.current?.focus({ preventScroll: true });
   }, []);
   const [everyone, setEveryone] = useState(false);
+  const [allRows, setAllRows] = useState(false);
   const [fixing, setFixing] = useState('');
   const [adding, setAdding] = useState(false);
   const [printing, setPrinting] = useState(false);
@@ -42,10 +61,13 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
     addEventListener('afterprint', () => setNotes(false), { once: true });
     window.print();
   };
-  const logs = untilToday(all, today);
-  const view = overview(all, pauses, today);
+  // Con años de datos son las cuentas más largas de la app: abrir una hoja no las repite.
+  const logs = useMemo(() => untilToday(all, today), [all, today]);
+  const view = useMemo(() => overview(all, pauses, today), [all, pauses, today]);
+  const report = useMemo(() => buildReport(all, view, today, months), [view, months]);
+  const pattern = useMemo(() => sleepPainInsight(logs), [logs]);
   const { lengths, said } = view;
-  const rows = view.cycles.map((c) => ({ ...c, unnoted: hasUnnoted(logs, c.start), vague: vagueDays(logs, c), tags: cycleTags(c), doubt: ['short', 'near'].includes(doubtOn(c.start, view)?.kind ?? '') })).reverse();
+  const rows = view.cycles.slice(allRows ? 0 : -ROWS).map((c) => ({ ...c, unnoted: hasUnnoted(logs, c.start), vague: vagueDays(logs, c), tags: cycleTags(c), doubt: ['short', 'near'].includes(doubtOn(c.start, view)?.kind ?? '') })).reverse();
   const dropped = logs.filter((l) => l.period === false && isBleeding(l));
   // Un ciclo con una regla sin anotar, o que se pidió no contar, se ve, pero no mueve las cuentas.
   const used = counted(lengths, said);
@@ -53,13 +75,13 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const variation = average === null ? null : variationText(used);
   const missed = missedText(lengths, said, view.rest === 'paused');
   const apart = view.cycles.filter((c, i) => c.length && said[i] === false).length;
-  const recent = lengths.slice(-12);
+  const recent = lengths.slice(-CHARTED);
+  // Una sola frase: lo que duran los últimos dice más que lo que varían todos.
+  const alike = alikeText(recent, used);
   const maxLen = Math.max(35, ...recent);
   // El lienzo mide siempre lo mismo: con pocos ciclos, las barras van en el centro.
   const slot = 300 / Math.max(recent.length, 4);
   const barW = Math.min(28, slot * 0.6);
-
-  const addPast = <button class="btn btn--ghost" onClick={() => setAdding(true)}>Añadir una regla pasada</button>;
 
   const unsure = unsureCycles(view).map((c) => c.start);
   const one = unsure.length === 1;
@@ -77,8 +99,6 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
       {one ? 'Contar este ciclo' : 'Contar estos ciclos'}
     </button>
   );
-
-  const pattern = sleepPainInsight(logs);
 
   return (
     <section class="screen has-report">
@@ -100,7 +120,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
               ? 'Ya tienes una regla anotada. Cuando empiece la siguiente, aquí verás tu ciclo, su duración y tu primer pandito.'
               : 'Anota tus reglas en Hoy. Al completar un ciclo, aquí verás su duración, tu historial y tu primer pandito.'}
           </p>
-          {!rows.length && addPast}
+          {!rows.length && <button class="btn btn--ghost" onClick={() => setAdding(true)}>Añadir una regla pasada</button>}
         </div>
       )}
 
@@ -125,65 +145,40 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
                 <span>rango (días)</span>
               </div>
             </div>
-            {variation && <p class="muted small">{variation}</p>}
+            {(alike ?? variation) && <p class="muted small">{alike ?? variation}</p>}
             {missed && <p class="muted small">{missed}</p>}
             {unsure.length > 0 && confirm}
             {apart > 0 && <p class="muted small">{apart === 1 ? 'Un ciclo queda' : `${apart} ciclos quedan`} fuera de estas cuentas. Lo ves en el historial.</p>}
           </div>
 
-          <div class="card">
-            <h2 class="h2">Duración de los últimos ciclos</h2>
-            <svg class="bars" viewBox={`${(slot * recent.length - 300) / 2} 0 300 140`} role="img"
-              aria-label={`Duración de ${recent.length} ciclos`}>
-              {recent.map((len, i) => {
-                const h = (len / maxLen) * 110;
-                return (
-                  <g key={i}>
-                    <rect class={`bar ${isUsual(len) ? '' : 'bar--off'}`} x={(i + 0.5) * slot - barW / 2} y={118 - h} width={barW} height={h} rx="4" />
-                    <text x={(i + 0.5) * slot} y="136" text-anchor="middle">{len}</text>
-                  </g>
-                );
-              })}
-            </svg>
-            {!recent.every(isUsual) && <p class="muted small">Las barras punteadas se salen de 21 a 35 días, lo habitual en adultas.</p>}
-          </div>
-
-          <div class="card">
-            <h2 class="h2">Colección de panditas</h2>
-            <p class="muted small">Cada ciclo completo suma un pandito, y cada seis estrena conjunto.</p>
-            <div ref={panditas} class="collection" tabIndex={-1}>
-              {lengths.map((_, i) => {
-                const n = lengths.length - i;
-                const { mood, wears, milestone } = outfit(n);
-                return (
-                  (everyone || i < FEW) && (
-                    <span key={n} class={milestone ? 'is-milestone' : ''}>
-                      <Pandito mood={mood} size={58} accessory={wears} label={`Pandito del ciclo ${n}${milestone ? ', especial' : ''}`} />
-                    </span>
-                  )
-                );
-              })}
+          {!lookAlike(recent) && (
+            <div class="card">
+              <h2 class="h2">Duración de los últimos ciclos</h2>
+              <svg class="bars" viewBox={`${(slot * recent.length - 300) / 2} 0 300 140`} role="img"
+                aria-label={`Duración de ${recent.length} ciclos`}>
+                {recent.map((len, i) => {
+                  const h = (len / maxLen) * 110;
+                  return (
+                    <g key={i}>
+                      <rect class={`bar ${isUsual(len) ? '' : 'bar--off'}`} x={(i + 0.5) * slot - barW / 2} y={118 - h} width={barW} height={h} rx="4" />
+                      <text x={(i + 0.5) * slot} y="136" text-anchor="middle">{len}</text>
+                    </g>
+                  );
+                })}
+              </svg>
+              {!recent.every(isUsual) && <p class="muted small">Las barras punteadas se salen de 21 a 35 días, lo habitual en adultas.</p>}
             </div>
-            {lengths.length > FEW && (
-              <button class="btn btn--ghost" aria-expanded={everyone} onClick={() => setEveryone(!everyone)}>
-                {everyone ? 'Ver menos' : `Ver todos (${lengths.length})`}
-              </button>
-            )}
-          </div>
+          )}
         </>
-      )}
-
-      {pattern && (
-        <div class="card">
-          <h2 class="h2">Patrones</h2>
-          <p class="plain">{pattern}</p>
-          <p class="muted small">Que coincidan no significa que una cosa cause la otra.</p>
-        </div>
       )}
 
       {rows.length > 0 && (
         <div class="card">
-          <h2 class="h2">Historial</h2>
+          {/* Arriba, para que siga a mano con el historial desplegado. */}
+          <header class="card__head">
+            <h2 id="historial" class="h2" tabIndex={-1}>Historial</h2>
+            <button class="link" onClick={() => setAdding(true)}>Añadir una regla pasada</button>
+          </header>
           <p class="muted small">Toca una fecha si hay algo que corregir.</p>
           <table class="table table--fix">
             <thead>
@@ -207,7 +202,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
           {rows.some((r) => r.unnoted) && (
             <p class="muted small">* Entre medias hay algún día con el sangrado sin anotar, que no es lo mismo que «Ninguno».</p>
           )}
-          {addPast}
+          {view.cycles.length > ROWS && <VerTodos total={view.cycles.length} open={allRows} onToggle={() => setAllRows(!allRows)} />}
         </div>
       )}
 
@@ -226,8 +221,37 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
         </div>
       )}
 
+      {lengths.length > 1 && (
+        <div class="card">
+          <h2 class="h2">Colección de panditas</h2>
+          <p class="muted small">Cada ciclo completo suma un pandito, y cada seis estrena conjunto.</p>
+          <div ref={panditas} class="collection" tabIndex={-1}>
+            {lengths.map((_, i) => {
+              const n = lengths.length - i;
+              const { mood, wears, milestone } = outfit(n);
+              return (
+                (everyone || i < FEW) && (
+                  <span key={n} class={milestone ? 'is-milestone' : ''}>
+                    <Pandito mood={mood} size={58} accessory={wears} label={`Pandito del ciclo ${n}${milestone ? ', especial' : ''}`} />
+                  </span>
+                )
+              );
+            })}
+          </div>
+          {lengths.length > FEW && <VerTodos total={lengths.length} open={everyone} onToggle={() => setEveryone(!everyone)} />}
+        </div>
+      )}
+
+      {pattern && (
+        <div class="card">
+          <h2 class="h2">Patrones</h2>
+          <p class="plain">{pattern}</p>
+          <p class="muted small">Que coincidan no significa que una cosa cause la otra.</p>
+        </div>
+      )}
+
       {adding && <ReglaPasada logs={all} view={view} pauses={pauses} today={today} onClose={() => setAdding(false)} />}
-      {fixing && <Corregir key={fixing} date={fixing} logs={all} view={view} onClose={() => setFixing('')} />}
+      {fixing && <Corregir key={fixing} date={fixing} logs={all} view={view} back="#historial" onClose={() => setFixing('')} />}
       {printing && (
         <Hoja title="Informe para la consulta" held={notes} onClose={() => { setPrinting(false); if (sent.current) settled(print); else setNotes(false); }}>
           <p class="muted small">Fechas, sangrado, dolor, síntomas y medicación, tal como los anotaste. Sin colección ni patrones.</p>
@@ -247,7 +271,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
           </form>
         </Hoja>
       )}
-      <Informe report={buildReport(all, view, today, months)} symptoms={symptoms} notes={notes} paused={view.rest === 'paused'} />
+      <Informe report={report} symptoms={symptoms} notes={notes} paused={view.rest === 'paused'} />
     </section>
   );
 }
