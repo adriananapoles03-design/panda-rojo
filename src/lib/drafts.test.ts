@@ -1,8 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import type { DayLog } from './cycle';
-import { draftToLog, keepDraft, mergeDraft, parseDrafts, pendingDrafts, rebase, sameDraft, stringifyDrafts, toDraft, withDraft } from './drafts';
+import { draftToLog, hasOther, keepDraft, mergeDraft, parseDrafts, pendingDrafts, rebase, sameDraft, stringifyDrafts, toDraft, withDraft } from './drafts';
 
 const log = (date: string, extra: Partial<DayLog> = {}): DayLog => ({ date, flow: 'none', symptoms: [], updatedAt: 0, ...extra });
+
+describe('hasOther', () => {
+  const only = (extra: Partial<DayLog>) => hasOther(log('2026-12-22', { flow: undefined, ...extra }));
+
+  it('marca los síntomas, haya o no sangrado', () => {
+    const symptoms = [{ id: 's-1', severity: 1 as const }];
+    expect(only({ symptoms })).toBe(true);
+    expect(only({ symptoms, flow: 'none' })).toBe(true);
+    expect(only({ symptoms, flow: 'heavy' })).toBe(true);
+  });
+
+  it('marca lo anotado sin decir nada del sangrado, también un 0', () => {
+    for (const extra of [{ pain: 0 }, { energy: 1 }, { mood: 3 }, { sleepHours: 0 }, { notes: 'Con té' }, { medication: ['ibuprofeno'] }]) expect(only(extra)).toBe(true);
+  });
+
+  it('con el sangrado anotado ya se ve ese día', () => {
+    expect(only({ flow: 'none', pain: 5 })).toBe(false);
+    expect(only({ flow: 'light', notes: 'Con té' })).toBe(false);
+  });
+
+  it('un registro sin ningún dato no tiene nada que marcar', () => {
+    for (const extra of [{}, { notes: '  ' }, { notes: '', medication: [] }, { medication: [' '] }]) expect(only(extra)).toBe(false);
+    expect(hasOther(undefined)).toBe(false);
+  });
+});
 
 describe('borradores', () => {
   it('sobreviven a guardarlos y leerlos', () => {

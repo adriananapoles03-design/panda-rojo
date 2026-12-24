@@ -333,7 +333,7 @@ textarea { resize: vertical; }
 .cell--pred { border: 1.5px dashed var(--rust); }
 .cell--today { font-weight: 800; outline: 2px solid; outline-offset: -2px; }
 /* Marcas del día: cada una con su forma y su sitio, para distinguirlas sin el color. */
-/* Síntomas: tres puntos, como en sus píldoras. */
+/* Algo anotado: tres puntos. */
 .cell__dots { position: absolute; bottom: 6px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: currentColor; color: var(--rust); box-shadow: -6px 0, 6px 0; }
 [class*='flow--'] .cell__dots { color: inherit; }
 /* «Ninguno»: un punto tenue (3,4:1 o más con la celda) en la esquina del sangrado. Sin anotar, la esquina queda vacía. */
