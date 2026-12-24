@@ -7,7 +7,7 @@ import { Hoja, Opciones } from '../components/Hoja';
 import { Informe } from '../components/Informe';
 import { Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
-import { alikeText, CHARTED, counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, lookAlike, meanLength, missedText, overview, plural, unsureCycles, untilToday, vagueDays, variationText, waitText, type DayLog } from '../lib/cycle';
+import { alikeText, apartText, CHARTED, counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, lookAlike, meanLength, missedText, overview, plural, unsureCycles, untilToday, vagueDays, variationText, waitText, type DayLog } from '../lib/cycle';
 import { outfit } from '../lib/collection';
 import { shortDate } from '../lib/dates';
 import { sleepPainInsight } from '../lib/insights';
@@ -20,8 +20,11 @@ import { settled } from '../navegacion';
 const FEW = 10;
 const ROWS = 6;
 
-/** Despliega una lista larga. Al plegarla, el botón sube con ella: la página lo sigue. */
-function VerTodos({ total, open, onToggle }: { total: number; open: boolean; onToggle: () => void }) {
+/**
+ * Despliega una lista larga. Al plegarla, el botón sube con ella: la página lo sigue. Al desplegarla con teclado o lector, el
+ * foco pasa a lo primero que no se veía (`next`): si no, habría que volver atrás desde el final.
+ */
+function VerTodos({ total, open, next, onToggle }: { total: number; open: boolean; next: string; onToggle: () => void }) {
   return (
     <button
       class="btn btn--ghost"
@@ -29,7 +32,11 @@ function VerTodos({ total, open, onToggle }: { total: number; open: boolean; onT
       onClick={(e) => {
         const button = e.currentTarget;
         onToggle();
-        if (open) requestAnimationFrame(() => button.scrollIntoView({ block: 'center' }));
+        const byKey = !e.detail;
+        requestAnimationFrame(() => {
+          if (open) button.scrollIntoView({ block: 'center' });
+          else if (byKey) document.querySelector<HTMLElement>(next)?.focus();
+        });
       }}
     >
       {open ? 'Ver menos' : `Ver todos (${total})`}
@@ -74,10 +81,10 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const average = meanLength(lengths, said);
   const variation = average === null ? null : variationText(used);
   const missed = missedText(lengths, said, view.rest === 'paused');
-  const apart = view.cycles.filter((c, i) => c.length && said[i] === false).length;
+  const apart = apartText(view, ROWS);
   const recent = lengths.slice(-CHARTED);
   // Una sola frase: lo que duran los últimos dice más que lo que varían todos.
-  const alike = alikeText(recent, used);
+  const alike = alikeText(lengths, said);
   const maxLen = Math.max(35, ...recent);
   // El lienzo mide siempre lo mismo: con pocos ciclos, las barras van en el centro.
   const slot = 300 / Math.max(recent.length, 4);
@@ -130,7 +137,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
           <h2 class="h2">{one ? '¿Falta una regla en medio?' : `Tu primer ciclo duró ${plural(lengths[0], 'día')}`}</h2>
           <p class="muted">{one ? missed : 'Y con él llegó tu primer pandito. Cada ciclo completo suma otro.'}</p>
           {one && confirm}
-          {apart > 0 && <p class="muted small">Este ciclo no cuenta para las estimaciones. Lo ves en el historial.</p>}
+          {apart && <p class="muted small">Este ciclo no cuenta para las estimaciones. Lo ves en el historial.</p>}
         </div>
       )}
 
@@ -148,7 +155,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
             {(alike ?? variation) && <p class="muted small">{alike ?? variation}</p>}
             {missed && <p class="muted small">{missed}</p>}
             {unsure.length > 0 && confirm}
-            {apart > 0 && <p class="muted small">{apart === 1 ? 'Un ciclo queda' : `${apart} ciclos quedan`} fuera de estas cuentas. Lo ves en el historial.</p>}
+            {apart && <p class="muted small">{apart}</p>}
           </div>
 
           {!lookAlike(recent) && (
@@ -202,7 +209,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
           {rows.some((r) => r.unnoted) && (
             <p class="muted small">* Entre medias hay algún día con el sangrado sin anotar, que no es lo mismo que «Ninguno».</p>
           )}
-          {view.cycles.length > ROWS && <VerTodos total={view.cycles.length} open={allRows} onToggle={() => setAllRows(!allRows)} />}
+          {view.cycles.length > ROWS && <VerTodos total={view.cycles.length} open={allRows} next={`.table--fix tbody tr:nth-child(${ROWS + 1}) .link`} onToggle={() => setAllRows(!allRows)} />}
         </div>
       )}
 
@@ -231,14 +238,14 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
               const { mood, wears, milestone } = outfit(n);
               return (
                 (everyone || i < FEW) && (
-                  <span key={n} class={milestone ? 'is-milestone' : ''}>
+                  <span key={n} class={milestone ? 'is-milestone' : ''} tabIndex={i === FEW ? -1 : undefined}>
                     <Pandito mood={mood} size={58} accessory={wears} label={`Pandito del ciclo ${n}${milestone ? ', especial' : ''}`} />
                   </span>
                 )
               );
             })}
           </div>
-          {lengths.length > FEW && <VerTodos total={lengths.length} open={everyone} onToggle={() => setEveryone(!everyone)} />}
+          {lengths.length > FEW && <VerTodos total={lengths.length} open={everyone} next={`.collection > :nth-child(${FEW + 1})`} onToggle={() => setEveryone(!everyone)} />}
         </div>
       )}
 

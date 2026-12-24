@@ -3,6 +3,7 @@ import { addDays, diffDays, toISO, parseISO } from './dates';
 import {
   adviceSeen,
   alikeText,
+  apartText,
   applyFix,
   carryFix,
   basisText,
@@ -43,6 +44,7 @@ import {
   settle,
   waitText,
   type DayLog,
+  type Overview,
 } from './cycle';
 
 /** Genera registros de sangrado de `days` días desde `start`. */
@@ -321,15 +323,46 @@ describe('ciclos que duran casi lo mismo', () => {
     expect(lookAlike([35, 36])).toBe(false);
   });
 
+  const last = [27, 28, 29, 28, 27, 28, 29, 28, 28, 27, 28, 28];
+
   it('dice entre cuántos días duran los últimos', () => {
-    expect(alikeText([27, 28, 29], [24, 33, 27, 28, 29])).toBe('Tus últimos 3 ciclos duran entre 27 y 29 días.');
-    expect(alikeText([28, 28], [24, 28, 28])).toBe('Tus últimos 2 ciclos duran 28 días.');
-    expect(alikeText([27, 28], [])).toBe('Tus últimos 2 ciclos duran entre 27 y 28 días.');
+    expect(alikeText([24, 33, ...last])).toBe('Tus últimos 12 ciclos duran entre 27 y 29 días.');
+    expect(alikeText([24, ...last.map(() => 28)])).toBe('Tus últimos 12 ciclos duran 28 días.');
   });
 
   it('calla si ya lo dice el rango de arriba, o si hay gráfico', () => {
-    expect(alikeText([27, 28, 29], [29, 27, 28, 29])).toBeNull();
-    expect(alikeText([24, 33], [24, 33, 40])).toBeNull();
+    expect(alikeText(last)).toBeNull();
+    expect(alikeText([28, ...last])).toBeNull();
+    expect(alikeText([24, 33, 28])).toBeNull();
+  });
+
+  it('calla si alguno de los últimos no cuenta: no son los de arriba', () => {
+    const lengths = [24, 33, ...last];
+    expect(alikeText(lengths, lengths.map((_, i) => (i === 5 ? false : undefined)))).toBeNull();
+    expect(alikeText(lengths, lengths.map((_, i) => (i === 0 ? false : undefined)))).toBe('Tus últimos 12 ciclos duran entre 27 y 29 días.');
+  });
+});
+
+describe('apartText', () => {
+  const view = (n: number, ...out: number[]) => ({
+    cycles: Array.from({ length: n }, (_, i) => ({ length: i < n - 1 ? 28 : undefined })),
+    said: Array.from({ length: n }, (_, i) => (out.includes(i) ? false : undefined)),
+  }) as unknown as Overview;
+
+  it('dice cuántos quedan fuera y dónde se ven, en singular y en plural', () => {
+    expect(apartText(view(6, 0), 6)).toBe('Un ciclo queda fuera de estas cuentas. Lo ves en el historial.');
+    expect(apartText(view(6, 0, 3), 6)).toBe('2 ciclos quedan fuera de estas cuentas. Los ves en el historial.');
+  });
+
+  it('si alguno no está entre las filas que se ven, nombra «Ver todos»', () => {
+    expect(apartText(view(7, 0), 6)).toBe('Un ciclo queda fuera de estas cuentas. Lo ves en el historial, con «Ver todos».');
+    expect(apartText(view(9, 1, 8 - 1), 6)).toBe('2 ciclos quedan fuera de estas cuentas. Los ves en el historial, con «Ver todos».');
+    expect(apartText(view(7, 1), 6)).toBe('Un ciclo queda fuera de estas cuentas. Lo ves en el historial.');
+  });
+
+  it('calla si todos cuentan, y con el ciclo en curso, que aún no ha terminado', () => {
+    expect(apartText(view(7), 6)).toBeNull();
+    expect(apartText(view(7, 6), 6)).toBeNull();
   });
 });
 

@@ -397,10 +397,12 @@ const ALIKE_DAYS = 3;
 /** ¿Duran casi lo mismo y ninguno se sale de lo habitual? Entonces el gráfico no aporta: serían barras iguales. */
 export const lookAlike = (lengths: number[]) => lengths.every(isUsual) && Math.max(...lengths) - Math.min(...lengths) <= ALIKE_DAYS;
 
-/** Lo que se vería en el gráfico de los últimos ciclos cuando no hace falta, salvo que ya lo diga el rango de los que cuentan (`used`). */
-export function alikeText(recent: number[], used: number[]): string | null {
+/** Lo que se vería en el gráfico cuando no hace falta. Calla si ya lo dice el rango de arriba, o si alguno de los últimos no cuenta en él. */
+export function alikeText(lengths: number[], said: Said = []): string | null {
+  const recent = lengths.slice(-CHARTED);
+  const used = counted(lengths, said);
   const [min, max] = [Math.min(...recent), Math.max(...recent)];
-  if (!lookAlike(recent) || (min === Math.min(...used) && max === Math.max(...used))) return null;
+  if (!lookAlike(recent) || !usable(lengths, said).slice(-CHARTED).every(Boolean) || (min === Math.min(...used) && max === Math.max(...used))) return null;
   return `Tus últimos ${recent.length} ciclos duran ${min === max ? plural(min, 'día') : `entre ${min} y ${max} días`}.`;
 }
 
@@ -695,6 +697,14 @@ export function overview(logs: DayLog[], pauses: Pause[], today: string): Overvi
       return { ...UNKNOWN, cycleDay: length ? diffDays(starts[i], date) + 1 : null, length, paused: true };
     },
   };
+}
+
+/** Los ciclos que se pidió no contar, o que tocan una pausa, y dónde verlos: el historial enseña los `rows` últimos. */
+export function apartText({ cycles, said }: Overview, rows: number): string | null {
+  const apart = cycles.flatMap((c, i) => (c.length && said[i] === false ? i : []));
+  if (!apart.length) return null;
+  const one = apart.length === 1;
+  return `${one ? 'Un ciclo queda' : `${apart.length} ciclos quedan`} fuera de estas cuentas. ${one ? 'Lo' : 'Los'} ves en el historial${apart[0] < cycles.length - rows ? ', con «Ver todos»' : ''}.`;
 }
 
 /** Días sin regla desde los que se aconseja consultar, sean como sean los ciclos. */
