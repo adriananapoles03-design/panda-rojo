@@ -10,9 +10,15 @@ const PHASES = [
   ['Lútea', 'El útero se prepara por si hay embarazo. Suele durar unos 12 días, aunque entre 7 y 17 también se ve.'],
 ];
 
+const NOW = [
+  ['Te pasan varias de estas a la vez', 'Dolor de vientre brusco e intenso, mucho mareo o desmayo, náuseas, mucha palidez. Puede ser un embarazo fuera del útero.'],
+  ['Te pasa cualquiera de estas', 'Confusión o te cuesta hablar; piel, labios o lengua azulados, grises, pálidos o a manchas; una erupción que no se borra al apretarla con un vaso; te cuesta respirar o respiras muy rápido; se te pela la piel en zonas grandes. Puede ser un shock tóxico: es raro, pero grave. Si llevas tampón o copa, quítatelo y dilo.'],
+];
+
 const SOON = [
+  ['Falta, sangrado raro y dolor', 'Te ha faltado una regla, tienes un sangrado raro y te duele el vientre. Puede ser un embarazo fuera del útero, aunque no tengas una prueba positiva.'],
+  ['Malestar con tampón o copa', 'Fiebre, escalofríos con dolor muscular, vómitos y diarrea, o una erupción. Quítatelo y dilo al llamar.'],
   ['Mucho sangrado y mareo', 'Sangras mucho y te mareas o se te acelera el pulso.'],
-  ['Falta, sangrado raro y dolor', 'Te ha faltado una regla, tienes un sangrado raro y te duele el vientre.'],
   ['Dolor que no cede', 'El dolor es muy fuerte y los analgésicos no ayudan.'],
 ];
 
@@ -21,7 +27,7 @@ const VISIT = [
   ['Dolor', 'Te impide hacer tu día a día, va a más o aparece al tener relaciones, orinar o ir al baño.'],
   ['Sin regla', 'Llevas 3 meses sin ella y no hay embarazo ni lactancia, o a los 15 años aún no ha llegado.'],
   ['Ciclos muy cortos o largos', 'Suelen durar menos de 21 días o más de 35 (45 en los primeros años).'],
-  ['Sangrado entre reglas o tras las relaciones', 'Suele tener causas leves, pero coméntalo.'],
+  ['Sangrado entre reglas o tras las relaciones', 'No suele ser grave, pero consúltalo siempre.'],
   ['Tras la menopausia', 'Cualquier sangrado, aunque sea poco y una sola vez.'],
 ];
 
@@ -36,6 +42,8 @@ const SOURCES: [string, string][] = [
   ['NHS: dolor de regla', NHS + 'symptoms/period-pain/'],
   ['NHS: sangrado entre reglas', NHS + 'symptoms/vaginal-bleeding-between-periods-or-after-sex/'],
   ['NHS: sangrado tras la menopausia', NHS + 'symptoms/post-menopausal-bleeding/'],
+  ['NHS: embarazo fuera del útero', NHS + 'conditions/ectopic-pregnancy/'],
+  ['NHS: shock tóxico', NHS + 'conditions/toxic-shock-syndrome/'],
   ['NHS: prueba de embarazo', NHS + 'pregnancy/trying-for-a-baby/doing-a-pregnancy-test/'],
   ['ACOG: sangrado anormal', 'https://www.acog.org/womens-health/faqs/abnormal-uterine-bleeding'],
   ['ACOG: la primera regla', 'https://www.acog.org/womens-health/faqs/your-first-period'],
@@ -85,7 +93,7 @@ export function Guia({ onClose }: { onClose: () => void }) {
 
       <h3>Ventana fértil</h3>
       <p><strong>No sirve para evitar un embarazo.</strong> Es una estimación por calendario: puedes ser fértil fuera de estos días.</p>
-      <p>Si buscas embarazo, no te limites a estos días: tener relaciones cada 2 o 3 días durante todo el ciclo ayuda más.</p>
+      <p>Si buscas embarazo y tus reglas son irregulares, puede ayudar tener relaciones cada 2 o 3 días durante todo el ciclo.</p>
 
       <h3>Si la regla se retrasa</h3>
       <p>Solo te lo digo cuando ya pasó todo el margen. Es frecuente que varíe. {TEST_ADVICE}</p>
@@ -93,9 +101,12 @@ export function Guia({ onClose }: { onClose: () => void }) {
       <h3 ref={visit} tabIndex={-1}>Cuándo consultar</h3>
       <p>Esto no es un diagnóstico. Si algo te preocupa, consultar siempre es buena idea.</p>
       <div class="guia__soon">
-        <h4>Cuanto antes, si…</h4>
-        <Facts items={SOON} />
+        <h4>Llama al 112 o ve a urgencias si…</h4>
+        <p>El 112 vale en España y en toda la Unión Europea. En otro país, llama a su número de emergencias.</p>
+        <Facts items={NOW} />
       </div>
+      <h4>Que te atiendan cuanto antes si…</h4>
+      <Facts items={SOON} />
       <h4>Pide cita si…</h4>
       <Facts items={VISIT} />
 
