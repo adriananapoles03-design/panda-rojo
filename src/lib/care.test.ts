@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collected, copied, copyAge, imported, met, oldestSave, parseCare, postponed, recounted, remindCopy, shouldAsk, shown } from './care';
+import { collected, copied, copyAge, imported, met, offerCopy, oldestSave, parseCare, postponed, recounted, remindCopy, shouldAsk, shown } from './care';
 
 const TODAY = '2026-12-24';
 const at = (iso: string) => new Date(`${iso}T12:00`).getTime();
@@ -106,5 +106,14 @@ describe('cuidado de los datos', () => {
   it('el primer guardado es el del registro más antiguo por hora, no por fecha', () => {
     expect(oldestSave([{ updatedAt: at('2026-12-02') }, { updatedAt: at('2026-12-01') }])).toBe('2026-12-01');
     expect(oldestSave([])).toBeNull();
+  });
+
+  it('la franja la ofrece al guardar una sola vez: no si hoy ya se vio, ahí o en la tarjeta', () => {
+    const logs = saved('2026-10-01');
+    expect(offerCopy({}, logs, TODAY)).toBe(true);
+    expect(offerCopy(shown({}, TODAY), logs, TODAY)).toBe(false);
+    expect(remindCopy(shown({}, TODAY), logs, TODAY)).toBe(true); // la tarjeta sigue
+    expect(offerCopy(postponed({}, TODAY), logs, TODAY)).toBe(false);
+    expect(offerCopy({ last: TODAY }, logs, TODAY)).toBe(false);
   });
 });

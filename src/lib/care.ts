@@ -58,6 +58,9 @@ export function remindCopy({ last, seen, quiet }: Care, logs: { updatedAt: numbe
   return seen === today || !quiet || today >= quiet;
 }
 
+/** En la franja, tras guardar: solo si hoy no se ha visto ya, ahí o en la tarjeta del final. */
+export const offerCopy = (care: Care, logs: { updatedAt: number }[], today: string): boolean => care.seen !== today && remindCopy(care, logs, today);
+
 export const shown = (care: Care, today: string): Care =>
   care.seen === today ? care : { ...care, seen: today, quiet: addDays(today, SEEN_DAYS) };
 

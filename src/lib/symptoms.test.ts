@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addByName, DEFAULT_SYMPTOMS, mergeSymptoms, restoreList, symptomsFor, type Symptom } from './symptoms';
+import { addByName, DEFAULT_SYMPTOMS, isDefaultList, knowsTaps, mergeSymptoms, restoreList, symptomsFor, type Symptom } from './symptoms';
 
 const own: Symptom = { id: 'c-1', name: 'Migraña', order: 8 };
 const list = [...DEFAULT_SYMPTOMS, own];
@@ -91,5 +91,21 @@ describe('mergeSymptoms', () => {
 
   it('una copia sin síntomas deja la lista como estaba', () => {
     expect(mergeSymptoms(list, [])).toEqual(list);
+  });
+});
+
+describe('lo que ya no hace falta ofrecer ni explicar', () => {
+  it('restaurar solo tiene sentido si la lista a la vista cambió', () => {
+    expect(isDefaultList(DEFAULT_SYMPTOMS)).toBe(true);
+    expect(isDefaultList(restoreList(list))).toBe(true); // el propio queda oculto
+    expect(isDefaultList(list)).toBe(false);
+    expect(isDefaultList(DEFAULT_SYMPTOMS.map((s, i) => (i ? s : { ...s, hidden: true })))).toBe(false);
+  });
+
+  it('quien ya marcó algo moderado o intenso en 3 días conoce los toques', () => {
+    const day = (severity: 1 | 2 | 3) => ({ symptoms: [{ id: 's-1', severity }] });
+    expect(knowsTaps([])).toBe(false);
+    expect(knowsTaps([day(1), day(1), day(1), day(2), day(3)])).toBe(false);
+    expect(knowsTaps([day(2), day(3), day(2)])).toBe(true);
   });
 });

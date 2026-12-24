@@ -18,6 +18,20 @@ export const toggleMedication = (text: string, name: string) =>
     : [...splitMedication(text), name]
   ).join(', ');
 
+/** Lo anotado, repartido entre las píldoras que lo ofrecen y el campo, que solo enseña el resto tal como se escribió. */
+export interface Typed {
+  kept: string[];
+  text: string;
+}
+
+export function splitTyped(text: string, usual: string[]): Typed {
+  const offered = (name: string) => usual.some((m) => nameKey(m) === nameKey(name));
+  const kept = splitMedication(text).filter(offered);
+  return { kept, text: kept.length ? text.split(',').filter((m) => !offered(m)).join(',').trimStart() : text };
+}
+
+export const joinTyped = ({ kept, text }: Typed) => [...kept, text].filter(Boolean).join(', ');
+
 /** Todas las anotadas, una vez cada una, con los días que se tomó y el nombre como se escribió la última vez. */
 export function countMedications(logs: DayLog[]): { name: string; days: number; last: string }[] {
   const found = new Map<string, { name: string; days: number; last: string }>();

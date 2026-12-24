@@ -11,6 +11,7 @@ import {
   cycleTags,
   dayTitle,
   doubtOn,
+  dueUntil,
   fixNote,
   hasUnnoted,
   MAX_CYCLE_DAY,
@@ -1080,5 +1081,18 @@ describe('ahora no estimar', () => {
       const d = addDays('2026-01-01', i);
       expect(view.day(d)).toEqual(phaseOn(d, logs, starts, pred));
     }
+  });
+});
+
+describe('dueUntil', () => {
+  const pred = predictNext(['2026-10-01', '2026-10-29', '2026-11-26'])!;
+
+  it('solo dentro de las fechas esperadas, con el primer y el último día incluidos', () => {
+    const until = dueUntil(pred, pred.from);
+    expect(until).toMatch(/^hasta el \d+ /);
+    expect(dueUntil(pred, pred.to)).toBe(until);
+    expect(dueUntil(pred, addDays(pred.from, -1))).toBeNull();
+    expect(dueUntil(pred, addDays(pred.to, 1))).toBeNull();
+    expect(dueUntil(null, pred.from)).toBeNull();
   });
 });

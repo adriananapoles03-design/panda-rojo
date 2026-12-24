@@ -1,6 +1,6 @@
 // Lógica del ciclo. Funciones puras: sin DOM, sin base de datos, fáciles de probar.
 // Cada regla, su porqué y su referencia están en docs/rigor.md: si cambias un cálculo, actualízalo.
-import { addDays, diffDays } from './dates';
+import { addDays, diffDays, shortDate } from './dates';
 import { activePause, touches, type Pause } from './pause';
 
 export type Flow = 'none' | 'spotting' | 'light' | 'medium' | 'heavy';
@@ -454,6 +454,10 @@ export function basisText({ cyclesUsed, recent, skipped }: Prediction): string {
   if (cyclesUsed < recent) return `Según ${cyclesUsed} de tus últimos ${recent} ciclos`;
   return recent === 1 ? 'Según tu último ciclo' : `Según tus últimos ${recent} ciclos`;
 }
+
+/** Ya dentro de las fechas esperadas, hasta cuándo puede llegar; si no, nada. */
+export const dueUntil = (pred: Prediction | null, today: string) =>
+  pred && today >= pred.from && today <= pred.to ? `hasta el ${shortDate(pred.to)}` : null;
 
 /** Una prueba negativa muy pronto no es definitiva: por eso no se promete que sea fiable ya. */
 export const TEST_ADVICE =
