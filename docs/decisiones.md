@@ -87,3 +87,11 @@ La evaluación siguiente da 32/40, sin fallos graves y con uno importante: en pl
 La quinta evaluación da 32/40, sin fallos graves ni importantes. Se cumple la decisión 2: después de este PR se para. Lo siguiente que más enseñará es verla usar en su móvil.
 
 71. **Un último PR con lo que quedaba, sin otra vuelta de evaluación.** Las notas se han estabilizado (31, 32, 32): seguir sin que la use una persona sería cambiar por cambiar.
+72. **Un sangrado que llega muy pronto se pregunta antes de contar.** Con 1 o 2 días anotados, el titular es «¿Es una regla?» y fechas, ciclos, medias, colección e informe siguen como antes de él. Al tercer día de sangrado, al contestar o desde el día 8 sin contestar, todo va como siempre. Nada de lo guardado cambia.
+73. **Mientras se pregunta, ese sangrado no es una fila del historial.** Va en una línea encima, con la misma pregunta, y el informe lo menciona aparte: no es una regla ni un sangrado fuera de ella. En la hoja no sale nada elegido, porque la app no lo sabe.
+74. **«Regla, sin detallar» no se pregunta en el titular:** ya la anotó ella como regla. La duda sigue bajo el sangrado, como hasta ahora.
+75. **El titular es el día del ciclo siempre que se sabe, también en plena regla y sin previsión.** Una sola norma en vez de dos: la fase va debajo. Matiza la 53: la fecha esperada sigue siendo lo más grande, y con retraso o una pregunta mandan ellos.
+76. **«Según tus últimos N ciclos» es el camino a la explicación.** «¿Cómo lo calculo?» queda solo cuando esa frase no está: retraso, margen muy amplio, días pasados o sin previsión.
+77. **El pandito de la franja está quieto.** Solo cambia de expresión: algo que se mueve sin parar junto a Guardar distrae.
+78. **Una nota siempre marca su día.** Corrige la 68: con «Ninguno» también, porque si no no hay forma de encontrarla. Dolor, ánimo y sueño siguen sin marca si el sangrado está anotado.
+79. **El ciclo que no cuenta va tenue y con el número tachado.** La opacidad sola no bastaba, y las rayas ya dicen otra cosa: fuera de 21 a 35 días.
