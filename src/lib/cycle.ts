@@ -26,6 +26,7 @@ export interface DayLog {
   atLeast?: boolean; // inicio de una regla de la que no se sabe cuánto duró: al menos, lo anotado
   counts?: boolean; // corregido a mano, en el inicio: si el ciclo entra o no en las cuentas
   gap?: boolean; // con `counts: false`: no cuenta por si falta una regla en medio. Al añadirla, deja de valer
+  whole?: { next: string } & Pick<DayLog, 'counts' | 'gap' | 'from'>; // lo que se dijo del ciclo hasta la regla de `next`, antes de que otra lo partiera
   instead?: string[]; // al elegir esta regla dejaron de valer las elegidas estos días; vuelven si se restablece
   from?: { period?: string; counts?: string }; // el día en que se contestó, si la respuesta pasó de otro
   off?: Pick<DayLog, 'period' | 'counts' | 'gap' | 'instead' | 'from'>; // lo que valía aquí antes de quitar el sangrado, por si vuelve
@@ -157,16 +158,26 @@ const changedFrom = (logs: DayLog[], days: Days) => {
 
 /**
  * Lo que cambia, sin que un ciclo que se parte deje al trozo lo que se dijo del entero: si se confirmó, era otro más
- * largo; si no contaba por si faltaba una regla, ya está. Un «no contar» por otra razón, o sin decir cuál, se queda.
+ * largo; si no contaba por si faltaba una regla, ya está. Se guarda aparte (`whole`) y vuelve si el ciclo se une otra
+ * vez, salvo que se haya contestado algo más nuevo. Un «no contar» por otra razón, o sin decir cuál, se queda.
  */
 function settled(logs: DayLog[], days: Days): DayLog[] {
   const found = periods(logs);
-  if (!found.some((p) => p.said !== undefined)) return changedFrom(logs, days);
   const starts = periodStarts([...days.values()]);
   for (const [i, p] of found.entries()) {
     const next = found[i + 1]?.start;
     if (p.said === undefined || !next || ![p.start, next].every((s) => starts.includes(s)) || !starts.some((s) => s > p.start && s < next)) continue;
-    for (const l of days.values()) if ((l.counts || l.gap) && within(l.date, p)) days.set(l.date, without(l, 'counts'));
+    for (const l of days.values()) {
+      if (!(l.counts || (l.counts === false && l.gap)) || !within(l.date, p)) continue;
+      const origin = originOf(l, 'counts', l.date);
+      recall(days, 'counts', origin);
+      days.set(l.date, { ...without(l, 'counts'), whole: { next, ...given<Pick<DayLog, 'counts' | 'gap' | 'from'>>({}, 'counts', l, l.date, origin) } });
+    }
+  }
+  const now = periods([...days.values()]);
+  for (const [i, p] of now.entries()) {
+    const l = p.said === undefined && [...days.values()].find((d) => d.whole && d.whole.next === now[i + 1]?.start && within(d.date, p));
+    if (l) days.set(l.date, given({ ...l, whole: undefined }, 'counts', l.whole!, l.date, originOf(l.whole!, 'counts', l.date)));
   }
   return changedFrom(logs, days);
 }
@@ -202,6 +213,7 @@ export function applyFix(logs: DayLog[], date: string, change: Fix): DayLog[] {
     }
   }
   if ('counts' in change && own) {
+    for (const l of all()) if (l.whole && within(l.date, own)) now.set(l.date, { ...l, whole: undefined });
     for (const { date: d, counts } of logs) {
       if (d === date || counts === undefined) continue;
       // Si el inicio se movió, lo que se dijo del ciclo quedó en otro día: de la misma regla, o del inicio al que sustituyó.
@@ -230,7 +242,7 @@ export function carryFix(logs: DayLog[], date: string, next?: DayLog): DayLog[] 
   const was = !!old && inPeriods(old);
   now.delete(date);
   const rest = all();
-  if (next) now.set(date, { ...next, period: old?.period, counts: old?.counts, gap: old?.gap, instead: old?.instead, from: old?.from, off: old?.off, atLeast: next.atLeast ?? old?.atLeast });
+  if (next) now.set(date, { ...next, period: old?.period, counts: old?.counts, gap: old?.gap, instead: old?.instead, from: old?.from, off: old?.off, whole: old?.whole, atLeast: next.atLeast ?? old?.atLeast });
   const is = all().some((l) => l.date === date && inPeriods(l));
 
   if (old && !is) {
@@ -288,7 +300,8 @@ export function bringBack(logs: DayLog[], log: DayLog): DayLog[] {
     else if (log.off?.[key] === undefined) recall(now, key, origin);
   }
   if ([...now.values()].some((l) => near(l, back))) back = without(back, 'period');
-  return [...changedFrom(logs, now), back];
+  now.set(back.date, back);
+  return settled(logs, now);
 }
 
 /** Los registros que cambian para que no queden dos reglas elegidas a menos de 10 días: vale la corregida más tarde. */
