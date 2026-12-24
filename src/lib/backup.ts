@@ -70,7 +70,6 @@ function validLog(x: unknown): x is DayLog {
     optionalBoolean(l.atLeast) &&
     validFix(l) &&
     (l.off === undefined || (!!l.off && typeof l.off === 'object' && validFix(l.off))) &&
-    (l.whole === undefined || (!!l.whole && typeof l.whole === 'object' && isISODate(l.whole.next) && validFix(l.whole))) &&
     typeof l.updatedAt === 'number'
   );
 }

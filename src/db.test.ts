@@ -357,6 +357,20 @@ describe('añadir una regla pasada', () => {
     await database.delete();
   });
 
+  it('borrar la única regla de en medio y deshacer deja igual lo que se dijo del ciclo anterior', async () => {
+    for (const said of [{ counts: true }, { counts: false, gap: true }]) {
+      const database = createDb(`test-undo-${said.counts}`);
+      for (const date of ['2026-01-05', '2026-03-06', '2026-04-03']) await saveLog({ date, flow: 'medium', symptoms: [] }, database);
+      await correct([['2026-01-05', said]], database);
+      const seen = async () => ({ logs: (await database.logs.toArray()).map(({ updatedAt, ...l }) => l), cycles: overview(await database.logs.toArray(), [], TODAY).cycles });
+      const before = await seen();
+      expect(before.cycles[0]).toMatchObject({ length: 60, said: said.counts });
+      expect(await restoreLog((await deleteLog('2026-03-06', database))!, database)).toBe(true);
+      expect(await seen()).toEqual(before);
+      await database.delete();
+    }
+  });
+
   it('si entretanto otra ventana anotó algo que choca, no guarda nada', async () => {
     const database = createDb('test-past-clash');
     await saveLog({ date: '2026-05-08', flow: 'light', symptoms: [] }, database);

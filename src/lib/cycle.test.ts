@@ -1363,52 +1363,6 @@ describe('ciclo confirmado que se parte', () => {
       expect(applyFix(gap, starts[0], change).find((l) => l.date === starts[0])?.gap).toBeUndefined();
   });
 
-  it('si el ciclo se vuelve a unir, la respuesta vuelve con él', () => {
-    const other = '2026-05-20';
-    const plain = starts.flatMap((s) => bleed(s, 3));
-    const whole = (all: DayLog[]) => all.find((l) => l.date === starts[0]);
-    const fixed = (all: DayLog[], date: string, change: Parameters<typeof applyFix>[2]) => {
-      const changed = applyFix(all, date, change);
-      return all.map((l) => changed.find((c) => c.date === l.date) ?? l);
-    };
-    for (const said of [{ counts: true }, { counts: false, gap: true }]) {
-      const before = fixed(plain, starts[0], said);
-      const split = put(before, other, bleed(other, 1)[0]);
-      expect(see(split)[0]).toEqual([starts[0], undefined]);
-      // Al borrar ese día, al anotar otra cosa y al decir que no era una regla.
-      for (const joined of [
-        put(split, other).filter((l) => l.date !== other),
-        put(split, other, bleed(other, 1, 'none')[0]),
-        put(split, other, bleed(other, 1, 'spotting')[0]),
-        fixed(split, other, { period: false }),
-      ]) {
-        expect(see(joined)).toEqual([[starts[0], said.counts], [starts[1], undefined]]);
-        expect(whole(joined)).toMatchObject(said);
-        expect(whole(joined)?.whole).toBeUndefined();
-      }
-      // Devolver el día borrado lo parte otra vez.
-      const gone = put(split, other).filter((l) => l.date !== other);
-      const back = bringBack(gone, split.find((l) => l.date === other)!);
-      expect(see([...gone.filter((l) => !back.some((b) => b.date === l.date)), ...back])[0]).toEqual([starts[0], undefined]);
-      // Volver a guardar el inicio no la pierde ni la adelanta.
-      const saved = put(split, starts[0], { ...bleed(starts[0], 1)[0], pain: 3 });
-      expect(see(saved)[0]).toEqual([starts[0], undefined]);
-      expect(see(put(saved, other, bleed(other, 1, 'none')[0]))[0]).toEqual([starts[0], said.counts]);
-    }
-  });
-
-  it('esa respuesta no vuelve a un ciclo distinto ni pisa otra más nueva', () => {
-    const other = '2026-05-20';
-    const split = put(logs, other, bleed(other, 1)[0]);
-    const later = split.filter((l) => l.date < '2026-08-01').concat(bleed('2026-08-20', 3));
-    expect(see(put(later, other, bleed(other, 1, 'none')[0]))[0]).toEqual([starts[0], undefined]);
-    for (const counts of [false, undefined]) {
-      const changed = applyFix(split, starts[0], { counts });
-      const said = split.map((l) => changed.find((c) => c.date === l.date) ?? l);
-      expect(see(put(said, other, bleed(other, 1, 'none')[0]))[0]).toEqual([starts[0], counts]);
-    }
-  });
-
   it('esa marca va con la respuesta: pasa al nuevo inicio, se guarda apagada y vuelve', () => {
     const gap = starts.flatMap((s) => bleed(s, 3)).map((l) => (l.date === starts[0] ? { ...l, counts: false, gap: true } : l));
     const moved = put(gap, starts[0], bleed(starts[0], 1, 'none')[0]);

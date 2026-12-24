@@ -83,7 +83,7 @@ describe('sangrado sin anotar en la copia', () => {
 });
 
 describe('correcciones y pausas en la copia', () => {
-  const fixed = { ...log, period: true, counts: true, instead: ['2026-01-04'], from: { counts: '2026-01-04' }, off: { period: false, counts: false, gap: true }, whole: { next: '2026-03-01', counts: true } };
+  const fixed = { ...log, period: true, counts: true, instead: ['2026-01-04'], from: { counts: '2026-01-04' }, off: { period: false, counts: false, gap: true } };
   const pauses = [{ from: '2026-01-01', to: '2026-02-01', reason: 'embarazo' as const }];
 
   it('van y vuelven', () => {
@@ -113,7 +113,7 @@ describe('correcciones y pausas en la copia', () => {
 
   it('rechaza una corrección o una pausa que no se entiende', () => {
     const copy = { app: 'Panda Rojo', version: 1, logs: [log], symptoms: [] };
-    for (const bad of [{ logs: [{ ...log, period: 'no' }] }, { logs: [{ ...log, counts: 1 }] }, { logs: [{ ...log, gap: 1 }] }, { logs: [{ ...log, instead: ['ayer'] }] }, { logs: [{ ...log, instead: 'x' }] }, { logs: [{ ...log, from: { period: 'x' } }] }, { logs: [{ ...log, off: { period: 1 } }] }, { logs: [{ ...log, off: 3 }] }, { logs: [{ ...log, whole: 3 }] }, { logs: [{ ...log, whole: { counts: true } }] }, { pauses: {} }, { pauses: [{ from: 'ayer' }] }, { pauses: [{ from: '2026-01-01', reason: 'x' }] }, { pauses: [{ from: '2026-01-01' }, { from: '2026-02-01' }] }]) {
+    for (const bad of [{ logs: [{ ...log, period: 'no' }] }, { logs: [{ ...log, counts: 1 }] }, { logs: [{ ...log, gap: 1 }] }, { logs: [{ ...log, instead: ['ayer'] }] }, { logs: [{ ...log, instead: 'x' }] }, { logs: [{ ...log, from: { period: 'x' } }] }, { logs: [{ ...log, off: { period: 1 } }] }, { logs: [{ ...log, off: 3 }] }, { pauses: {} }, { pauses: [{ from: 'ayer' }] }, { pauses: [{ from: '2026-01-01', reason: 'x' }] }, { pauses: [{ from: '2026-01-01' }, { from: '2026-02-01' }] }]) {
       expect(() => parseBackup(JSON.stringify({ ...copy, ...bad }))).toThrow(DAMAGED);
     }
   });
