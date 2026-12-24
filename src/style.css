@@ -472,6 +472,7 @@ dialog .btn { flex: 1; }
 .bars { display: block; width: 100%; height: auto; }
 .bars .bar { fill: var(--rust); }
 .bars .bar--off { fill: var(--soft); stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.bars .bar--out { opacity: 0.45; }
 .bars text { fill: var(--muted); font-size: min(0.75rem, 16px); } /* más grande, los números se pisan */
 .table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .table th, .table td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); }

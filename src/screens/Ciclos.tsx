@@ -91,6 +91,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const missed = missedText(lengths, said, view.rest === 'paused');
   const apart = apartText(view, ROWS);
   const recent = lengths.slice(-CHARTED);
+  const outside = view.cycles.slice(0, lengths.length).slice(-CHARTED).map((c) => !c.counts);
   // Una sola frase: lo que duran los últimos dice más que lo que varían todos.
   const alike = alikeText(lengths, said);
   const maxLen = Math.max(35, ...recent);
@@ -175,13 +176,14 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
                   const h = (len / maxLen) * 110;
                   return (
                     <g key={i}>
-                      <rect class={`bar ${isUsual(len) ? '' : 'bar--off'}`} x={(i + 0.5) * slot - barW / 2} y={118 - h} width={barW} height={h} rx="4" />
-                      <text x={(i + 0.5) * slot} y="136" text-anchor="middle">{len}</text>
+                      <rect class={`bar ${isUsual(len) ? '' : 'bar--off'} ${outside[i] ? 'bar--out' : ''}`} x={(i + 0.5) * slot - barW / 2} y={118 - h} width={barW} height={h} rx="4" />
+                      <text x={(i + 0.5) * slot} y="136" text-anchor="middle" text-decoration={outside[i] ? 'line-through' : undefined}>{len}</text>
                     </g>
                   );
                 })}
               </svg>
               {!recent.every(isUsual) && <p class="muted small">Las barras punteadas se salen de 21 a 35 días, lo habitual en adultas.</p>}
+              {outside.includes(true) && <p class="muted small">Las tenues, con el número tachado, no cuentan para la media ni las fechas.</p>}
             </div>
           )}
         </>
