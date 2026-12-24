@@ -267,6 +267,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
     }
     // Si algo cambia mientras se guarda, ese cambio sigue pendiente.
     const settle = (log?: DayLog) => setDraftFor(date, keepDraft(drafts.get(date), draft, log));
+    const held = !!bar.current?.contains(document.activeElement);
     const known = Math.max(getCare().pandas ?? 0, count);
     let after = view;
     saving.push(date);
@@ -287,8 +288,8 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
     setError('');
     protect();
     if (drafts.has(date)) return setDone(undefined);
-    // Guardar desaparece: el foco se queda en la barra.
-    if (bar.current?.contains(document.activeElement)) focusBar();
+    // Guardar ya ha desaparecido: si tenía el foco, sigue en la barra, salvo que ya esté en otra parte.
+    if (held && (document.activeElement === document.body || bar.current?.contains(document.activeElement))) focusBar();
     const text = savedText(info, after.day(date));
     const won = earned(after, date, known);
     setDone({ text, won });
@@ -340,7 +341,7 @@ export function Hoy({ date, today, onDate, onGuide, onPause, onCollection }: Pro
             <p class="muted">
               Próxima menstruación
               <br />
-              <strong class="nowrap">{shortDate(pred.from)} – {shortDate(pred.to)}</strong>
+              <strong><span class="nowrap">{shortDate(pred.from)} –</span> <span class="nowrap">{shortDate(pred.to)}</span></strong>
               <br />
               {pred.wide ? 'Tus ciclos varían mucho; aún no puedo afinar.' : basisText(pred)}
             </p>
