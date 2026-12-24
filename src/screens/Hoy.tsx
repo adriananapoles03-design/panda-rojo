@@ -134,17 +134,34 @@ export function Hoy({ date, today, onDate }: Props) {
   /** Cuando el control tocado desaparece, el foco sigue en la franja. */
   const focusBar = () => bar.current?.focus({ preventScroll: true });
 
+  const lastCopy = getCare().last ? `Tu última copia es de ${copyAge(getCare().last, today)}` : 'Aún no tienes ninguna copia';
   const [, repaint] = useState({});
-  // Va al final: solo cuenta como visto si se llega hasta él.
+  // Va al final: solo cuenta como visto si se llega hasta él y no lo tapan la franja ni las pestañas.
   const [copyMsg, setCopyMsg] = useState('');
   const reminder = useRef<HTMLDivElement>(null);
   const remind = date === today && (!!copyMsg || remindCopy(getCare(), logs, today));
   useEffect(() => {
-    if (!remind || !reminder.current) return;
-    const seen = new IntersectionObserver(([e]) => e.isIntersecting && updateCare((care) => shown(care, today)), { threshold: 0.5 });
+    if (!remind || !reminder.current || !bar.current) return;
+    const covered = Math.ceil(innerHeight - bar.current.getBoundingClientRect().top);
+    const seen = new IntersectionObserver(([e]) => e.isIntersecting && updateCare((care) => shown(care, today)), {
+      threshold: 0.5,
+      rootMargin: `0px 0px -${covered}px`,
+    });
     seen.observe(reminder.current);
     return () => seen.disconnect();
   }, [remind, today]);
+  // Quien solo anota el sangrado no baja hasta él: también se ofrece en la franja, solo al abrir y hasta que
+  // haya algo más que decir allí. Así nunca aparece bajo un dedo que iba a otro botón.
+  const used = useRef(false);
+  used.current ||= dirty || !!notice;
+  const offer = remind && !copyMsg && !used.current;
+  useEffect(() => {
+    if (offer) updateCare((care) => shown(care, today));
+  }, [offer, today]);
+
+  /** El dedo se apoyó en un botón y, al levantarlo, hay otro en su sitio: ese toque no cuenta. */
+  const pressed = useRef<Element | null>(null);
+  const buttonOf = (e: Event) => (e.target as Element).closest('button');
 
   const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     const next = { ...(drafts.get(date) ?? draft), [key]: value };
@@ -179,7 +196,9 @@ export function Hoy({ date, today, onDate }: Props) {
     setTyped(undefined);
     setStatus('idle');
     setError('');
-    avisar({ text: 'Cambios descartados.', tag: `cambios ${date}`, undo: () => recover(draft, toDraft(current), current) });
+    // Lo borrado importa más que lo anotado después: su aviso sigue, con el tiempo a cero.
+    if (notice?.undo && notice.tag === `borrado ${date}`) return avisar({ ...notice });
+    avisar({ text: `Cambios del ${shortDate(date)} descartados.`, tag: `cambios ${date}`, undo: () => recover(draft, toDraft(current), current) });
   };
 
   /** Borra el día. Deshacer devuelve el registro exacto, los cambios sin guardar que tuviera y lo anotado después. */
@@ -476,7 +495,7 @@ export function Hoy({ date, today, onDate }: Props) {
             <div ref={reminder} class="card remind">
               <p role="status">
                 {copyMsg ||
-                  `${getCare().last ? `Tu última copia es de ${copyAge(getCare().last, today)}` : 'Aún no tienes ninguna copia'}. El archivo lleva datos de salud sin cifrar.`}
+                  `${lastCopy}. El archivo lleva datos de salud sin cifrar.`}
               </p>
               {!copyMsg && (
                 <div class="remind__row">
@@ -496,18 +515,36 @@ export function Hoy({ date, today, onDate }: Props) {
             </button>
           )}
 
-          <div ref={bar} class="savebar" tabIndex={-1}>
+          <div
+            ref={bar}
+            class="savebar"
+            tabIndex={-1}
+            onPointerDownCapture={(e) => (pressed.current = buttonOf(e))}
+            onClickCapture={(e) => e.detail > 0 && buttonOf(e) !== pressed.current && e.stopPropagation()}
+          >
             {error && <p class="savebar__error" role="alert">{error}</p>}
             <div class="savebar__row">
-              <Aviso inline busy={dirty} />
+              <Aviso day={date} busy={dirty} />
               {dirty && (
                 <>
-                  <button class="btn" onClick={discard}>Descartar</button>
-                  <button class="btn btn--primary" onClick={save}>Guardar</button>
+                  <button key="discard" class="btn" onClick={discard}>Descartar</button>
+                  <button key="save" class="btn btn--primary" onClick={save}>Guardar</button>
+                </>
+              )}
+              {offer && (
+                <>
+                  <button
+                    key="copy"
+                    class="btn btn--ghost savebar__copy"
+                    onClick={async () => { const said = await makeCopy(); if (said) { avisar({ text: said }); focusBar(); } }}
+                  >
+                    Hacer copia
+                  </button>
+                  <span class="savebar__note">{lastCopy}.</span>
                 </>
               )}
             </div>
-            {!dirty && !notice && (
+            {!dirty && !notice && !offer && (
               status === 'saved' ? (
                 <div class="savebar__done" role="status">
                   <Pandito mood="happy" size={38} label="" />

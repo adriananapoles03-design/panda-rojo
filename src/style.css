@@ -184,11 +184,15 @@ textarea { resize: vertical; }
  * Barra de guardado: siempre en el mismo sitio, pegada a las pestañas. Como su hueco está reservado,
  * al aparecer los botones nada se mueve ni queda tapado lo que se está tocando. Por eso su letra tiene tope.
  */
-.savebar { position: sticky; z-index: 1; bottom: var(--bar); display: grid; align-content: center; min-height: var(--strip); margin: 0 -14px -48px; padding: 3px 14px; background: var(--bg); border-top: 1px solid var(--line); font-size: min(1rem, 5vw); }
+.savebar { position: sticky; z-index: 1; bottom: var(--bar); display: grid; align-content: center; min-height: var(--strip); margin: 0 -14px -48px; padding: 3px 14px; background: var(--bg); border-top: 1px solid var(--line); font-size: min(1rem, 4.7vw); }
 .savebar:focus-visible { outline-offset: -2px; }
-.savebar__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.savebar__row > .btn { flex: 1; padding: 0 6px; animation: rise 0.28s var(--spring); }
-.savebar__row > .btn--primary { flex-grow: 2; }
+/* Tres huecos fijos: lo que deshace o informa, Descartar y Guardar. Nada pasa nunca al sitio de otro botón. */
+.savebar__row { display: grid; grid-template-columns: repeat(3, 1fr); align-items: center; gap: 0 8px; }
+.savebar__row .btn { min-width: 0; padding: 0 2px; white-space: nowrap; }
+.savebar__row > .btn:not(.savebar__copy) { animation: rise 0.28s var(--spring); }
+.savebar__copy { font-size: 0.8125em; }
+.savebar__note { font-size: 0.8125em; line-height: 1.35; color: var(--muted); }
+.savebar__copy + .savebar__note { grid-column: 2 / -1; }
 .savebar__idle { margin: 0; text-align: center; font-size: 0.875em; color: var(--muted); }
 .savebar__done { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-weight: 600; }
 .savebar__done .pandito { animation: hop 0.5s var(--spring); }
@@ -199,11 +203,11 @@ textarea { resize: vertical; }
 .aviso { position: fixed; z-index: 2; left: 14px; right: 14px; bottom: calc(var(--bar) + 12px); max-width: 492px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; padding: 1px 4px 1px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); box-shadow: 0 6px 20px rgb(59 31 23 / 0.22); font-size: 0.875rem; animation: rise 0.28s var(--spring); }
 .aviso.is-empty { opacity: 0; pointer-events: none; }
 .aviso__text { flex: 1 1 8rem; min-width: 0; padding: 3px 0; line-height: 1.35; overflow-wrap: anywhere; hyphens: auto; }
-.aviso .btn { min-width: 44px; padding: 0 12px; }
+.aviso:not(.aviso--inline) .btn { min-width: 44px; padding: 0 12px; }
 .aviso--inline { display: contents; font-size: inherit; }
-.aviso--inline .aviso__text { font-size: 0.875em; flex-basis: 0; }
-.aviso.is-busy .aviso__text { flex-basis: 100%; }
-.aviso.is-busy .aviso__undo { padding: 0 2px; }
+.aviso--inline .aviso__text { grid-column: 1 / -1; font-size: 0.875em; }
+.aviso--inline.has-undo .aviso__text { grid-area: 1 / 2 / auto / -1; }
+.aviso--inline .aviso__undo { grid-area: 1 / 1; }
 
 /* Recordatorio de copia: una tarjeta más, sin alarma. */
 .card.remind { padding: 12px 16px; }

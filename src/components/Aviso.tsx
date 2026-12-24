@@ -17,7 +17,9 @@ const LASTS = 8000;
 const LASTS_HELD = 30_000;
 
 let current: Notice | undefined;
-let since = 0;
+let shownAt = 0;
+let since = 0; // desde cuándo corre el tiempo
+let paused = false; // en Hoy, con cambios sin guardar
 let timer: number | undefined;
 let fresh = false; // aún no ha recibido el foco
 const views = new Set<() => void>();
@@ -38,9 +40,12 @@ function focusOn(el?: HTMLElement | null) {
 
 function expire() {
   const button = undoButton();
-  const held = !!button && document.activeElement === button;
-  if (held && !byHand && Date.now() - since < LASTS_HELD) return void (timer = window.setTimeout(expire, 1000));
-  close(held);
+  const focused = !!button && document.activeElement === button;
+  const now = performance.now();
+  if (current?.undo && paused) since = now; // nada cambia en la franja con cambios sin guardar
+  const lasts = !current?.undo ? LASTS / 2 : focused && !byHand ? LASTS_HELD : LASTS;
+  if (now - since < lasts) timer = window.setTimeout(expire, 500);
+  else close(focused);
 }
 
 function close(refocus: boolean) {
@@ -51,10 +56,10 @@ function close(refocus: boolean) {
 
 export function avisar(notice?: Notice) {
   current = notice;
-  since = Date.now();
+  shownAt = since = performance.now();
   fresh = !!notice?.undo;
   clearTimeout(timer);
-  if (notice) timer = window.setTimeout(expire, notice.undo ? LASTS : LASTS / 2);
+  if (notice) timer = window.setTimeout(expire, 500);
   views.forEach((paint) => paint());
 }
 
@@ -74,9 +79,18 @@ export function useAviso(): Notice | undefined {
   return current;
 }
 
-/** `inline`, en la franja. `busy`, si allí también están Descartar y Guardar: solo queda sitio para «Deshacer». */
-export function Aviso({ inline, busy }: { inline?: boolean; busy?: boolean }) {
-  const notice = useAviso();
+/**
+ * `day`, en la franja de Hoy. `busy`, si allí también están Descartar y Guardar: solo queda sitio para «Deshacer»,
+ * que entonces no caduca. Como no cabe decir qué deshace, el de otra cosa espera a que se guarde o se descarte.
+ */
+export function Aviso({ day, busy }: { day?: string; busy?: boolean }) {
+  const inline = !!day;
+  const latest = useAviso();
+  const notice = busy && latest?.undo && !latest.tag?.endsWith(day!) ? undefined : latest;
+  useEffect(() => {
+    paused = !!busy;
+    return () => void (paused = false);
+  }, [busy]);
   useEffect(() => {
     if (!fresh) return;
     fresh = false;
@@ -86,7 +100,7 @@ export function Aviso({ inline, busy }: { inline?: boolean; busy?: boolean }) {
 
   const undo = async () => {
     // El segundo toque de un doble toque en Guardar o Borrar no deshace lo que acaba de pasar.
-    if (!notice?.undo || Date.now() - since < 400) return;
+    if (!notice?.undo || performance.now() - shownAt < 400) return;
     try {
       const said = await notice.undo();
       avisar(said ? { text: said } : undefined);
@@ -97,11 +111,13 @@ export function Aviso({ inline, busy }: { inline?: boolean; busy?: boolean }) {
   };
 
   return (
-    <div class={`aviso ${inline ? 'aviso--inline' : ''} ${busy ? 'is-busy' : ''} ${notice ? '' : 'is-empty'}`}>
+    <div class={`aviso ${inline ? 'aviso--inline' : ''} ${notice?.undo ? 'has-undo' : ''} ${notice ? '' : 'is-empty'}`}>
       {/* Siempre presente: así los lectores anuncian lo que llegue. */}
       <div role="status" class={notice && !(busy && notice.undo) ? 'aviso__text' : 'sr'}>{notice?.text}</div>
+      {busy && !notice?.undo && <span class="savebar__note">Sin guardar</span>}
+      {/* Al apoyar el dedo el tiempo vuelve a empezar: no caduca antes de levantarlo. */}
       {notice?.undo && (
-        <button class="btn btn--ghost aviso__undo" aria-label={busy ? `Deshacer. ${notice.text}` : undefined} onClick={undo}>Deshacer</button>
+        <button class="btn btn--ghost aviso__undo" aria-label={busy ? `Deshacer. ${notice.text}` : undefined} onPointerDown={() => (since = performance.now())} onClick={undo}>Deshacer</button>
       )}
       {notice && !inline && <button class="btn btn--ghost aviso__close" aria-label="Cerrar aviso" onClick={() => close(true)}>×</button>}
     </div>
