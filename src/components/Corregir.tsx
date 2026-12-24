@@ -1,0 +1,95 @@
+// Corregir una regla o un ciclo. Se abre igual desde el día y desde el historial, y se aplica al tocar.
+import { useState } from 'preact/hooks';
+import { correct } from '../db';
+import { refresh } from '../hooks';
+import { cycleOf, doubtOn, MIN_CYCLE_DAYS, plural, type DayLog, type Fix, type Overview } from '../lib/cycle';
+import { diffDays, shortDate } from '../lib/dates';
+import { Hoja, Opciones } from './Hoja';
+
+interface Props {
+  date: string;
+  logs: DayLog[];
+  view: Overview;
+  back?: string;
+  onClose: () => void;
+}
+
+export function Corregir({ date, logs, view, back, onClose }: Props) {
+  const [error, setError] = useState('');
+  const log = logs.find((l) => l.date === date);
+  const cycle = view.cycles.find((c) => c.start === date);
+  const inside = !cycle && cycleOf(date, view);
+  const before = [...view.cycles].reverse().find((c) => c.start < date);
+
+  // Lo que se ofrece se decide al abrir: así nada se mueve bajo el dedo al contestar.
+  const [first] = useState(() => ({
+    doubt: doubtOn(date, view),
+    inside: inside ? inside.start : undefined,
+    replaces: !cycle && before && diffDays(before.start, date) < MIN_CYCLE_DAYS ? before.start : undefined,
+    length: cycle?.length,
+    last: before,
+  }));
+  const last = first.doubt?.kind === 'long' ? view.cycles.find((c) => c.start === first.last?.start) : undefined;
+  const part = first.inside ?? (inside ? inside.start : undefined);
+  const changed = log?.period !== undefined || cycle?.said !== undefined || last?.said !== undefined;
+
+  const fix = async (...changes: [string, Fix][]) => {
+    try {
+      for (const [day, change] of changes) await correct(day, change);
+      setError('');
+    } catch {
+      setError('No se pudo corregir. Todo sigue como estaba: prueba otra vez.');
+    }
+    await refresh('logs').catch(() => undefined);
+  };
+
+  return (
+    <Hoja title={`Sangrado del ${shortDate(date, true)}`} back={back} onClose={onClose}>
+      {first.doubt?.kind === 'short' && (
+        <p class="muted small">Empezó {first.doubt.days} días después de tu regla anterior. Puede ser otra regla o un sangrado suelto: tú lo sabes mejor.</p>
+      )}
+      {last && (
+        <Opciones
+          legend={`El ciclo anterior duró ${last.length ?? first.doubt!.days} días. ¿Faltó anotar alguna regla?`}
+          value={last.counts}
+          onPick={(counts) => fix([last.start, { counts }])}
+          options={[
+            { value: false, label: 'Puede que sí: no cuentes ese ciclo', hint: 'Si recuerdas cuándo fue, anótala desde el calendario.' },
+            { value: true, label: 'No, duró eso: cuéntalo' },
+          ]}
+        />
+      )}
+      <Opciones
+        legend="¿Qué es este sangrado?"
+        value={cycle ? 'start' : inside ? 'part' : 'no'}
+        onPick={(v) => fix([date, { period: v === 'part' ? undefined : v === 'start' }])}
+        options={[
+          ...(part ? [{ value: 'part', label: `Sigue la regla del ${shortDate(part)}` }] : []),
+          { value: 'start', label: part ? 'Mi regla empezó este día' : 'Es mi regla', hint: first.replaces && `La del ${shortDate(first.replaces)} dejará de contar.` },
+          { value: 'no', label: 'No es una regla', hint: 'Sigue anotado, pero no abre ciclo.' },
+        ]}
+      />
+      {first.length && (
+        <Opciones
+          legend={`Este ciclo duró ${plural(cycle?.length ?? first.length, 'día')}. ¿Lo cuento para la media y las fechas?`}
+          disabled={!cycle}
+          value={cycle?.counts}
+          onPick={(counts) => fix([date, { counts }])}
+          options={[{ value: true, label: 'Sí, cuéntalo' }, { value: false, label: 'No contar este ciclo' }]}
+        />
+      )}
+      {error && <p class="status" role="alert">{error}</p>}
+      <form method="dialog" class="tabs-inline">
+        <button
+          type="button"
+          class="btn"
+          disabled={!changed}
+          onClick={() => fix([date, { period: undefined, counts: undefined }], ...(last ? [[last.start, { counts: undefined }] as [string, Fix]] : []))}
+        >
+          Restablecer
+        </button>
+        <button class="btn btn--primary">Listo</button>
+      </form>
+    </Hoja>
+  );
+}

@@ -10,8 +10,17 @@ export function prime(key: string, value: unknown) {
 const loaders = new Map<string, () => Promise<unknown>>();
 const views = new Map<string, Set<(value: unknown) => void>>();
 
-/** Vuelve a cargar unos datos y actualiza la pantalla que los muestra, sea la que sea. */
-export async function refresh(key: string): Promise<void> {
+/** Las demás ventanas abiertas de la app: cuando una cambia unos datos, las otras los vuelven a leer. */
+const others = 'BroadcastChannel' in globalThis ? new BroadcastChannel('panda-rojo') : undefined;
+others?.addEventListener('message', (e) => void reload(e.data).catch(() => undefined));
+
+/** Vuelve a cargar unos datos tras cambiarlos y actualiza la pantalla que los muestra, sea la que sea. */
+export function refresh(key: string): Promise<void> {
+  others?.postMessage(key);
+  return reload(key);
+}
+
+async function reload(key: string): Promise<void> {
   const load = loaders.get(key);
   if (!load) return;
   const value = await load();
@@ -27,7 +36,7 @@ export function useAsync<T>(key: string, load: () => Promise<T>, initial: T): [T
     loaders.set(key, load);
     if (!views.has(key)) views.set(key, new Set());
     views.get(key)!.add(show);
-    refresh(key);
+    reload(key);
     return () => void views.get(key)!.delete(show);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -1,10 +1,11 @@
-import { db } from '../db';
+import { db, loadPauses } from '../db';
 import { useAsync } from '../hooks';
 import { drafts, FLOWS } from './Hoy';
-import { periodStarts, phaseOn, predictNext, untilToday, type DayLog } from '../lib/cycle';
+import { isBleeding, overview, waitText, type DayLog } from '../lib/cycle';
 import { parseISO, toISO } from '../lib/dates';
 import { moveMonth, type Month } from '../lib/day';
 import { pendingDrafts } from '../lib/drafts';
+import type { Pause } from '../lib/pause';
 
 interface Props {
   month: Month;
@@ -28,10 +29,10 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
   const now = parseISO(today);
   const cursor = month ?? { y: now.getFullYear(), m: now.getMonth() };
   const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
+  const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
 
-  const past = untilToday(logs, today);
-  const starts = periodStarts(past);
-  const pred = predictNext(starts);
+  const view = overview(logs, pauses, today);
+  const { pred } = view;
   // Caducada o demasiado amplia, marcarla llenaría el mes sin orientar.
   const dates = pred && !pred.wide && today <= pred.to ? pred : null;
   const unsaved = pendingDrafts(drafts, logs, today);
@@ -50,7 +51,8 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
       flow: log?.flow !== 'none' ? log?.flow : undefined,
       draft: unsaved.includes(iso),
       inPred: dates && iso >= dates.from && iso <= dates.to,
-      info: phaseOn(iso, past, starts, pred),
+      fixed: isBleeding(log) && log!.period !== undefined,
+      info: view.day(iso),
     };
   });
   type Day = NonNullable<(typeof days)[number]>;
@@ -75,7 +77,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
           ))}
           {days.map((day, i) => {
             if (!day) return <span class="cell cell--empty" key={`e${i}`} />;
-            const { iso, log, flow, draft, inPred, info } = day;
+            const { iso, log, flow, draft, inPred, fixed, info } = day;
             const classes = [
               'cell',
               flow && `flow--${flow}`,
@@ -94,6 +96,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
                 aria-label={[
                   parseISO(iso).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }),
                   flow && `sangrado ${FLOWS.find((f) => f.value === flow)?.label.toLowerCase()}${info.outside ? ', fuera de la regla' : ''}`,
+                  fixed && (log!.period ? 'corregido: aquí empieza la regla' : 'corregido: no es una regla'),
                   log && !flow && (log.flow ? 'sin sangrado' : 'sangrado sin anotar'),
                   log?.symptoms.length && 'con síntomas',
                   draft && 'cambios sin guardar',
@@ -105,6 +108,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
               >
                 {parseISO(iso).getDate()}
                 {draft && <span class="cell__draft" />}
+                {fixed && <span class="cell__fixed" />}
                 {log && !flow && <span class={log.flow ? 'cell__none' : 'cell__unset'} />}
                 {log && log.symptoms.length > 0 && <span class="cell__dot" />}
               </button>
@@ -123,12 +127,16 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
           {shows((d) => d.log?.symptoms.length) && <li><i class="sw sw--dot" /> Síntomas</li>}
           {shows((d) => d.log?.flow === 'none') && <li><i class="sw sw--mark"><b class="cell__none" /></i> Sin sangrado</li>}
           {shows((d) => d.log && !d.log.flow) && <li><i class="sw sw--mark"><b class="cell__unset" /></i> Sangrado sin anotar</li>}
+          {shows((d) => d.fixed) && <li><i class="sw sw--mark"><b class="cell__fixed" /></i> Corregido por ti</li>}
           {shows((d) => d.draft) && <li><i class="sw sw--mark"><b class="cell__draft" /></i> Cambios sin guardar</li>}
         </ul>
         {shows((d) => d.info.fertile) && (
           <p class="warn">La ventana fértil es una estimación por calendario: no sirve para evitar un embarazo.</p>
         )}
         {shows((d) => d.inPred) && <p class="muted small">Las fechas son estimaciones, no diagnósticos.</p>}
+        {view.rest && (
+          <p class="muted small">{view.rest === 'paused' ? `Sin estimaciones por ahora. ${waitText(view)}` : waitText(view)}</p>
+        )}
         {pred && !dates && (
           <p class="muted small">
             {today > pred.to

@@ -1,27 +1,30 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { db, deleteLog, restoreLog, saveLog } from '../db';
+import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
 import { getCare, makeCopy, protect, updateCare } from '../device';
 import { arrowKeys, refresh, useAsync, useConfirm } from '../hooks';
 import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
+import { Corregir } from '../components/Corregir';
 import { Carita, FEELINGS, Pandito, type Mood } from '../components/Pandito';
 import {
   basisText,
+  cycleOf,
+  fixNote,
+  isBleeding,
   lateNote,
+  overview,
   pastNote,
-  periodStarts,
   phaseName,
-  phaseOn,
-  predictNext,
-  untilToday,
+  waitText,
   type DayLog,
   type Flow,
   type SymptomEntry,
 } from '../lib/cycle';
 import { copyAge, postponed, remindCopy, shown } from '../lib/care';
-import { parseISO, todayISO } from '../lib/dates';
+import { parseISO, shortDate, todayISO } from '../lib/dates';
 import { draftToLog, keepDraft, mergeDraft, parseDrafts, pendingDrafts, sameDraft, toDraft, withDraft, type Draft } from '../lib/drafts';
 import { parseSleep, showSleep, stepSleep, toggle } from '../lib/fields';
 import { hasMedication, recentMedications, toggleMedication } from '../lib/medication';
+import type { Pause } from '../lib/pause';
 import { zeroEdge } from '../lib/slider';
 import { symptomsFor, type Symptom } from '../lib/symptoms';
 
@@ -75,18 +78,17 @@ export function moodFromEnergy(energy?: number): Mood {
   return 'calm';
 }
 
-/** Texto corto de fecha en español, por ejemplo "26 dic". */
-export const shortDate = (iso: string) =>
-  parseISO(iso).toLocaleDateString('es', { day: 'numeric', month: 'short' });
-
 interface Props {
   date: string;
   today: string;
   onDate: (d: string) => void;
+  onGuide: () => void;
+  onPause: () => void;
 }
 
-export function Hoy({ date, today, onDate }: Props) {
+export function Hoy({ date, today, onDate, onGuide, onPause }: Props) {
   const [logs, reloadLogs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
+  const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
   const [status, setStatus] = useState<'idle' | 'saved'>('idle');
   const [error, setError] = useState('');
@@ -111,13 +113,14 @@ export function Hoy({ date, today, onDate }: Props) {
     return () => clearTimeout(timer.current);
   }, [date]);
 
-  const past = untilToday(logs, today);
-  const starts = periodStarts(past);
-  const pred = predictNext(starts);
-  const info = phaseOn(date, past, starts, pred);
+  const view = overview(logs, pauses, today);
+  const { pred } = view;
+  const info = view.day(date);
   // En un día pasado la próxima menstruación no viene a cuento.
-  const note = pred && date < today ? pastNote(info) : undefined;
+  const note = date < today && (pred || info.length) ? pastNote(info) : undefined;
   const future = date > today;
+  const [fixing, setFixing] = useState(false);
+  const fix = future ? null : fixNote(current, view);
   // La estimación caducó: también al mirar un día futuro.
   const late = pred && info.late && today > pred.to;
   const painLabel = `El peor dolor ${date === today ? 'de hoy' : 'del día'}`;
@@ -285,9 +288,8 @@ export function Hoy({ date, today, onDate }: Props) {
       )}
 
       <div class="card hero">
-        <Pandito mood={mood} size={128} />
         <div class="hero__text">
-          <p class="phase">{phaseName(info.phase)}</p>
+          <p class="phase">{view.rest === 'paused' ? 'Sin estimaciones por ahora' : phaseName(info.phase)}</p>
           {info.cycleDay && <p class="muted">Día {info.cycleDay} del ciclo</p>}
           {info.outside && <p class="muted">Sangrado fuera de la regla</p>}
           {info.fertile && (
@@ -307,12 +309,13 @@ export function Hoy({ date, today, onDate }: Props) {
               {pred.wide ? 'Tus ciclos varían mucho; aún no puedo afinar.' : basisText(pred)}
             </p>
           ) : (
-            <p class="muted">
-              {starts.length
-                ? 'Primer periodo anotado. Con el siguiente podré estimar fechas.'
-                : 'Anota el sangrado de cada día. Con dos periodos podré estimar el siguiente.'}
-            </p>
+            <p class="muted">{waitText(view)}</p>
           )}
+        </div>
+        <div class="hero__side">
+          <Pandito mood={mood} size={128} />
+          <button class="link" onClick={onGuide}>¿Cómo lo calculo?</button>
+          {date === today && <button class="link" onClick={onPause}>{view.rest === 'paused' ? 'Cambiar en Ajustes' : 'Ahora no estimar'}</button>}
         </div>
         {late && (
           <p class="hero__late">
@@ -351,6 +354,12 @@ export function Hoy({ date, today, onDate }: Props) {
                 </button>
               ))}
             </div>
+            {fix && (
+              <p class="fix">
+                <span>{fix.text}</span>
+                <button class="link" onClick={() => setFixing(true)}>{fix.action}</button>
+              </p>
+            )}
           </div>
 
           <div class="card">
@@ -506,6 +515,11 @@ export function Hoy({ date, today, onDate }: Props) {
             </div>
           )}
 
+          {!future && !fix && isBleeding(current) && (
+            <button class="btn btn--ghost delete" onClick={() => setFixing(true)}>
+              {cycleOf(date, view) ? 'Corregir esta regla' : '¿Es tu regla?'}
+            </button>
+          )}
           {current && (
             <button
               class={`btn btn--ghost delete ${asking === date ? 'is-asking' : ''}`}
@@ -558,6 +572,7 @@ export function Hoy({ date, today, onDate }: Props) {
         </>
       )}
       {future && !current && <Aviso />}
+      {fixing && <Corregir key={date} date={date} logs={logs} view={view} back=".fix .link" onClose={() => setFixing(false)} />}
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { drafts, Hoy } from './screens/Hoy';
 import { Calendario } from './screens/Calendario';
 import { Ajustes } from './screens/Ajustes';
 import { Ciclos } from './screens/Ciclos';
+import { Guia } from './screens/Guia';
 import { Aviso } from './components/Aviso';
 import { useOnline } from './hooks';
 import { todayISO } from './lib/dates';
@@ -28,6 +29,10 @@ export function App() {
   // El calendario recuerda el mes al volver de un día.
   const [month, setMonth] = useState<Month>(null);
   const online = useOnline();
+  const [guide, setGuide] = useState(false);
+  const openGuide = () => setGuide(true);
+  // Se llega a Ajustes desde «Ahora no estimar»: el foco va a ese control.
+  const [aim, setAim] = useState(false);
 
   // El día puede cambiar con la app abierta o en segundo plano.
   useEffect(() => {
@@ -56,6 +61,7 @@ export function App() {
     if (field instanceof HTMLElement && field.matches(TEXT_FIELD)) field.blur();
   }, [tab, date]);
   const go = (next: Tab) => {
+    setAim(false);
     if (next === 'hoy') setDate(todayISO());
     if (next === tab) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -77,13 +83,14 @@ export function App() {
       </header>
 
       <main class="main">
-        {tab === 'hoy' && <Hoy date={date} today={today} onDate={setDate} />}
+        {tab === 'hoy' && <Hoy date={date} today={today} onDate={setDate} onGuide={openGuide} onPause={() => { go('ajustes'); setAim(true); }} />}
         {tab === 'calendario' && <Calendario month={month} onMonth={setMonth} today={today} onPick={openDay} />}
         {tab === 'ciclos' && <Ciclos today={today} />}
-        {tab === 'ajustes' && <Ajustes />}
+        {tab === 'ajustes' && <Ajustes aim={aim} onGuide={openGuide} />}
       </main>
 
       {tab !== 'hoy' && <Aviso />}
+      {guide && <Guia onClose={() => setGuide(false)} />}
 
       <nav class="tabbar" aria-label="Principal">
         {TABS.map(([key, label, icon]) => (

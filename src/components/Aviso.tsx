@@ -30,7 +30,8 @@ addEventListener('click', (e) => (byHand = e.detail > 0), true);
 
 const undoButton = () => document.querySelector<HTMLElement>('.aviso__undo');
 
-function focusOn(el?: HTMLElement | null) {
+/** Lleva el foco a un control o, si ya no está, al título de la pantalla. */
+export function focusOn(el?: HTMLElement | null) {
   if (!el) {
     el = document.querySelector('h1');
     if (el) el.tabIndex = -1;
