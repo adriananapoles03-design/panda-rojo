@@ -120,8 +120,12 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .pandito { overflow: visible; flex-shrink: 0; animation: bob 3.2s ease-in-out infinite; transform-origin: 50% 90%; }
 .pandito__tail { animation: sway 4s ease-in-out infinite; transform-origin: 122px 169px; }
 .pandito__eyes { animation: blink 5s infinite; transform-origin: 100px 94px; }
+/* Las expresiones se funden: la nueva aparece mientras la otra se va. */
+.pandito__face { opacity: 0; transition: opacity 0.25s ease-out; }
+.pandito__face.is-on { opacity: 1; }
+.pandito__face:not(.is-on) * { animation: none; }
 .pandito__spark { animation: twinkle 2.4s ease-in-out infinite; transform-origin: 187px 16px; }
-.pandito__zzz { fill: var(--muted); font: 700 16px system-ui; animation: float 3s ease-in-out infinite; }
+.pandito__zzz { fill: var(--muted); stroke: none; font: 700 16px system-ui; animation: float 3s ease-in-out infinite; }
 .pandito__zzz--2 { font-size: 12px; animation-delay: 1.2s; }
 
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
@@ -229,6 +233,10 @@ textarea { resize: vertical; }
 .savebar__idle { margin: 0; text-align: center; font-size: 0.875em; color: var(--muted); }
 .savebar__done { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-weight: 600; }
 .savebar__done .pandito { animation: hop 0.5s var(--spring); }
+/* Pandito nuevo: «Ver» va donde nunca están Descartar ni Guardar. */
+.savebar__won { grid-column: 2 / -1; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 0.8125em; line-height: 1.35; }
+.savebar__won strong { display: block; }
+.savebar__won .pandito { animation: hop 0.5s var(--spring); }
 .savebar__error { margin: 4px 0; padding: 8px 14px; border-radius: 14px; background: var(--soft); font-size: 0.875em; }
 .delete { justify-self: center; }
 
@@ -349,6 +357,7 @@ dialog .btn { flex: 1; }
 .empty { display: grid; justify-items: center; text-align: center; padding: 28px 20px; }
 .empty .h2 { margin: 16px 0 0; font-size: 1.125rem; text-wrap: balance; }
 .empty .muted { text-wrap: pretty; }
+.collection:focus, .empty:focus { outline: none; }
 
 /* Ciclos: historial, colección e informe */
 .tabs-inline { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }

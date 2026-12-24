@@ -54,7 +54,7 @@ async function fromComponent() {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
   try {
     const { Pandito, ACCESSORIES } = await server.ssrLoadModule('/src/components/Pandito.tsx');
-    const list = ['calm', 'happy', 'tired'].map((mood) => [mood, { mood }]);
+    const list = ['calm', 'happy', 'tired', 'comfort'].map((mood) => [mood, { mood }]);
     for (const accessory of ACCESSORIES) list.push([accessory, { mood: 'happy', accessory }]);
     return list.map(([name, props]) => [name, html(Pandito(props))]);
   } finally {

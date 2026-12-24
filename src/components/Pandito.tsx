@@ -1,5 +1,6 @@
 // El pandito rojo. Dibujado en SVG para que pese poco y escale sin pérdida.
-export type Mood = 'calm' | 'happy' | 'tired';
+export type Mood = 'calm' | 'happy' | 'tired' | 'comfort';
+const MOODS: Mood[] = ['calm', 'happy', 'tired', 'comfort'];
 export type Accessory = 'none' | 'flor' | 'bufanda' | 'gorro';
 
 export { ACCESSORIES } from '../lib/collection';
@@ -62,10 +63,14 @@ interface Props {
   size?: number;
   accessory?: Accessory | Accessory[];
   label?: string;
+  /** Lleva dentro todas las expresiones, para pasar de una a otra con un fundido. */
+  live?: boolean;
 }
 
-export function Pandito({ mood = 'calm', size = 180, accessory = 'none', label }: Props) {
+export function Pandito({ mood = 'calm', size = 180, accessory = 'none', label, live }: Props) {
   const wears = [accessory].flat();
+  const moods = live ? MOODS : [mood];
+  const face = (m: Mood) => `pandito__face ${m === mood ? 'is-on' : ''}`;
   return (
     <svg
       class={`pandito pandito--${mood}`}
@@ -99,40 +104,49 @@ export function Pandito({ mood = 'calm', size = 180, accessory = 'none', label }
           <path d="M117 164L134.5 161M118 169L135.5 166" stroke={CREAM} stroke-width="2" />
         </g>
       )}
+      {moods.includes('comfort') && (
+        <g class={face('comfort')}>
+          <path d="M100 172C78 160 82 143 92 143Q98 143 100 149Q102 143 108 143C118 143 122 160 100 172Z" fill="#ff9fb0" />
+          <path d="M67 134C56 146 64 160 84 159M133 134C144 146 136 160 116 159" fill="none" stroke={PAW} stroke-width="15" stroke-linecap="round" />
+        </g>
+      )}
       <Head />
 
       <g fill="none" stroke={INK} stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-        {mood === 'calm' && (
-          <>
-            <g class="pandito__eyes">
-              <Eyes />
-            </g>
-            <path d="M91 119Q95.5 124 100 119Q104.5 124 109 119" />
-          </>
-        )}
-        {mood === 'happy' && (
-          <>
-            <path d="M62 97Q72 85 82 97M118 97Q128 85 138 97" stroke-width="4" />
-            <path d="M91 119Q100 136 109 119Z" fill="#8f2a18" />
-          </>
-        )}
-        {mood === 'tired' && (
-          <>
-            <path d="M62 94Q72 103 82 94M118 94Q128 103 138 94" stroke-width="4" />
-            <path d="M95 121Q100 124 105 121" />
-          </>
-        )}
+        {moods.map((m) => (
+          <g key={m} class={face(m)}>
+            {m === 'calm' && (
+              <>
+                <g class="pandito__eyes">
+                  <Eyes />
+                </g>
+                <path d="M91 119Q95.5 124 100 119Q104.5 124 109 119" />
+              </>
+            )}
+            {m === 'happy' && (
+              <>
+                <path d="M62 97Q72 85 82 97M118 97Q128 85 138 97" stroke-width="4" />
+                <path d="M91 119Q100 136 109 119Z" fill="#8f2a18" />
+                <path class="pandito__spark" d="M187 5L190 13L198 16L190 19L187 27L184 19L176 16L184 13Z" fill={GOLD} stroke="none" />
+              </>
+            )}
+            {m === 'tired' && (
+              <>
+                <path d="M62 94Q72 103 82 94M118 94Q128 103 138 94" stroke-width="4" />
+                <path d="M95 121Q100 124 105 121" />
+                <text class="pandito__zzz" x="179" y="26">z</text>
+                <text class="pandito__zzz pandito__zzz--2" x="190" y="13">z</text>
+              </>
+            )}
+            {m === 'comfort' && (
+              <>
+                <path d="M61 93Q72 104 83 93M117 93Q128 104 139 93" stroke-width="4" />
+                <path d="M89 118Q100 128 111 118" />
+              </>
+            )}
+          </g>
+        ))}
       </g>
-
-      {mood === 'happy' && (
-        <path class="pandito__spark" d="M187 5L190 13L198 16L190 19L187 27L184 19L176 16L184 13Z" fill={GOLD} />
-      )}
-      {mood === 'tired' && (
-        <>
-          <text class="pandito__zzz" x="179" y="26">z</text>
-          <text class="pandito__zzz pandito__zzz--2" x="190" y="13">z</text>
-        </>
-      )}
 
       {wears.includes('flor') && (
         <g fill="#ff9fb0">
@@ -156,7 +170,7 @@ export function Pandito({ mood = 'calm', size = 180, accessory = 'none', label }
 }
 
 export function moodText(mood: Mood): string {
-  return mood === 'happy' ? 'contento' : mood === 'tired' ? 'cansado' : 'tranquilo';
+  return { happy: 'contento', tired: 'cansado', calm: 'tranquilo', comfort: 'a tu lado, abrazando un corazón' }[mood];
 }
 
 /** El ánimo con palabras, de 1 a 5. */

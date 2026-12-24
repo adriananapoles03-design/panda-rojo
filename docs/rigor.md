@@ -100,6 +100,7 @@ Los umbrales discrepan. Compresa empapada: cada hora según ACOG [3], cada 1 o 2
 | Dolor | 0 a 10, «el peor de hoy» | Válida para el dolor de regla [19][20]. |
 | Sangrado | 4 niveles, «Ninguno» o sin anotar, como diario | No se deducen mililitros: hasta las cartas pictóricas fallan bastante [24]. |
 | Síntomas, ánimo y energía | 1 a 3 y 1 a 5 | **Decisión nuestra.** No se suman ni se puntúan. |
+| Expresión del pandito (`src/lib/mood.ts`) | Ánimo 1 o 2, o dolor de 7 o más: consuelo. Ánimo 3, tranquilo; 4 o 5, contento. Sin ánimo, la energía. | **Decisión nuestra**, también el 7. No valora la salud: solo acompaña. |
 
 ## Comprobar con simulación
 
