@@ -19,8 +19,12 @@ describe('hasOther', () => {
   });
 
   it('con el sangrado anotado ya se ve ese día', () => {
-    expect(only({ flow: 'none', pain: 5 })).toBe(false);
-    expect(only({ flow: 'light', notes: 'Con té' })).toBe(false);
+    expect(only({ flow: 'none', pain: 5, mood: 2, sleepHours: 7, medication: ['ibuprofeno'] })).toBe(false);
+  });
+
+  it('una nota se marca siempre: si no, no habría forma de encontrarla', () => {
+    for (const flow of ['none', 'spotting', 'some', 'light', 'heavy'] as const) expect(only({ flow, notes: 'Con té' })).toBe(true);
+    expect(only({ flow: 'none', notes: '  ' })).toBe(false);
   });
 
   it('un registro sin ningún dato no tiene nada que marcar', () => {
