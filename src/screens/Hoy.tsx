@@ -1,12 +1,13 @@
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
-import { drafts, saving, setDraftFor } from '../borradores';
+import { drafts, latestDraft, saving, setDraftFor } from '../borradores';
 import { getCare, makeCopy, protect, updateCare } from '../device';
 import { arrowKeys, refresh, useAsync, useConfirm } from '../hooks';
 import { whenSeen } from '../visto';
 import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
+import { Espera } from '../components/Espera';
 import { Carita, FEELINGS, Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
 import {
@@ -17,11 +18,10 @@ import {
   dueUntil,
   fixNote,
   isBleeding,
-  lateNote,
+  lateAdvice,
   overview,
   pastNote,
   savedText,
-  waitText,
   type DayLog,
   type DayPhase,
   type Flow,
@@ -60,9 +60,10 @@ interface Props {
   onGuide: () => void;
   onPause: () => void;
   onCollection: () => void;
+  onCycles: () => void;
 }
 
-export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollection }: Props) {
+export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollection, onCycles }: Props) {
   const [logs, reloadLogs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
@@ -202,7 +203,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const buttonOf = (e: Event) => (e.target as Element).closest('button');
 
   const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => {
-    const next = { ...(drafts.get(date) ?? draft), [key]: value };
+    const next = { ...(latestDraft(date) ?? draft), [key]: value };
     setDraftFor(date, !saving.includes(date) && sameDraft(next, toDraft(current)) ? undefined : next);
     setDraft(next);
     retirarTexto();
@@ -222,7 +223,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
 
   /** Recupera un borrador sin perder lo anotado desde entonces, que partía de `from`. */
   const recover = (saved: Draft, from: Draft, log?: DayLog) => {
-    const merged = mergeDraft(saved, drafts.get(date) ?? from, from);
+    const merged = mergeDraft(saved, latestDraft(date) ?? from, from);
     setDraftFor(date, sameDraft(merged, toDraft(log)) ? undefined : merged);
     return refresh('logs');
   };
@@ -282,7 +283,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
       return avisar({ text: 'Aún no hay nada que guardar.' });
     }
     // Si algo cambia mientras se guarda, ese cambio sigue pendiente.
-    const settle = (log?: DayLog) => setDraftFor(date, keepDraft(drafts.get(date), draft, log));
+    const settle = (log?: DayLog) => setDraftFor(date, keepDraft(latestDraft(date), draft, log));
     const held = !!bar.current?.contains(document.activeElement);
     const known = getCare().pandas ?? count;
     let after = view;
@@ -331,7 +332,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     });
 
-  const advice = late && <p class="card advice">{lateNote(pred, today)}</p>;
+  const adviceText = lateAdvice(view, today, date);
+  const advice = adviceText && <p class="card advice">{adviceText}</p>;
 
   const inWords = (options: Intl.DateTimeFormatOptions) => parseISO(date).toLocaleDateString('es', options);
 
@@ -379,7 +381,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
               {pred.wide ? 'Tus ciclos varían mucho; aún no puedo afinar.' : basisText(pred)}
             </p>
           ) : (
-            <p class="muted">{ask ? 'Con el día en que empezó ya puedo contar tu ciclo.' : waitText(view)}</p>
+            <p class="muted">{ask ? 'Con el día en que empezó ya puedo contar tu ciclo.' : <Espera view={view} onCycles={onCycles} />}</p>
           )}
         </div>
         {info.fertile && (
@@ -405,8 +407,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
         ) : (view.rest !== 'paused' || date === today) && (
           <div class="hero__row hero__links">
             {view.rest !== 'paused' && <button class="link" onClick={onGuide}>¿Cómo lo calculo?</button>}
-            {date === today && (late || view.rest === 'paused') && (
-              <button class="link" onClick={onPause}>{late ? 'Ahora no estimar' : 'Cambiar en Ajustes'}</button>
+            {date === today && (advice || view.rest === 'paused') && (
+              <button class="link" onClick={onPause}>{advice ? 'Ahora no estimar' : 'Cambiar en Ajustes'}</button>
             )}
           </div>
         )}

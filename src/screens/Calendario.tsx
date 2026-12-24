@@ -1,9 +1,10 @@
 import { db, loadPauses } from '../db';
 import { useAsync } from '../hooks';
 import { drafts } from '../borradores';
+import { Espera } from '../components/Espera';
 import { Mes } from '../components/Mes';
 import { FLOWS } from './Hoy';
-import { dueUntil, isBleeding, overview, waitText, type DayLog } from '../lib/cycle';
+import { dueUntil, isBleeding, overview, type DayLog } from '../lib/cycle';
 import { monthGrid, shownMonth, type Month } from '../lib/day';
 import { pendingDrafts } from '../lib/drafts';
 import type { Pause } from '../lib/pause';
@@ -13,9 +14,10 @@ interface Props {
   onMonth: (m: Month) => void;
   today: string;
   onPick: (date: string) => void;
+  onCycles: () => void;
 }
 
-export function Calendario({ month, onMonth, today, onPick }: Props) {
+export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
   const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
 
@@ -98,7 +100,7 @@ export function Calendario({ month, onMonth, today, onPick }: Props) {
         )}
         {dueUntil(dates, today) && shows((d) => d.inPred) && <p class="muted small">Puede llegar estos días, {dueUntil(dates, today)}.</p>}
         {(view.rest || (!pred && view.cycles.length > 0)) && (
-          <p class="muted small">{view.rest === 'paused' ? `Sin estimaciones por ahora. ${waitText(view)}` : waitText(view)}</p>
+          <p class="muted small">{view.rest === 'paused' && 'Sin estimaciones por ahora. '}<Espera view={view} onCycles={onCycles} /></p>
         )}
         {!view.cycles.length && <p class="muted small">Toca cualquier día pasado para anotarlo.</p>}
         {pred && !dates && (

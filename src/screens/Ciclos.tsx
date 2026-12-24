@@ -51,7 +51,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const used = counted(lengths, said);
   const average = meanLength(lengths, said);
   const variation = average === null ? null : variationText(used);
-  const missed = missedText(lengths, said);
+  const missed = missedText(lengths, said, view.rest === 'paused');
   const apart = view.cycles.filter((c, i) => c.length && said[i] === false).length;
   const recent = lengths.slice(-12);
   const maxLen = Math.max(35, ...recent);

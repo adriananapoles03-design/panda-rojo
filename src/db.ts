@@ -183,7 +183,7 @@ export const undoPast = (swaps: Swap[], database: PandaDB = db) =>
         const changed = carryFix(await database.logs.toArray(), date, next);
         await putLogs(changed.map((l) => (l.date === date ? { ...l, atLeast: undefined } : l)), database);
         if (!next) await drop(date);
-      } else if (now || before) kept.push({ date, rule: !!now && isPeriodDay(now) });
+      } else if ((now || before) && !before?.flow) kept.push({ date, rule: !!now && isPeriodDay(now) });
     }
     return kept;
   });

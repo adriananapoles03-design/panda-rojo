@@ -117,6 +117,9 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 
 .link { background: none; border: 0; color: var(--accent); padding: 0; cursor: pointer; font-size: 0.875rem; white-space: nowrap; }
 
+/* Dentro de una frase: 44px de zona táctil sin separar las líneas. */
+.link--in { margin: -13px 0; font-weight: 600; }
+
 /* Borradores de otros días. */
 /* 44px de zona táctil sin que la cabecera crezca. */
 .pending { margin: -12px 0; font-size: 0.875rem; color: var(--muted); }

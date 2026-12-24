@@ -154,6 +154,19 @@ const changedFrom = (logs: DayLog[], days: Days) => {
   return [...days.values()].filter((l) => old.get(l.date) !== l);
 };
 
+/** Lo que cambia, sin que un ciclo confirmado que se parte deje su «cuenta» al trozo: se confirmó otro más largo. */
+function settled(logs: DayLog[], days: Days): DayLog[] {
+  const found = periods(logs);
+  if (!found.some((p) => p.said)) return changedFrom(logs, days);
+  const starts = periodStarts([...days.values()]);
+  for (const [i, p] of found.entries()) {
+    const next = found[i + 1]?.start;
+    if (!p.said || !next || ![p.start, next].every((s) => starts.includes(s)) || !starts.some((s) => s > p.start && s < next)) continue;
+    for (const l of days.values()) if (l.counts && within(l.date, p)) days.set(l.date, without(l, 'counts'));
+  }
+  return changedFrom(logs, days);
+}
+
 /**
  * Los registros que cambian al corregir un día; con `undefined` se quita la corrección. El sangrado no se toca, y un día
  * sin sangrado no se corrige.
@@ -192,7 +205,7 @@ export function applyFix(logs: DayLog[], date: string, change: Fix): DayLog[] {
       if (within(d, own) || replaced) now.set(d, without(now.get(d)!, 'counts'));
     }
   }
-  return changedFrom(logs, now);
+  return settled(logs, now);
 }
 
 /** El siguiente día del mismo sangrado. */
@@ -258,7 +271,7 @@ export function carryFix(logs: DayLog[], date: string, next?: DayLog): DayLog[] 
     }
     now.set(date, { ...now.get(date)!, off: undefined });
   }
-  return changedFrom(logs, now);
+  return settled(logs, now);
 }
 
 /** Los registros que cambian al devolver un día borrado. Su respuesta vuelve con él, salvo que haya otra más nueva. */
@@ -417,9 +430,10 @@ const list = (xs: number[]) => `${xs.slice(0, -1).join(', ')} y ${xs[xs.length -
 /** Lo que se dice cuando solo hay ciclos demasiado largos para fiarse sin preguntar. */
 const gapText = (days: number[]) => `Entre tus reglas pasan ${days.length === 1 ? days[0] : list(days)} días: quizá falte alguna en medio.`;
 
-/** Avisa de los ciclos que quedan fuera de las cuentas, o de que son pocos y muy distintos. */
-export function missedText(lengths: number[], said: Said = []): string | null {
+/** Avisa de los ciclos que quedan fuera de las cuentas, o de que son pocos y muy distintos. En pausa no pide nada. */
+export function missedText(lengths: number[], said: Said = [], paused = false): string | null {
   const unsure = counted(lengths, said).length ? [] : lengths.filter((n, i) => n > MAX_CYCLE_DAY && said[i] === undefined);
+  if (unsure.length && paused) return gapText(unsure);
   if (unsure.length)
     return `${gapText(unsure)} Si la recuerdas, añádela. Si fue así, dímelo y ${unsure.length === 1 ? 'lo' : 'los'} uso para estimar.`;
   const missed = likelyMissed(lengths, said);
@@ -489,10 +503,10 @@ export const dueUntil = (pred: Prediction | null, today: string, date = today) =
 export const TEST_ADVICE =
   'Si podría haber embarazo, puedes hacerte una prueba ya. Si sale negativa y la regla no llega, repítela en unos días y, si sigue sin llegar, consúltalo.';
 
-/** Qué decir cuando la regla no llega dentro del margen. Pasados 90 días ya no toca restarle importancia. */
-export const lateNote = (pred: Prediction, date: string) =>
-  diffDays(pred.lastStart, date) < 90
-    ? `Es frecuente que la regla varíe. ${TEST_ADVICE}`
+/** Qué decir cuando la regla no llega. Pasados 90 días ya no toca restarle importancia. */
+const lateNote = (days: number, late: boolean) =>
+  days < 90
+    ? `${late ? '' : `Han pasado ${MAX_CYCLE_DAY} días o más desde la última regla anotada. `}Es frecuente que la regla varíe. ${TEST_ADVICE}`
     : 'Han pasado 90 días o más desde la última regla anotada: conviene comentarlo en una consulta, salvo que estés embarazada o dando el pecho. Si podría haber embarazo, puedes hacerte una prueba ya. Si sale negativa, consúltalo igualmente.';
 
 export type CyclePhase = 'menstrual' | 'folicular' | 'ovulatoria' | 'lútea' | 'sin estimar';
@@ -648,6 +662,18 @@ export function overview(logs: DayLog[], pauses: Pause[], today: string): Overvi
   };
 }
 
+/**
+ * El consejo si la regla no llega: pasado el margen de la predicción o, haya o no predicción, desde MAX_CYCLE_DAY días
+ * tras la última anotada. En pausa, y al volver hasta la próxima regla, nada. Tampoco mientras sigue la regla.
+ */
+export function lateAdvice({ cycles, rest, pred, day }: Overview, today: string, date = today): string | null {
+  const last = cycles[cycles.length - 1]?.start;
+  if (!last || rest || day(today).phase === 'menstrual' || day(date).phase === 'menstrual') return null;
+  const late = !!pred && today > pred.to && day(date).late;
+  const from = addDays(last, MAX_CYCLE_DAY);
+  return late || (today >= from && date >= from) ? lateNote(diffDays(last, today), late) : null;
+}
+
 /** Los ciclos que se pueden confirmar porque, sin ellos, no hay ninguno con que estimar. */
 export const unsureCycles = ({ cycles, rest }: Overview): Cycle[] =>
   rest === 'paused' || cycles.some((c) => c.length && c.counts) ? [] : cycles.filter((c) => c.length! > MAX_CYCLE_DAY && c.said === undefined && !c.paused);
@@ -658,9 +684,9 @@ export function waitText(view: Overview): string {
   if (rest === 'paused') return 'Tu diario sigue aquí para lo que quieras anotar.';
   if (rest) return 'Volveré a estimar con tu próxima regla.';
   if (!cycles.length) return 'Anota el sangrado de cada día. Con dos periodos podré estimar el siguiente.';
-  if (stale) return `Hace ${MAX_CYCLE_DAY} días o más de tu última regla anotada. Con la próxima vuelvo a contar.`;
   const unsure = unsureCycles(view).map((c) => c.length!);
-  if (unsure.length) return `${gapText(unsure)} En Ciclos puedes añadirla o decirme que fue así.`;
+  if (unsure.length) return `${gapText(unsure)} Puedes añadirla o decirme que fue así.`;
+  if (stale) return `Hace ${MAX_CYCLE_DAY} días o más de tu última regla anotada. Con la próxima vuelvo a contar.`;
   return cycles.length > 1
     ? 'Aún no hay ningún ciclo que cuente para estimar. Con tu próxima regla lo intento otra vez.'
     : 'Con tu próxima regla sabré cuánto dura tu ciclo y podré estimar fechas.';

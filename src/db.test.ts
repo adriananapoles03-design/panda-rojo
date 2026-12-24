@@ -332,6 +332,18 @@ describe('añadir una regla pasada', () => {
     await database.delete();
   });
 
+  it('si parte un ciclo confirmado, deshacer devuelve también la confirmación', async () => {
+    const database = createDb('test-past-split');
+    for (const date of ['2026-01-05', '2026-05-20']) await saveLog({ date, flow: 'medium', symptoms: [] }, database);
+    await correct([['2026-01-05', { counts: true }]], database);
+    const said = async () => overview(await database.logs.toArray(), [], TODAY).cycles.map((c) => c.said);
+    const swaps = await addPast('2026-03-10', 3, TODAY, database);
+    expect(await said()).toEqual([undefined, undefined, undefined]);
+    expect(await undoPast(swaps!, database)).toEqual([]);
+    expect(await said()).toEqual([true, undefined]);
+    await database.delete();
+  });
+
   it('si entretanto otra ventana anotó algo que choca, no guarda nada', async () => {
     const database = createDb('test-past-clash');
     await saveLog({ date: '2026-05-08', flow: 'light', symptoms: [] }, database);
