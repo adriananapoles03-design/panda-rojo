@@ -505,7 +505,7 @@ export const TEST_ADVICE =
 
 /** Qué decir cuando la regla no llega. Pasados 90 días ya no toca restarle importancia. */
 const lateNote = (days: number, late: boolean) =>
-  days < 90
+  days < LONG_WAIT
     ? `${late ? '' : `Han pasado ${MAX_CYCLE_DAY} días o más desde la última regla anotada. `}Es frecuente que la regla varíe. ${TEST_ADVICE}`
     : 'Han pasado 90 días o más desde la última regla anotada: conviene comentarlo en una consulta, salvo que estés embarazada o dando el pecho. Si podría haber embarazo, puedes hacerte una prueba ya. Si sale negativa, consúltalo igualmente.';
 
@@ -666,15 +666,29 @@ export function overview(logs: DayLog[], pauses: Pause[], today: string): Overvi
   };
 }
 
+/** Días sin regla desde los que se aconseja consultar, sean como sean los ciclos. */
+const LONG_WAIT = 90;
+
+/**
+ * ¿Lo suyo son ciclos de más de MAX_CYCLE_DAY? Más de la mitad de los últimos que cuentan, con alguno confirmado o
+ * cuatro al menos: con menos, pudo faltar una regla. Si pasan de LONG_WAIT, no se dan por habituales.
+ */
+function longByHabit({ cycles, pred }: Overview): boolean {
+  const recent = cycles.filter((c) => c.length && c.counts).slice(-RECENT);
+  const long = recent.filter((c) => c.length! > MAX_CYCLE_DAY);
+  return !!pred && pred.length < LONG_WAIT && long.length > recent.length / 2 && (recent.length > 3 || long.some((c) => c.said));
+}
+
 /**
  * El consejo si la regla no llega: pasado el margen de la predicción o, haya o no predicción, desde MAX_CYCLE_DAY días
- * tras la última anotada. En pausa, y al volver hasta la próxima regla, nada. Tampoco mientras sigue la regla.
+ * tras la última anotada. A quien suele tener ciclos más largos, solo lo primero, y siempre desde LONG_WAIT. En pausa, y al volver hasta la próxima regla, nada. Tampoco mientras sigue la regla.
  */
-export function lateAdvice({ cycles, rest, pred, day }: Overview, today: string, date = today): string | null {
+export function lateAdvice(view: Overview, today: string, date = today): string | null {
+  const { cycles, rest, pred, day } = view;
   const last = cycles[cycles.length - 1]?.start;
   if (!last || rest || day(today).phase === 'menstrual' || day(date).phase === 'menstrual') return null;
   const late = !!pred && today > pred.to && day(date).late;
-  const from = addDays(last, MAX_CYCLE_DAY);
+  const from = addDays(last, longByHabit(view) ? LONG_WAIT : MAX_CYCLE_DAY);
   return late || (today >= from && date >= from) ? lateNote(diffDays(last, today), late) : null;
 }
 

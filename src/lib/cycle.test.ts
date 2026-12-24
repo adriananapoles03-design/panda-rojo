@@ -1254,6 +1254,31 @@ describe('consejo cuando la regla no llega', () => {
     expect(said([])).toBeNull();
   });
 
+  it('con ciclos largos confirmados o habituales espera a que pase su fecha', () => {
+    /** Ciclos de esas duraciones, con el último inicio hace `now` días; `yes`, los confirmados. */
+    const past = (lengths: number[], now: number, yes: number[] = []) => {
+      const back = lengths.map((_, i) => now + lengths.slice(i).reduce((a, b) => a + b, 0));
+      return [...back, now].flatMap((n, i) => bleed(addDays(TODAY, -n), 4).map((l, k) => (!k && yes.includes(i) ? { ...l, counts: true } : l)));
+    };
+    for (const [lengths, yes] of [[[60], [0]], [[60, 62, 61], [2]], [[60, 62, 61, 60], []], [[28, 60, 62, 61, 60], []]] as const) {
+      const view = overview(past([...lengths], 50, [...yes]), [], TODAY);
+      const wait = diffDays(view.pred!.lastStart, view.pred!.to);
+      const at = (now: number) => said(past([...lengths], now, [...yes]));
+      expect(at(50), lengths.join()).toBeNull();
+      expect(at(wait), lengths.join()).toBeNull();
+      expect(at(wait + 1), lengths.join()).toMatch(/^Es frecuente que la regla varíe/);
+      expect(at(90), lengths.join()).toContain('conviene comentarlo en una consulta');
+    }
+    // Con uno suelto, o sin confirmar y con pocos, pudo faltar una regla: el consejo sale igual.
+    for (const [lengths, yes] of [[[40, 60], [1]], [[56, 28, 56], []], [[28, 60], []]] as const) {
+      const logs = past([...lengths], 46, [...yes]);
+      expect(TODAY <= overview(logs, [], TODAY).pred!.to, lengths.join()).toBe(true);
+      expect(said(logs), lengths.join()).toContain('Han pasado 45 días o más');
+    }
+    // El de 90 días sale aunque la fecha quede más lejos.
+    expect(said(past([85], 90, [0]))).toContain('conviene comentarlo en una consulta');
+  });
+
   it('también si la predicción queda aún lejos, porque se confirmó un ciclo muy largo', () => {
     const logs = ago(210, 50).map((l, i) => (i ? l : { ...l, counts: true }));
     expect(overview(logs, [], TODAY).pred?.to! > TODAY).toBe(true);
