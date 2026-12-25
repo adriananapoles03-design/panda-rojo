@@ -16,6 +16,12 @@ async function download() {
   await Promise.all(all.map((res, i) => cache.put(FILES[i][0], res)));
 }
 
+/** El navegador puede borrar cachés. Si a esta versión le falta algo y la web aún la sirve, se repone; si ya hay otra, llegará como todas. */
+async function restore() {
+  const have = await (await caches.open(CACHE)).keys();
+  if (have.length < FILES.length) await download();
+}
+
 async function install() {
   const names = await caches.keys();
   try {
@@ -34,16 +40,18 @@ async function activate() {
   const old = (await caches.keys()).filter((k) => /^panda-rojo[:-]/.test(k) && k !== CACHE);
   await Promise.all(old.slice(0, -1).map((k) => caches.delete(k)));
   await self.clients.claim();
-  // Desde aquí no se sabe si la página del antiguo está en blanco. Se recarga solo recién abierta: después puede estar anotando.
+  // Desde aquí no se sabe si la página del antiguo está en blanco ni cuánto lleva abierta. Se recarga solo si es la única, y enseguida:
+  // buscar versión nueva suele empezar al abrirla. Con más ventanas, o más tarde, podría estar escribiendo.
   if (!rescue || Date.now() - born > 5000) return;
+  const pages = await self.clients.matchAll({ type: 'window' });
   // Sin esperar a que acabe: la página nueva espera a su vez a que termine esta activación.
-  for (const page of await self.clients.matchAll({ type: 'window' })) page.navigate(page.url).catch(() => undefined);
+  if (pages.length === 1) pages[0].navigate(pages[0].url).catch(() => undefined);
 }
 
 async function serve(req) {
-  const own = (url) => caches.match(url, { cacheName: CACHE, ignoreVary: true });
-  const page = req.mode === 'navigate';
-  return (await own(req)) ?? (await (page ? own('./index.html') : caches.match(req, { ignoreVary: true }))) ?? fetch(req);
+  // Una caché que falla cuenta como vacía: se va a la red.
+  const find = (url, cacheName) => caches.match(url, { cacheName, ignoreVary: true }).catch(() => undefined);
+  return (await find(req, CACHE)) ?? (await (req.mode === 'navigate' ? find('./index.html', CACHE) : find(req))) ?? fetch(req);
 }
 
 self.addEventListener('install', (event) => event.waitUntil(install()));
@@ -51,7 +59,10 @@ self.addEventListener('activate', (event) => event.waitUntil(activate()));
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method === 'GET' && new URL(req.url).origin === self.location.origin) event.respondWith(serve(req));
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const answer = serve(req);
+  event.respondWith(answer);
+  if (req.mode === 'navigate') event.waitUntil(answer.then(restore).catch(() => undefined));
 });
 
 // «Reintentar», en index.html, cuando la app no arranca.

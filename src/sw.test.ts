@@ -17,7 +17,7 @@ function phone() {
     delete: async (name: string) => stores.delete(name),
     open: async (name: string) => {
       if (!stores.has(name)) stores.set(name, new Map());
-      return { put: async (url: string, res: Response) => void stores.get(name)!.set(abs(url), res) };
+      return { put: async (url: string, res: Response) => void stores.get(name)!.set(abs(url), res), keys: async () => [...stores.get(name)!.keys()] };
     },
     match: async (url: string | { url: string }, { cacheName }: { cacheName?: string } = {}) => {
       const names = cacheName ? [cacheName] : [...stores.keys()];
@@ -28,19 +28,21 @@ function phone() {
   const net: { files?: Files } = {};
   const fetch = vi.fn(async (url: string | { url: string }, init?: RequestInit) => {
     if (!net.files) throw new TypeError('sin red');
-    const file = Object.entries(net.files).find(([name]) => abs(name) === abs(url))?.[1];
+    const file = Object.entries(net.files).find(([name]) => abs(name) === abs(url).replace(/\/$/, '/index.html'))?.[1];
     const res = new Response(file ?? '404', { status: file ? 200 : 404 });
     if (init?.integrity && init.integrity !== (file ?? '404')) throw new TypeError('no cuadra');
     return res;
   });
-  const page = { url: BASE, navigate: vi.fn(async () => null) };
+  const open = () => ({ url: BASE, navigate: vi.fn((): Promise<unknown> => Promise.resolve(null)) });
+  const page = open();
+  const pages = [page];
 
   const worker = (version: string, files: Files) => {
     const on: Record<string, (e: unknown) => void> = {};
     const self = {
       addEventListener: (type: string, fn: (e: unknown) => void) => void (on[type] = fn),
       skipWaiting: vi.fn(async () => undefined),
-      clients: { claim: async () => undefined, matchAll: async () => [page] },
+      clients: { claim: vi.fn(async () => undefined), matchAll: async () => pages },
       location: new URL(BASE + 'sw.js'),
     };
     // La huella de cada archivo es aquí su propio contenido.
@@ -53,12 +55,15 @@ function phone() {
     };
     const ask = async (url: string, mode = 'cors', method = 'GET') => {
       let answer: Promise<Response> | undefined;
-      on.fetch({ request: { url: abs(url), mode, method }, respondWith: (p: Promise<Response>) => void (answer = p) });
-      return answer && (await answer).text();
+      let after: Promise<unknown> | undefined;
+      on.fetch({ request: { url: abs(url), mode, method }, respondWith: (p: Promise<Response>) => void (answer = p), waitUntil: (p: Promise<unknown>) => void (after = p) });
+      const text = answer && (await answer).text();
+      await after; // lo que queda haciendo detrás no puede fallar
+      return text;
     };
     return { self, install: () => run('install'), activate: () => run('activate'), message: (data: string, ports: unknown[] = []) => run('message', { data, ports }), ask };
   };
-  return { stores, net, fetch, page, worker };
+  return { stores, caches, net, fetch, open, page, pages, worker };
 }
 
 /** Un móvil con la versión 1 instalada. */
@@ -180,6 +185,57 @@ describe('service worker', () => {
     expect(two.self.skipWaiting).not.toHaveBeenCalled();
   });
 
+  /** Un móvil con el service worker antiguo y la versión 1 recién instalada. */
+  async function relieved() {
+    const p = phone();
+    p.stores.set('panda-rojo-abc', new Map());
+    p.net.files = build(1);
+    const one = p.worker('1', build(1));
+    await one.install();
+    return { ...p, one };
+  }
+
+  it('al relevar al antiguo con dos ventanas no recarga ninguna: en la otra puede estar escribiendo', async () => {
+    const { one, open, page, pages } = await relieved();
+    const other = open();
+    pages.push(other);
+    await one.activate();
+    expect(one.self.clients.claim).toHaveBeenCalled();
+    expect(page.navigate).not.toHaveBeenCalled();
+    expect(other.navigate).not.toHaveBeenCalled();
+  });
+
+  it('se hace cargo de la página antes de recargarla: sin eso, el navegador no le deja', async () => {
+    const { one, page } = await relieved();
+    let mine = false;
+    one.self.clients.claim.mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r));
+      mine = true;
+    });
+    const claimed: boolean[] = [];
+    page.navigate.mockImplementation(async () => claimed.push(mine));
+    await one.activate();
+    expect(claimed).toEqual([true]);
+  });
+
+  it('se activa sin esperar a la recarga, que a su vez le espera, y aunque falle', async () => {
+    const stuck = await relieved();
+    stuck.page.navigate.mockReturnValue(new Promise(() => undefined));
+    const first = await Promise.race([stuck.one.activate().then(() => 'activo'), new Promise((r) => setTimeout(r, 200, 'parado'))]);
+    expect(first).toBe('activo');
+    const failing = await relieved();
+    const closed = Promise.reject(new Error('cerrada'));
+    const caught = vi.spyOn(closed, 'catch');
+    failing.page.navigate.mockReturnValue(closed);
+    await failing.one.activate();
+    expect(caught).toHaveBeenCalled();
+  });
+
+  it('se hace cargo de la página también en la primera visita', async () => {
+    const { one } = await installed();
+    expect(one.self.clients.claim).toHaveBeenCalled();
+  });
+
   it('si relevar al antiguo tarda, no recarga: puede estar anotando', async () => {
     const { net, stores, worker, page } = phone();
     stores.set('panda-rojo-abc', new Map());
@@ -192,6 +248,43 @@ describe('service worker', () => {
     clock.mockRestore();
     expect(one.self.skipWaiting).toHaveBeenCalled();
     expect(page.navigate).not.toHaveBeenCalled();
+  });
+
+  it.each(['toda', 'en parte'])('si el navegador borra su caché %s, se repone sola en la siguiente visita con red', async (how) => {
+    const { net, one, stores } = await installed();
+    if (how === 'toda') stores.clear();
+    else stores.get('panda-rojo:1')!.delete(abs('./assets/app-1.js'));
+    net.files = undefined;
+    await one.ask('./', 'navigate').catch(() => undefined);
+    net.files = build(1);
+    expect(await one.ask('./', 'navigate')).toBe('usa app-1.js');
+    net.files = undefined;
+    expect(await one.ask('./', 'navigate')).toBe('usa app-1.js');
+    expect(await one.ask('./assets/app-1.js')).toBe('js 1');
+  });
+
+  it('si al reponerse la web ya tiene otra versión, no guarda nada suyo', async () => {
+    const { net, one, stores } = await installed();
+    stores.clear();
+    net.files = build(2);
+    expect(await one.ask('./', 'navigate')).toBe('usa app-2.js');
+    expect(await one.ask('./assets/app-2.js')).toBe('js 2');
+    expect([...stores.values()].every((files) => !files.size)).toBe(true);
+  });
+
+  it('entera, no descarga nada al abrir', async () => {
+    const { one, fetch } = await installed();
+    fetch.mockClear();
+    await one.ask('./', 'navigate');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('si las cachés no contestan, va a la red', async () => {
+    const { one, caches } = await installed();
+    vi.spyOn(caches, 'match').mockRejectedValue(new Error('caché rota'));
+    vi.spyOn(caches, 'open').mockRejectedValue(new Error('caché rota'));
+    expect(await one.ask('./', 'navigate')).toBe('usa app-1.js');
+    expect(await one.ask('./assets/app-1.js')).toBe('js 1');
   });
 
   it('«Reintentar» usa ya la que esperaba', async () => {
