@@ -206,6 +206,7 @@ Todo redondeado, y más cuanto más grande: celda 10px, control 12px, botón 14p
 - **Ciclo quizá sin anotar:** se ve en barras e historial; una frase amable dice que queda fuera de las cuentas. Con dos o tres ciclos muy distintos no se quita ninguno: en vez de la media va un guion.
 - **Leyenda del calendario:** solo lo que se ve ese mes. «Regla prevista» ya dice que es una estimación: no se repite debajo.
 - **Cambiar de mes:** el nuevo entra 16px desde el lado hacia el que se va.
+- **Si no arranca:** en vez de una pantalla en blanco, la cabeza del pandito, «Ahora mismo no puedo abrirme», que lo anotado sigue en el móvil y «Reintentar». Vive en `index.html`, con sus colores copiados de los tokens, porque sale cuando el CSS y el JS pueden no estar: si cambia uno de esos tokens, cambia allí también. No asoma en un arranque normal ni en uno lento.
 - **Palabras de salud:** 21 a 35 días es «lo habitual en adultas», nunca «normal». Los patrones solo salen si hay una relación clara, sin causas ni «fuerte».
 - **Vacíos:** un pandito y una frase amable, nunca tarjetas huecas. El calendario sin reglas dice «Toca cualquier día pasado para anotarlo».
 
