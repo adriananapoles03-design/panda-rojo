@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 const cache = new Map<string, unknown>();
 
@@ -90,6 +90,28 @@ export function arrowKeys(e: KeyboardEvent) {
   const next = all[(all.indexOf(e.target as HTMLElement) + step + all.length) % all.length];
   next.focus();
   next.click();
+}
+
+/**
+ * Al cambiar de día, los `parts` de la página entran por el lado hacia el que se va, como los meses. El día ya está puesto
+ * y responde: solo se mueve su imagen. Si se cambia otra vez a mitad, sigue con la opacidad que llevara, sin parpadear.
+ */
+export function useSlide(page: { current: HTMLElement | null }, date: string, parts: string) {
+  const shown = useRef(date);
+  const moving = useRef<Animation[]>([]);
+  useLayoutEffect(() => {
+    if (date === shown.current) return;
+    const x = date > shown.current ? 16 : -16;
+    shown.current = date;
+    const half = moving.current.find((a) => a.playState === 'running')?.effect as KeyframeEffect | undefined;
+    const opacity = half ? getComputedStyle(half.target!).opacity : 0;
+    moving.current.forEach((a) => a.cancel());
+    moving.current = matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? []
+      : [...page.current!.querySelectorAll(parts)].map((el) =>
+          el.animate({ opacity: [opacity, 1], transform: [`translateX(${x}px)`, 'none'] }, { duration: 180, easing: 'ease-out' }),
+        );
+  }, [date]);
 }
 
 /** true si el navegador tiene conexión. La app funciona igual sin ella. */

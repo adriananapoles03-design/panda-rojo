@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
 import { drafts, latestDraft, saving, setDraftFor } from '../borradores';
 import { getCare, makeCopy, protect, updateCare } from '../device';
-import { arrowKeys, refresh, useAsync, useConfirm } from '../hooks';
+import { arrowKeys, refresh, useAsync, useConfirm, useSlide } from '../hooks';
 import { whenSeen } from '../visto';
 import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
@@ -110,6 +110,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, logs]);
   const page = useRef<HTMLElement>(null);
+  // Las flechas y la franja, que se están tocando, no se mueven.
+  useSlide(page, date, ':scope > .card, :scope > .foot, .day');
   /** Dónde estaba cada tarjeta justo antes de guardar. */
   const before = useRef<Map<HTMLElement, DOMRect> | undefined>(undefined);
   const blocks = () => [...(page.current?.querySelectorAll<HTMLElement>(':scope > .card:not(.remind), :scope > .foot') ?? [])];

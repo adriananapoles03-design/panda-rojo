@@ -65,7 +65,7 @@ button, .btn { -webkit-tap-highlight-color: transparent; touch-action: manipulat
 button:active, .btn:active { transform: scale(0.94); transition: none; }
 .btn--primary:active { transform: scale(0.97); }
 
-.app { max-width: 520px; margin: 0 auto; min-height: 100dvh; padding-bottom: calc(var(--bar) + 24px); }
+.app { overflow-x: clip; max-width: 520px; margin: 0 auto; min-height: 100dvh; padding-bottom: calc(var(--bar) + 24px); }
 .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: calc(14px + env(safe-area-inset-top)) 18px 4px; }
 .brand { font-size: 1rem; color: var(--accent); letter-spacing: 0.2px; }
 .main { padding: 8px 14px 24px; }
