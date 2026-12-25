@@ -70,6 +70,45 @@ describe('borradores entre ventanas', () => {
     expect(mine.latestDraft(DAY)?.notes).toBe('aquí');
   });
 
+  const full = log({ flow: 'heavy', pain: 8, energy: 1, symptoms: [{ id: 's-1', severity: 3 }], medication: ['Naproxeno'], notes: 'Nota importante' });
+
+  it('el que nació sin haber leído el día se une a lo guardado al abrir, sin perder nada', async () => {
+    const blind = await open();
+    blind.setDraftFor(DAY, draft({ mood: 2, notes: 'Cansada' }), [toDraft(undefined)]);
+    const mine = await open();
+    mine.rebaseDrafts([full], [full]);
+    expect(mine.drafts.get(DAY)).toEqual({ ...toDraft(full), mood: 2, notes: 'Nota importante\nCansada' });
+    // Y al abrir otra vez, ya parte de ahí.
+    const text = store.get(KEY);
+    (await open()).rebaseDrafts([full], [full]);
+    expect(store.get(KEY)).toBe(text);
+  });
+
+  it('lo que quitó a propósito sigue quitado al abrir de nuevo', async () => {
+    const own = draft({ flow: 'light' });
+    (await open()).setDraftFor(DAY, own, [toDraft(full)]);
+    const mine = await open();
+    mine.rebaseDrafts([full], [full]);
+    expect(mine.drafts.get(DAY)).toEqual(own);
+  });
+
+  it('uno de una versión anterior, que no dice de dónde partía, se queda como está', async () => {
+    elsewhere({ [DAY]: draft({ flow: 'light' }) });
+    const mine = await open();
+    mine.rebaseDrafts([full], [full]);
+    expect(mine.drafts.get(DAY)).toEqual(draft({ flow: 'light' }));
+    // Desde ahora sí se sabe.
+    expect(mine.bases.get(DAY)).toEqual([toDraft(full)]);
+  });
+
+  it('si el día cambió con la app cerrada, conserva solo lo que ella cambió', async () => {
+    (await open()).setDraftFor(DAY, draft({ pain: 2, energy: 4 }), [draft({ pain: 2 })]);
+    const mine = await open();
+    const now = log({ pain: 6, notes: 'de otra ventana' });
+    mine.rebaseDrafts([now], [now]);
+    expect(mine.drafts.get(DAY)).toEqual(draft({ pain: 6, energy: 4, notes: 'de otra ventana' }));
+  });
+
   it('importar y deshacer devuelve el borrador, aunque la copia trajera lo mismo que ella iba a guardar', async () => {
     const mine = await open();
     const own = { ...toDraft(log({ pain: 2 })), pain: 5 };

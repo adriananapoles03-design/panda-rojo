@@ -458,14 +458,6 @@ export function stdDev(xs: number[]): number {
 /** «1 día», «5 días». */
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** Cuánto varían los ciclos, con palabras. Hacen falta al menos dos. */
-export function variationText(lengths: number[]): string | null {
-  if (lengths.length < 2) return null;
-  const days = Math.round(stdDev(lengths));
-  if (days === 0) return 'Tus ciclos duran casi siempre lo mismo.';
-  return `Tus ciclos suelen variar ${days === 1 ? 'alrededor de un día' : `unos ${days} días`}.`;
-}
-
 /** Ciclos que enseña el gráfico. */
 export const CHARTED = 12;
 /** Días de diferencia que en el gráfico casi no se ven: menos de una décima parte de su alto. */
@@ -473,15 +465,6 @@ const ALIKE_DAYS = 3;
 
 /** ¿Duran casi lo mismo y ninguno se sale de lo habitual? Entonces el gráfico no aporta: serían barras iguales. */
 export const lookAlike = (lengths: number[]) => lengths.every(isUsual) && Math.max(...lengths) - Math.min(...lengths) <= ALIKE_DAYS;
-
-/** Lo que se vería en el gráfico cuando no hace falta. Calla si ya lo dice el rango de arriba, o si alguno de los últimos no cuenta en él. */
-export function alikeText(lengths: number[], said: Said = []): string | null {
-  const recent = lengths.slice(-CHARTED);
-  const used = counted(lengths, said);
-  const [min, max] = [Math.min(...recent), Math.max(...recent)];
-  if (!lookAlike(recent) || !usable(lengths, said).slice(-CHARTED).every(Boolean) || (min === Math.min(...used) && max === Math.max(...used))) return null;
-  return `Tus últimos ${recent.length} ciclos duran ${min === max ? plural(min, 'día') : `entre ${min} y ${max} días`}.`;
-}
 
 /** Ciclos recientes que miran la predicción y la búsqueda de reglas sin anotar. */
 const RECENT = 6;
@@ -533,6 +516,30 @@ function tooFewToTell(lengths: number[], said: Said): boolean {
 export function meanLength(lengths: number[], said: Said = []): number | null {
   const used = counted(lengths, said);
   return used.length && !tooFewToTell(lengths, said) ? mean(used) : null;
+}
+
+/** El resumen de Ciclos: la media y una frase con el rango y cuánto varían. Nada si aún no hay una media de fiar. */
+export function summary({ lengths, said }: Pick<Overview, 'lengths' | 'said'>): { days: number; label: string; text: string } | null {
+  const average = meanLength(lengths, said);
+  if (average === null) return null;
+  const used = counted(lengths, said);
+  const days = Math.round(average);
+  if (used.length === 1) return { days, label: 'días', text: 'Es lo que duró el único ciclo que cuenta por ahora.' };
+  const [min, max] = [Math.min(...used), Math.max(...used)];
+  const recent = lengths.slice(-CHARTED);
+  const [low, high] = [Math.min(...recent), Math.max(...recent)];
+  const varies = Math.round(stdDev(used));
+  const span =
+    min === max ? 'lo mismo'
+    : used.length === 2 ? `${list(used)} días`
+    : `entre ${min} y ${max} días`;
+  // Con 3 días o menos, el rango ya dice cuánto varían. Si lo que se parece son los últimos, no hay gráfico: se dice aquí.
+  const more =
+    used.length === 2 || max - min <= ALIKE_DAYS ? ''
+    : lookAlike(recent) && usable(lengths, said).slice(-CHARTED).every(Boolean) ? `; los últimos ${recent.length}, ${low === high ? `siempre ${low}` : `entre ${low} y ${high}`}`
+    : varies ? ` y suelen variar ${varies === 1 ? 'alrededor de un día' : `unos ${varies}`}`
+    : '';
+  return { days, label: 'días de media', text: `Tus ${used.length} ciclos${used.length < lengths.length ? ' que cuentan' : ''} han durado ${span}${more}.` };
 }
 
 const list = (xs: number[]) => `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`;
@@ -677,7 +684,7 @@ export const dayDetail = ({ phase, cycleDay, late, doubt }: DayPhase, isLate = l
 export function savedText(before: DayPhase, after: DayPhase): string {
   const what =
     after.cycleDay === 1 && before.cycleDay !== 1 ? 'Día 1 del ciclo'
-    : before.cycleDay === 1 && after.cycleDay !== 1 ? 'Ya no abre ciclo'
+    : before.cycleDay === 1 && after.cycleDay !== 1 ? 'Ya no es el día 1'
     : after.outside && !before.outside ? 'Fuera de la regla'
     : '';
   return what ? `Guardado · ${what}` : 'Guardado';

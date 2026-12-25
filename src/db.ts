@@ -2,7 +2,7 @@
 import Dexie, { type Table } from 'dexie';
 import { readLog, writeLog, type Backup, type StoredLog } from './lib/backup';
 import { applyFix, bringBack, carryFix, isPeriodDay, same, type DayLog, type Fix } from './lib/cycle';
-import { draftToLog, toDraft } from './lib/drafts';
+import { draftToLog, rebaseOn, toDraft, type Draft } from './lib/drafts';
 import { mergeCopy, undoLogs, undoPauses, undoSymptoms, type Merge } from './lib/merge';
 import { pastPeriod, type Kept } from './lib/past';
 import { readPauses, type Pause } from './lib/pause';
@@ -46,6 +46,9 @@ export function createDb(name?: string): PandaDB {
 }
 
 export const db = createDb();
+
+// Si un intento de abrirla falla, Dexie no vuelve a probar: así, lo siguiente que se lea o se guarde prueba otra vez.
+db.on('close', () => setTimeout(() => db.hasFailed() && db.close({ disableAutoOpen: false })));
 
 /** Carga los síntomas por defecto la primera vez. Los ocultos cuentan: quitarlos todos es una elección. */
 export async function seedSymptoms(database: PandaDB = db): Promise<void> {
@@ -159,6 +162,20 @@ export async function saveLog(log: Omit<DayLog, 'updatedAt'>, database: PandaDB 
   });
   return full;
 }
+
+/**
+ * Guarda un borrador que partía de `from`. Si el día cambió sin que esta ventana lo supiera, solo entra lo que ella cambió,
+ * como cuando otra ventana avisa. Si así no queda nada anotado, el día se borra, y se devuelve en `gone` para poder deshacerlo.
+ */
+export const saveDraft = (date: string, draft: Draft, from: Draft[], database: PandaDB = db): Promise<{ log?: DayLog; gone?: DayLog }> =>
+  database.transaction('rw', database.logs, database.outbox, async () => {
+    const log = draftToLog(date, rebaseOn(draft, from, toDraft(await database.logs.get(date))));
+    return log ? { log: await saveLog(log, database) } : { gone: await deleteLog(date, database) };
+  });
+
+/** Hace un cambio en el diario y devuelve también cómo queda, leído a la vez: no hace falta otra lectura, que podría fallar. */
+export const andLogs = <T>(change: () => Promise<T>, database: PandaDB = db): Promise<[T, DayLog[]]> =>
+  database.transaction('rw', database.logs, database.outbox, async () => [await change(), await database.logs.toArray()]);
 
 /** Corrige reglas o ciclos sobre lo que haya guardado en este momento, sin tocar nada más. O entra todo, o nada. */
 export const correct = (changes: [date: string, change: Fix][], database: PandaDB = db) =>

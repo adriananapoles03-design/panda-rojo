@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayLog } from './cycle';
-import { draftToLog, hasOther, joinNotes, keepDraft, mergeDraft, parseDrafts, pendingDrafts, rebase, sameDraft, stringifyDrafts, toDraft, withDraft, undoDraft } from './drafts';
+import { draftToLog, hasOther, joinNotes, mergeDraft, parseBases, parseDrafts, pendingDrafts, rebaseOn, sameDraft, stringifyDrafts, toDraft, withDraft, undoDraft, type Draft } from './drafts';
 
 const log = (date: string, extra: Partial<DayLog> = {}): DayLog => ({ date, flow: 'none', symptoms: [], updatedAt: 0, ...extra });
 
@@ -41,6 +41,17 @@ describe('borradores', () => {
     expect(sameDraft(read.get('2026-12-22')!, draft)).toBe(true);
   });
 
+  it('recuerdan de qué día partían, y la versión publicada los lee igual', () => {
+    const from = toDraft(log('2026-12-22', { flow: 'some', notes: 'antes' }));
+    const text = withDraft(null, '2026-12-22', { ...from, pain: 3 }, [from])!;
+    expect(parseDrafts(text).get('2026-12-22')).toEqual({ ...from, pain: 3 });
+    expect(parseBases(text).get('2026-12-22')).toEqual([from]);
+    // Al tocar otro día, este no olvida el suyo; al seguir escribiendo, tampoco.
+    const more = withDraft(withDraft(text, '2026-12-21', from), '2026-12-22', { ...from, pain: 4 })!;
+    expect(parseBases(more)).toEqual(new Map([['2026-12-22', [from]]]));
+    for (const from of [null, 7, [], [null], {}]) expect(parseBases(JSON.stringify({ '2026-12-22': { pain: 1, from } })).size).toBe(0);
+  });
+
   it('un texto dañado o ausente no rompe nada', () => {
     for (const text of [null, '', '{mal', 'null', '7', '"hola"', '[1,null]', '{"2026-12-22":null}'])
       expect(parseDrafts(text).size).toBe(0);
@@ -63,16 +74,6 @@ describe('borradores', () => {
     expect(parseDrafts(withDraft(other, '2026-12-22', b))).toEqual(new Map([['2026-12-21', a], ['2026-12-22', b]]));
     expect(parseDrafts(withDraft(other, '2026-12-22'))).toEqual(new Map([['2026-12-21', a]]));
     expect(withDraft('{mal', '2026-12-22')).toBeNull(); // no queda ninguno
-  });
-
-  it('tras guardar solo queda lo que cambió mientras tanto', () => {
-    const sent = { ...toDraft(undefined), flow: 'medium' as const, medication: 'a,b' };
-    const saved = log('2026-12-22', { flow: 'medium', medication: ['a', 'b'] });
-    const undone = toDraft(undefined); // Medio, Guardar y Ninguno enseguida
-    expect(keepDraft(undone, sent, saved)).toBe(undone);
-    expect(keepDraft(sent, sent, saved)).toBeUndefined();
-    expect(keepDraft(toDraft(saved), sent, saved)).toBeUndefined();
-    expect(keepDraft(undefined, sent, saved)).toBeUndefined();
   });
 
   it('un día nuevo empieza sin sangrado anotado, y «Ninguno» es una elección', () => {
@@ -157,6 +158,12 @@ describe('borrador de una regla sin detallar', () => {
   });
 });
 
+/** Lo que queda sin guardar cuando el registro pasa de `from` a `to`. */
+const rebase = (draft: Draft, from?: DayLog, to?: DayLog) => {
+  const next = rebaseOn(draft, [toDraft(from)], toDraft(to));
+  return sameDraft(next, toDraft(to)) ? undefined : next;
+};
+
 describe('el registro cambió por debajo', () => {
   const log = (extra: Partial<DayLog>): DayLog => ({ date: '2026-05-01', symptoms: [], updatedAt: 1, ...extra });
 
@@ -179,6 +186,21 @@ describe('el registro cambió por debajo', () => {
     expect(notes('dolor fuerte', 'dolor fuerte\ncopia', 'dolor leve')).toBe('copia\ndolor leve');
     expect(notes('a', 'a\ncopia', 'a\nb')).toBe('a\ncopia\nb');
     expect(notes('normal', 'normal\nmal', 'normal\nbien')).toBe('normal\nmal\nbien');
+  });
+});
+
+describe('con algo mandado guardar', () => {
+  const day = (extra: Partial<Draft>): Draft => ({ ...toDraft(undefined), ...extra });
+
+  it('lo que vuelve a como estaba también es un cambio suyo, llegara o no lo de antes', () => {
+    const was = day({ pain: 8, notes: 'nota', symptoms: [{ id: 's-1', severity: 3 }], medication: 'A' });
+    const sent = day({ pain: 3, notes: 'nota\nequivocada', medication: 'A, B' });
+    for (const saved of [was, sent]) expect(rebaseOn(was, [was, sent], saved)).toEqual(was);
+  });
+
+  it('lo que no ha tocado sale de lo guardado', () => {
+    const [was, sent] = [day({ pain: 8, mood: 1 }), day({ pain: 3, mood: 1 })];
+    expect(rebaseOn({ ...was }, [was, sent], day({ pain: 3, mood: 5, notes: 'otra' }))).toEqual(day({ pain: 8, mood: 5, notes: 'otra' }));
   });
 });
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { addDays, diffDays, parseISO, shortRange, toISO } from './dates';
 import {
   adviceSeen,
-  alikeText,
   apartText,
   applyFix,
   askedOn,
@@ -45,7 +44,7 @@ import {
   stdDev,
   unsureCycles,
   untilToday,
-  variationText,
+  summary,
   savedText,
   settle,
   waitText,
@@ -330,24 +329,58 @@ describe('ciclos que duran casi lo mismo', () => {
     expect(lookAlike([40, 41, 40])).toBe(false); // el gráfico dice que se salen de 21 a 35
     expect(lookAlike([35, 36])).toBe(false);
   });
+});
 
+describe('summary', () => {
+  /** Lo que dice Ciclos de un historial con esas duraciones. */
+  const of = (lengths: number[]) => {
+    const starts = lengths.reduce((all, n) => [...all, addDays(all[all.length - 1], n)], ['2024-01-05']);
+    return summary(overview(starts.flatMap((s) => bleed(s, 5)), [], addDays(starts[starts.length - 1], 12)));
+  };
   const last = [27, 28, 29, 28, 27, 28, 29, 28, 28, 27, 28, 28];
 
-  it('dice entre cuántos días duran los últimos', () => {
-    expect(alikeText([24, 33, ...last])).toBe('Tus últimos 12 ciclos duran entre 27 y 29 días.');
-    expect(alikeText([24, ...last.map(() => 28)])).toBe('Tus últimos 12 ciclos duran 28 días.');
+  it('la media manda, y una sola frase dice el rango y cuánto varían', () => {
+    expect(of([27, 29, 28, 31, 26, 38, 28])).toEqual({ days: 30, label: 'días de media', text: 'Tus 7 ciclos han durado entre 26 y 38 días y suelen variar unos 4.' });
   });
 
-  it('calla si ya lo dice el rango de arriba, o si hay gráfico', () => {
-    expect(alikeText(last)).toBeNull();
-    expect(alikeText([28, ...last])).toBeNull();
-    expect(alikeText([24, 33, 28])).toBeNull();
+  it('con 3 días o menos entre el más corto y el más largo, el rango ya lo dice todo', () => {
+    expect(of([27, 30, 28])!.text).toBe('Tus 3 ciclos han durado entre 27 y 30 días.');
   });
 
-  it('calla si alguno de los últimos no cuenta: no son los de arriba', () => {
+  it('con ciclos idénticos no repite el número', () => {
+    expect(of([27, 27, 27])).toEqual({ days: 27, label: 'días de media', text: 'Tus 3 ciclos han durado lo mismo.' });
+  });
+
+  it('con dos los nombra, y con uno no habla de media ni de variación', () => {
+    expect(of([30, 27])!.text).toBe('Tus 2 ciclos han durado 30 y 27 días.');
+    expect(of([28])).toEqual({ days: 28, label: 'días', text: 'Es lo que duró el único ciclo que cuenta por ahora.' });
+  });
+
+  it('con ciclos muy variables da el rango y cuánto varían, sin prometer más', () => {
+    expect(of([22, 38, 24, 36, 30])).toEqual({ days: 30, label: 'días de media', text: 'Tus 5 ciclos han durado entre 22 y 38 días y suelen variar unos 7.' });
+  });
+
+  it('si los últimos se parecen y no hay gráfico, dice cuánto duran en vez de cuánto varían', () => {
+    expect(of([24, 33, ...last])!.text).toBe('Tus 14 ciclos han durado entre 24 y 33 días; los últimos 12, entre 27 y 29.');
+    expect(of([24, 32, ...last.map(() => 28)])!.text).toBe('Tus 14 ciclos han durado entre 24 y 32 días; los últimos 12, siempre 28.');
+  });
+
+  it('si solo uno se sale entre muchos, no dice que varíen 0 días', () => {
+    expect(of([...Array.from({ length: 80 }, () => 28), 24])!.text).toBe('Tus 81 ciclos han durado entre 24 y 28 días.');
+  });
+
+  it('habla solo de los que cuentan', () => {
     const lengths = [24, 33, ...last];
-    expect(alikeText(lengths, lengths.map((_, i) => (i === 5 ? false : undefined)))).toBeNull();
-    expect(alikeText(lengths, lengths.map((_, i) => (i === 0 ? false : undefined)))).toBe('Tus últimos 12 ciclos duran entre 27 y 29 días.');
+    const said = (out: number) => summary({ lengths, said: lengths.map((_, i) => (i === out ? false : undefined)) });
+    expect(said(5)!.text).toBe('Tus 13 ciclos que cuentan han durado entre 24 y 33 días y suelen variar unos 2.');
+    expect(said(0)!.text).toBe('Tus 13 ciclos que cuentan han durado entre 27 y 33 días; los últimos 12, entre 27 y 29.');
+    expect(of([28, 28, 56])!.text).toBe('Tus 2 ciclos que cuentan han durado lo mismo.');
+  });
+
+  it('sin una media de fiar no dice nada', () => {
+    expect(of([28, 56])).toBeNull();
+    expect(of([62, 70])).toBeNull();
+    expect(summary({ lengths: [28, 29], said: [false, false] })).toBeNull();
   });
 });
 
@@ -371,19 +404,6 @@ describe('apartText', () => {
   it('calla si todos cuentan, y con el ciclo en curso, que aún no ha terminado', () => {
     expect(apartText(view(7), 6)).toBeNull();
     expect(apartText(view(7, 6), 6)).toBeNull();
-  });
-});
-
-describe('variationText', () => {
-  it('cuenta la variación en días enteros', () => {
-    expect(variationText([24, 28, 32])).toBe('Tus ciclos suelen variar unos 4 días.');
-    expect(variationText([27, 28, 29])).toBe('Tus ciclos suelen variar alrededor de un día.');
-    expect(variationText([28, 28, 28])).toBe('Tus ciclos duran casi siempre lo mismo.');
-  });
-
-  it('con menos de dos ciclos no dice nada', () => {
-    expect(variationText([28])).toBeNull();
-    expect(variationText([])).toBeNull();
   });
 });
 
@@ -755,8 +775,8 @@ describe('savedText', () => {
     expect(said(logs, [...logs, ...bleed('2026-01-04', 1)], '2026-01-04')).toBe('Guardado · Día 1 del ciclo');
   });
 
-  it('cuenta que ese día deja de abrir ciclo y que un sangrado queda fuera de la regla', () => {
-    expect(said(logs, logs.slice(1), '2026-01-05')).toBe('Guardado · Ya no abre ciclo');
+  it('cuenta que ese día deja de ser el día 1 y que un sangrado queda fuera de la regla', () => {
+    expect(said(logs, logs.slice(1), '2026-01-05')).toBe('Guardado · Ya no es el día 1');
     expect(said(logs, [...logs, ...bleed('2026-01-13', 1)], '2026-01-13')).toBe('Guardado · Fuera de la regla');
   });
 

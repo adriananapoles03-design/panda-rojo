@@ -1,9 +1,9 @@
 // Añadir una regla pasada: el día en que empezó y cuántos duró, sin teclado. Nada viene elegido: no se supone nada.
 import { useRef, useState } from 'preact/hooks';
-import { addPast, db, undoPast, type Swap } from '../db';
-import { rebaseDrafts } from '../borradores';
+import { addPast, undoPast, type Swap } from '../db';
+import { changeLogs } from '../dia';
 import { getCare, protect, updateCare } from '../device';
-import { arrowKeys, refresh } from '../hooks';
+import { arrowKeys, SLOW_TEXT, useSlow } from '../hooks';
 import { joined } from '../lib/care';
 import { countCycles, countNoted, overview, type DayLog, type Overview } from '../lib/cycle';
 import { addDays } from '../lib/dates';
@@ -33,19 +33,16 @@ export function ReglaPasada({ logs, view, pauses, today, onPause, onClose }: Pro
   const [days, setDays] = useState<number>();
   const [error, setError] = useState('');
   const busy = useRef(false);
+  const slow = useSlow();
   const flows = new Map(logs.map((l) => [l.date, l.flow]));
   const plan = start && days !== undefined ? pastPeriod(logs, start, days, today, pauses) : undefined;
   const end = start && addDays(start, (days || 1) - 1);
 
   /** Deshace la regla, salvo lo que ella haya cambiado después. */
   const undo = async (swaps: Swap[], known: number | undefined, mine: number | undefined) => {
-    const old = await db.logs.toArray();
-    const kept = await undoPast(swaps);
-    const now = await db.logs.toArray();
-    rebaseDrafts(old, now);
+    const [kept, now] = await changeLogs(() => undoPast(swaps));
     const left = countCycles(now, today);
     updateCare((care) => (left <= countNoted(view) && care.pandas === mine ? { ...care, pandas: known } : care));
-    await refresh('logs');
     return undoneText(kept, today);
   };
 
@@ -53,18 +50,14 @@ export function ReglaPasada({ logs, view, pauses, today, onPause, onClose }: Pro
     if (busy.current || !plan || plan.problem) return;
     busy.current = true;
     try {
-      const old = await db.logs.toArray();
-      const swaps = await addPast(start, days!, today);
-      // Otra ventana anotó algo que choca: al ponerse al día, la hoja dice qué.
-      if (!swaps) return await refresh('logs');
-      const now = await db.logs.toArray();
-      rebaseDrafts(old, now);
+      const [swaps, now] = await changeLogs(() => addPast(start, days!, today));
+      // Otra ventana anotó algo que choca: ya al día, la hoja dice qué.
+      if (!swaps) return;
       const next = overview(now, pauses, today);
       const known = getCare().pandas;
       updateCare((care) => joined(care, countNoted(view), countNoted(next)));
       const mine = getCare().pandas;
       protect();
-      await refresh('logs');
       dialog.close();
       avisar({ text: addedText(view, next, today), tag: 'regla pasada', undo: () => undo(swaps, known, mine) });
     } catch {
@@ -112,7 +105,7 @@ export function ReglaPasada({ logs, view, pauses, today, onPause, onClose }: Pro
       </div>
       <div class="past__foot">
         <p class="small past__plan" role="status">
-          {error || (plan ? planText(plan, start, days!, today) : start ? `Empezó el ${named(start, today)}. ¿Cuántos días duró, más o menos?` : 'Toca el día en que empezó, más o menos.')}
+          {error || (slow ? SLOW_TEXT : plan ? planText(plan, start, days!, today) : start ? `Empezó el ${named(start, today)}. ¿Cuántos días duró, más o menos?` : 'Toca el día en que empezó, más o menos.')}
         </p>
         {onPause && !start && (
           <p class="small muted past__out">

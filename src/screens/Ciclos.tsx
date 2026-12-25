@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { correct, db, loadPauses } from '../db';
-import { refresh, useAsync } from '../hooks';
+import { changeLogs } from '../dia';
+import { useAsync } from '../hooks';
 import { avisar } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
 import { Hoja, Opciones } from '../components/Hoja';
 import { Informe } from '../components/Informe';
 import { Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
-import { alikeText, apartText, askNote, CHARTED, counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, lookAlike, meanLength, missedText, overview, plural, unsureCycles, untilToday, vagueDays, variationText, waitText, type DayLog } from '../lib/cycle';
+import { Signo } from '../components/Signo';
+import { apartText, askNote, CHARTED, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, lookAlike, missedText, overview, plural, summary, unsureCycles, untilToday, vagueDays, waitText, type DayLog } from '../lib/cycle';
 import { outfit } from '../lib/collection';
 import { shortDate } from '../lib/dates';
 import { sleepPainInsight } from '../lib/insights';
@@ -84,16 +86,11 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const rows = view.cycles.slice(allRows ? 0 : -ROWS).map((c) => ({ ...c, unnoted: hasUnnoted(logs, c.start), vague: vagueDays(logs, c), tags: cycleTags(c), doubt: ['short', 'near'].includes(doubtOn(c.start, view)?.kind ?? '') })).reverse();
   const ask = askNote(view);
   const dropped = logs.filter((l) => l.period === false && isBleeding(l));
-  // Un ciclo con una regla sin anotar, o que se pidió no contar, se ve, pero no mueve las cuentas.
-  const used = counted(lengths, said);
-  const average = meanLength(lengths, said);
-  const variation = average === null ? null : variationText(used);
+  const sum = summary(view);
   const missed = missedText(lengths, said, view.rest === 'paused');
   const apart = apartText(view, ROWS);
   const recent = lengths.slice(-CHARTED);
   const outside = view.cycles.slice(0, lengths.length).slice(-CHARTED).map((c) => !c.counts);
-  // Una sola frase: lo que duran los últimos dice más que lo que varían todos.
-  const alike = alikeText(lengths, said);
   const maxLen = Math.max(35, ...recent);
   // El lienzo mide siempre lo mismo: con pocos ciclos, las barras van en el centro.
   const slot = 300 / Math.max(recent.length, 4);
@@ -101,7 +98,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
 
   const unsure = unsureCycles(view).map((c) => c.start);
   const one = unsure.length === 1;
-  const count = (counts?: boolean) => correct(unsure.map((start) => [start, { counts }])).then(() => refresh('logs'));
+  const count = (counts?: boolean) => changeLogs(() => correct(unsure.map((start) => [start, { counts }])));
   // Las dos respuestas, juntas: faltaba una o fue así.
   const confirm = (
     <div class="tabs-inline">
@@ -110,7 +107,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
         class="btn"
         onClick={() =>
           count(true).then(
-            () => avisar({ text: one ? 'Ese ciclo ya cuenta.' : 'Esos ciclos ya cuentan.', undo: () => count() }),
+            () => avisar({ text: one ? 'Ese ciclo ya cuenta.' : 'Esos ciclos ya cuentan.', undo: async () => void (await count()) }),
             () => avisar({ text: 'No se pudo guardar. Prueba otra vez.' }),
           )
         }
@@ -146,7 +143,8 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
 
       {lengths.length === 1 && (
         <div class={`card empty ${isNew}`} tabIndex={-1}>
-          <Pandito mood={outfit(1).mood} size={132} accessory={outfit(1).wears} label="Pandito del ciclo 1" />
+          {/* Una duda no se celebra: tranquilo, y más pequeño para que las respuestas suban. */}
+          <Pandito mood={one ? 'calm' : outfit(1).mood} size={one ? 96 : 132} accessory={outfit(1).wears} label="Pandito del ciclo 1" />
           <h2 class="h2">{one ? '¿Falta una regla en medio?' : `Tu primer ciclo duró ${plural(lengths[0], 'día')}`}</h2>
           <p class="muted">{one ? missed : 'Y con él llegó tu primer pandito. Cada ciclo completo suma otro.'}</p>
           {one && confirm}
@@ -157,15 +155,14 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
       {lengths.length > 1 && (
         <>
           <div class="card">
-            <div class="stats">
-              <div><strong>{lengths.length}</strong><span>ciclos completos</span></div>
-              <div><strong>{average === null ? '–' : Math.round(average)}</strong><span>días de media</span></div>
-              <div>
-                <strong>{used.length ? [...new Set([Math.min(...used), Math.max(...used)])].join(' a ') : '–'}</strong>
-                <span>{Math.min(...used) < Math.max(...used) ? 'del más corto al más largo' : 'días cada uno'}</span>
-              </div>
-            </div>
-            {(alike ?? variation) && <p class={`muted small ${missed || apart ? '' : 'alone'}`}>{alike ?? variation}</p>}
+            {sum ? (
+              <>
+                <p class="sum"><strong>{sum.days}</strong> {sum.label}</p>
+                <p class="muted small">{sum.text}</p>
+              </>
+            ) : (
+              <h2 class="h2">{missed ? '¿Falta una regla en medio?' : 'Aún sin media'}</h2>
+            )}
             {missed && <p class="muted small">{missed}</p>}
             {unsure.length > 0 && confirm}
             {apart && <p class="muted small">{apart}</p>}
@@ -200,7 +197,6 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
             <h2 id="historial" class="h2" tabIndex={-1}>Historial</h2>
             <button class="link" onClick={() => setAdding(true)}>Añadir una regla pasada</button>
           </header>
-          <p class="muted small">Toca una fecha si hay algo que corregir.</p>
           {/* Aún no es una fila: no cuenta hasta que se sepa. */}
           {ask && (
             <p class="fix">
@@ -208,29 +204,29 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
               <button class="link" onClick={() => setFixing(view.asking!.start)}>{ask.action}</button>
             </p>
           )}
-          <table class="table table--fix">
-            <thead>
-              <tr><th>Inicio</th><th>Ciclo</th><th>Regla</th></tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.start}>
-                  <td>
-                    <button class="link" aria-label={`Corregir la regla del ${shortDate(r.start, true)}`} onClick={() => setFixing(r.start)}>{shortDate(r.start, true)}</button>
-                    {r.tags.map((t) => <small key={t}>{t}</small>)}
-                    {r.vague > 0 && <small>{r.vague === r.days ? 'Regla sin detallar' : 'Con días sin detallar'}</small>}
-                    {r.doubt && <small>¿Es una regla?</small>}
-                  </td>
-                  <td>{r.length ? plural(r.length, 'día') : 'en curso'}</td>
-                  <td>{r.atLeast && 'al menos '}<span class="nowrap">{plural(r.days, 'día')}{r.unnoted && '*'}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {/* Cada fila es un botón entero, que ya dice qué es cada dato: los rótulos son solo para la vista. */}
+          <p class="row row--head" aria-hidden="true"><span>Inicio</span><span>Ciclo</span><span>Regla</span></p>
+          <ul class="rows">
+            {rows.map((r) => (
+              <li key={r.start}>
+                <button class="row" onClick={() => setFixing(r.start)}>
+                  <span>
+                    <span class="sr">Corregir la regla del </span>{shortDate(r.start, true)}
+                    {r.tags.map((t) => <small key={t}><span class="sr">. </span>{t}</small>)}
+                    {r.vague > 0 && <small><span class="sr">. </span>{r.vague === r.days ? 'Regla sin detallar' : 'Con días sin detallar'}</small>}
+                    {r.doubt && <small><span class="sr">. </span>¿Es una regla?</small>}
+                  </span>
+                  <span><span class="sr">. Ciclo: </span>{r.length ? plural(r.length, 'día') : 'en curso'}</span>
+                  <span><span class="sr">. Regla: </span>{r.atLeast && 'al menos '}{plural(r.days, 'día')}{r.unnoted && '*'}</span>
+                  <Signo d="next" />
+                </button>
+              </li>
+            ))}
+          </ul>
           {rows.some((r) => r.unnoted) && (
             <p class="muted small">* Entre medias hay algún día con el sangrado sin anotar, que no es lo mismo que «Ninguno».</p>
           )}
-          {view.cycles.length > ROWS && <VerTodos total={view.cycles.length} open={allRows} next={`.table--fix tbody tr:nth-child(${ROWS + 1}) .link`} onToggle={() => setAllRows(!allRows)} />}
+          {view.cycles.length > ROWS && <VerTodos total={view.cycles.length} open={allRows} next={`.rows > :nth-child(${ROWS + 1}) button`} onToggle={() => setAllRows(!allRows)} />}
         </div>
       )}
 
@@ -295,7 +291,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
           </label>
           <form method="dialog" class="tabs-inline">
             <button class="btn">Cancelar</button>
-            <button type="button" class="btn btn--primary" onClick={(e) => { sent.current = true; e.currentTarget.closest('dialog')!.close(); }}>Imprimir o PDF</button>
+            <button type="button" class="btn btn--primary is-whole" onClick={(e) => { sent.current = true; e.currentTarget.closest('dialog')!.close(); }}>Imprimir o PDF</button>
           </form>
         </Hoja>
       )}

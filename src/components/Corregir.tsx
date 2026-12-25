@@ -1,8 +1,9 @@
 // Corregir una regla o un ciclo. Se abre igual desde el día y desde el historial, y se aplica al tocar.
 import { useState } from 'preact/hooks';
-import { correct, db } from '../db';
+import { correct } from '../db';
 import { updateCare } from '../device';
-import { refresh } from '../hooks';
+import { changeLogs } from '../dia';
+import { refresh, SLOW_TEXT, useSlow } from '../hooks';
 import { recounted } from '../lib/care';
 import { countCycles, countNoted, cycleOf, doubtOn, isBleeding, longBefore, MIN_CYCLE_DAYS, plural, type DayLog, type Fix, type Overview } from '../lib/cycle';
 import { diffDays, shortDate, todayISO } from '../lib/dates';
@@ -18,6 +19,7 @@ interface Props {
 
 export function Corregir({ date, logs, view, back, onClose }: Props) {
   const [error, setError] = useState('');
+  const slow = useSlow();
   const log = logs.find((l) => l.date === date);
   const cycle = view.cycles.find((c) => c.start === date);
   const inside = !cycle && cycleOf(date, view);
@@ -40,14 +42,13 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
 
   const fix = async (...changes: [string, Fix][]) => {
     try {
-      await correct(changes);
-      const now = countCycles(await db.logs.toArray().catch(() => logs), todayISO());
-      updateCare((care) => recounted(care, countNoted(view), now));
+      const [, all] = await changeLogs(() => correct(changes));
+      updateCare((care) => recounted(care, countNoted(view), countCycles(all, todayISO())));
       setError('');
     } catch {
       setError('No se pudo corregir. Todo sigue como estaba: prueba otra vez.');
+      void refresh('logs');
     }
-    await refresh('logs').catch(() => undefined);
   };
 
   return (
@@ -80,7 +81,7 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
         options={[
           ...(part ? [{ value: 'part', label: `Sigue la regla del ${shortDate(part)}` }] : []),
           { value: 'start', label: part ? 'Mi regla empezó este día' : 'Es mi regla', hint: first.replaces && `La del ${shortDate(first.replaces)} dejará de contar.` },
-          { value: 'no', label: 'No es una regla', hint: 'Sigue anotado, pero no abre ciclo.' },
+          { value: 'no', label: 'No es una regla', hint: 'Sigue anotado, pero no cuenta como regla.' },
         ]}
       />
       {first.length && (
@@ -92,7 +93,7 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
           options={[{ value: true, label: 'Sí, cuéntalo' }, { value: false, label: 'No contar este ciclo' }]}
         />
       )}
-      {error && <p class="status" role="alert">{error}</p>}
+      {error ? <p class="status" role="alert">{error}</p> : slow && <p class="status" role="status">{SLOW_TEXT}</p>}
       <form method="dialog" class="tabs-inline">
         <button
           type="button"
