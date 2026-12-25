@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto';
-import { describe, expect, it } from 'vitest';
-import { addPast, addSymptom, changePauses, correct, createDb, deleteLog, hideSymptom, importBackup, loadPauses, restoreLog, restoreSymptom, markUnset, restoreSymptoms, saveLog, seedSymptoms, undoImport, undoPast } from './db';
+import { describe, expect, it, vi } from 'vitest';
+import { addPast, addSymptom, changePauses, correct, createDb, db, deleteLog, hideSymptom, importBackup, loadPauses, restoreLog, restoreSymptom, markUnset, restoreSymptoms, saveDraft, saveLog, seedSymptoms, undoImport, undoPast } from './db';
 import { makeBackup, parseBackup } from './lib/backup';
 import { overview, type DayLog } from './lib/cycle';
+import { toDraft } from './lib/drafts';
 import { changePause, endPause, startPause } from './lib/pause';
 import { DEFAULT_SYMPTOMS, symptomsFor } from './lib/symptoms';
 
@@ -15,6 +16,40 @@ describe('base local', () => {
     expect(back?.symptoms).toEqual([{ id: 's-1', severity: 2 }]);
     expect(back?.updatedAt).toBeGreaterThan(0);
     await database.delete();
+  });
+
+  it('guardar un borrador no pisa lo que otra ventana guardó sin que esta lo supiera', async () => {
+    const database = createDb('test-draft');
+    const from = toDraft(await saveLog({ date: '2026-05-01', flow: 'light', pain: 2, symptoms: [] }, database));
+    // Sin cambios por debajo, entra tal cual, también lo que quitó.
+    expect(await saveDraft('2026-05-01', { ...from, pain: undefined, mood: 3 }, from, database)).toMatchObject({ flow: 'light', pain: undefined, mood: 3 });
+    // Esta seguía viendo lo de antes.
+    await saveDraft('2026-05-01', { ...from, energy: 4 }, from, database);
+    const back = await database.logs.get('2026-05-01');
+    expect(back).toMatchObject({ flow: 'light', mood: 3, energy: 4 });
+    expect(back!.pain).toBeUndefined();
+    await database.delete();
+  });
+
+  it('un día vaciado no se borra si guarda algo que ella no ha visto', async () => {
+    const database = createDb('test-draft-empty');
+    const from = toDraft(await saveLog({ date: '2026-05-01', pain: 2, symptoms: [] }, database));
+    await saveLog({ date: '2026-05-01', pain: 2, symptoms: [], notes: 'nueva' }, database);
+    expect(await deleteLog('2026-05-01', database, from)).toBeUndefined();
+    const now = await database.logs.get('2026-05-01');
+    expect(now?.notes).toBe('nueva');
+    expect(await deleteLog('2026-05-01', database, toDraft(now))).toEqual(now);
+    expect(await database.logs.count()).toBe(0);
+    await database.delete();
+  });
+
+  it('si la base no se pudo abrir, el siguiente intento vuelve a probar', async () => {
+    const broken = vi.spyOn(indexedDB, 'open').mockImplementation(() => { throw new DOMException('no', 'InvalidStateError'); });
+    await expect(db.logs.toArray()).rejects.toThrow();
+    broken.mockRestore();
+    await new Promise((ok) => setTimeout(ok, 10));
+    expect(await db.logs.toArray()).toEqual([]);
+    await db.delete();
   });
 
   it('siembra los síntomas por defecto solo una vez', async () => {

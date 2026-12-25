@@ -2,7 +2,7 @@
 import Dexie, { type Table } from 'dexie';
 import { readLog, writeLog, type Backup, type StoredLog } from './lib/backup';
 import { applyFix, bringBack, carryFix, isPeriodDay, same, type DayLog, type Fix } from './lib/cycle';
-import { draftToLog, toDraft } from './lib/drafts';
+import { draftToLog, mergeDraft, sameDraft, toDraft, type Draft } from './lib/drafts';
 import { mergeCopy, undoLogs, undoPauses, undoSymptoms, type Merge } from './lib/merge';
 import { pastPeriod, type Kept } from './lib/past';
 import { readPauses, type Pause } from './lib/pause';
@@ -46,6 +46,9 @@ export function createDb(name?: string): PandaDB {
 }
 
 export const db = createDb();
+
+// Si un intento de abrirla falla, Dexie no vuelve a probar: así, lo siguiente que se lea o se guarde prueba otra vez.
+db.on('close', () => setTimeout(() => db.hasFailed() && db.close({ disableAutoOpen: false })));
 
 /** Carga los síntomas por defecto la primera vez. Los ocultos cuentan: quitarlos todos es una elección. */
 export async function seedSymptoms(database: PandaDB = db): Promise<void> {
@@ -160,16 +163,29 @@ export async function saveLog(log: Omit<DayLog, 'updatedAt'>, database: PandaDB 
   return full;
 }
 
+/**
+ * Guarda un borrador que partía de `from`. Si el día cambió sin que esta ventana lo supiera, solo entra lo que ella cambió,
+ * como cuando otra ventana avisa. Nada, si así no queda nada que guardar.
+ */
+export const saveDraft = (date: string, draft: Draft, from: Draft, database: PandaDB = db): Promise<DayLog | undefined> =>
+  database.transaction('rw', database.logs, database.outbox, async () => {
+    const there = await database.logs.get(date);
+    const now = toDraft(there);
+    const log = draftToLog(date, sameDraft(now, from) ? draft : mergeDraft(now, draft, from));
+    return log ? saveLog(log, database) : there;
+  });
+
 /** Corrige reglas o ciclos sobre lo que haya guardado en este momento, sin tocar nada más. O entra todo, o nada. */
 export const correct = (changes: [date: string, change: Fix][], database: PandaDB = db) =>
   database.transaction('rw', database.logs, database.outbox, async () => {
     for (const [date, change] of changes) await putLogs(applyFix(await database.logs.toArray(), date, change), database);
   });
 
-/** Borra un día y devuelve lo que había, para poder deshacerlo. */
-export const deleteLog = (date: string, database: PandaDB = db) =>
+/** Borra un día y devuelve lo que había, para poder deshacerlo. Con `from`, solo si sigue siendo lo que ella veía. */
+export const deleteLog = (date: string, database: PandaDB = db, from?: Draft) =>
   database.transaction('rw', database.logs, database.outbox, async () => {
     const logs = await database.logs.toArray();
+    if (from && !sameDraft(toDraft(logs.find((l) => l.date === date)), from)) return;
     await putLogs(carryFix(logs, date), database);
     await database.logs.delete(date);
     await database.outbox.delete(date);

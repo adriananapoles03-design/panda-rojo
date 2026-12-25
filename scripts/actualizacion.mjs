@@ -284,7 +284,9 @@ await scene('Desde la versión publicada, sana', async (p) => {
   await page.until((x) => x.app);
   const seen = await page.until((x) => x.app && x.js === 'A');
   opens('la primera visita acaba en la nueva', seen, 'A');
-  check('el borrador sigue', draft, !!draft && draft === (await page.ev("localStorage.getItem('panda-rojo:borradores')")));
+  // La nueva le añade de qué partía (`from`); lo escrito es lo mismo.
+  const kept = await page.ev("localStorage.getItem('panda-rojo:borradores')");
+  check('el borrador sigue', kept, !!draft && draft === JSON.stringify(JSON.parse(kept), (k, v) => (k === 'from' ? undefined : v)));
   await wait(1500);
   check('se recarga una sola vez', seen, (await page.state()).marca === seen.marca);
   await page.close();

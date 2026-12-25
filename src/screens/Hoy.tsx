@@ -1,9 +1,9 @@
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
-import { drafts, latestDraft, saving, setDraftFor } from '../borradores';
+import { db, deleteLog, loadPauses, restoreLog, saveDraft } from '../db';
+import { bases, drafts, latestDraft, saving, setDraftFor } from '../borradores';
 import { getCare, makeCopy, protect, updateCare, type Said } from '../device';
-import { arrowKeys, refresh, useAsync, useConfirm, useSlide } from '../hooks';
+import { arrowKeys, prime, refresh, useAsync, useConfirm, useSlide } from '../hooks';
 import { whenSeen } from '../visto';
 import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
@@ -39,7 +39,7 @@ import {
 import { collected, copyAge, met, offerCopy, postponed, remindCopy, shown, waiting } from '../lib/care';
 import { award, awaited, newPandas, outfit } from '../lib/collection';
 import { addDays, formatDate, shortDate, shortRange, todayISO } from '../lib/dates';
-import { draftToLog, keepDraft, mergeDraft, pendingDrafts, sameDraft, toDraft, type Draft } from '../lib/drafts';
+import { draftToLog, keepDraft, mergeDraft, pendingDrafts, rebase, sameDraft, toDraft, type Draft } from '../lib/drafts';
 import { parseSleep, showSleep, stepSleep, toggle, usualSleep } from '../lib/fields';
 import { hasMedication, joinTyped, recentMedications, splitTyped, toggleMedication, type Typed } from '../lib/medication';
 import { panditoMood } from '../lib/mood';
@@ -323,7 +323,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
 
   const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     const next = { ...(latestDraft(date) ?? draft), [key]: value };
-    setDraftFor(date, !saving.includes(date) && sameDraft(next, toDraft(current)) ? undefined : next);
+    setDraftFor(date, !saving.includes(date) && sameDraft(next, toDraft(current)) ? undefined : next, bases.get(date) ?? toDraft(current));
     setDraft(next);
     retirarTexto();
     hush();
@@ -345,7 +345,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   /** Recupera un borrador sin perder lo anotado desde entonces, que partía de `from`. */
   const recover = (saved: Draft, from: Draft, log?: DayLog) => {
     const merged = mergeDraft(saved, latestDraft(date) ?? from, from);
-    setDraftFor(date, sameDraft(merged, toDraft(log)) ? undefined : merged);
+    setDraftFor(date, sameDraft(merged, toDraft(log)) ? undefined : merged, toDraft(log));
     return refresh('logs');
   };
 
@@ -361,18 +361,18 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   };
 
   /** Borra el día. Deshacer devuelve el registro exacto, los cambios sin guardar que tuviera y lo anotado después. */
-  const remove = async (text: string, unsaved?: Draft) => {
+  const remove = async (text: string, unsaved?: Draft, from?: Draft) => {
     if (removing.current) return;
     removing.current = true;
     let before: DayLog | undefined;
     try {
-      before = await deleteLog(date);
+      before = await deleteLog(date, db, from);
     } catch {
       return setError('No se pudo borrar. Todo sigue como estaba.');
     } finally {
       removing.current = false;
     }
-    // Ya lo había borrado otra copia abierta de la app: basta con ponerse al día.
+    // Otra copia abierta de la app ya lo había borrado, o le había añadido algo: basta con ponerse al día.
     if (!before) return refresh('logs');
     const log = before;
     setDraftFor(date);
@@ -381,7 +381,12 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     measure();
     await refresh('logs');
     // Quitar un día puede partir un ciclo en dos: eso no gana otro pandito.
-    const now = countCycles(await db.logs.toArray().catch(() => []), today);
+    const now = countCycles(await db.logs.toArray().catch(() => {
+      // Borrado sí está: lo último leído ya no vale para este día.
+      const left = logs.filter((l) => l.date !== date);
+      prime('logs', left);
+      return left;
+    }), today);
     if (now > count) updateCare((care) => collected(care, now));
     avisar({
       text,
@@ -395,31 +400,40 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   };
 
   const save = async () => {
-    const next = draftToLog(date, draft);
+    // Juntos: otra ventana pudo cambiar los dos sin que aquí se haya pintado aún.
+    const sent = latestDraft(date) ?? draft;
+    const from = bases.get(date) ?? toDraft(current);
+    const next = draftToLog(date, sent);
     hush();
     if (!next) {
-      if (current) return remove(`El ${shortDate(date)} quedó vacío y lo he quitado.`);
+      if (current) return remove(`El ${shortDate(date)} quedó vacío y lo he quitado.`, undefined, from);
       setDraftFor(date);
       setDraft(toDraft(undefined));
       focusBar();
       return avisar({ text: 'Aún no hay nada que guardar.' });
     }
     // Si algo cambia mientras se guarda, ese cambio sigue pendiente.
-    const settle = (log?: DayLog) => setDraftFor(date, keepDraft(latestDraft(date), draft, log));
+    const settle = (log?: DayLog) => {
+      const left = keepDraft(latestDraft(date), sent, log);
+      setDraftFor(date, left && rebase(left, { ...next, updatedAt: 0 }, log), toDraft(log));
+    };
     const held = !!bar.current?.contains(document.activeElement);
     const known = getCare().pandas ?? count;
     let after = view;
     let copyDue = false;
     saving.push(date);
     try {
-      const log = await saveLog(next);
+      const log = await saveDraft(date, sent, from);
       settle(log);
       measure();
-      await reloadLogs().catch(() => undefined);
+      await reloadLogs();
       const all = await db.logs.toArray().catch(() => undefined);
       if (all) {
         after = overview(all, pauses, today);
         copyDue = offerCopy(getCare(), all, today);
+      } else if (log) {
+        // Guardado está: que no se vea lo de antes.
+        prime('logs', [...logs.filter((l) => l.date !== date), { ...current, ...log }].sort((a, b) => (a.date < b.date ? -1 : 1)));
       }
       settle(log);
     } catch {
