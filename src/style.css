@@ -417,12 +417,14 @@ dialog {
 }
 dialog[open] { opacity: 1; transform: none; pointer-events: auto; transition: transform 0.24s var(--out), opacity 0.24s var(--out); }
 /* En su propia regla: agrupada con `dialog`, el minificador la pierde. Lo comprueba scripts/stamp-sw.mjs. */
-dialog::backdrop { background: rgb(13 17 34 / 0.5); opacity: 0; pointer-events: none; transition: opacity 0.18s linear, display 0.18s allow-discrete, overlay 0.18s allow-discrete; }
+dialog::backdrop { background: rgb(59 31 23 / 0.45); opacity: 0; pointer-events: none; transition: opacity 0.18s linear, display 0.18s allow-discrete, overlay 0.18s allow-discrete; }
 dialog[open]::backdrop { opacity: 1; pointer-events: auto; transition: opacity 0.24s var(--out); }
 @starting-style {
   dialog[open] { opacity: 0; transform: translateY(24px); }
   dialog[open]::backdrop { opacity: 0; }
 }
+/* Cálido de día y azul de noche. Aquí y no en un token: no todos los navegadores los heredan en el fondo. */
+@media (prefers-color-scheme: dark) { dialog::backdrop { background: rgb(13 17 34 / 0.6); } }
 dialog p { margin: 0; }
 dialog .btn { flex: 1; }
 .hoja { overscroll-behavior: contain; }
@@ -433,13 +435,14 @@ dialog .btn { flex: 1; }
 
 /* Añadir una regla pasada: alto fijo, para que nada se mueva bajo el dedo al cambiar de mes o al crecer el texto. */
 .past[open] { display: flex; }
-.past { flex-direction: column; height: 43.5rem; max-height: calc(100dvh - 28px - env(safe-area-inset-bottom)); padding-bottom: 0; overflow-y: auto; scroll-padding-bottom: 9rem; }
+.past { flex-direction: column; height: 42.5rem; max-height: calc(100dvh - 28px - env(safe-area-inset-bottom)); padding-bottom: 0; overflow-y: auto; scroll-padding-bottom: 9rem; }
 .past__body { flex: 1 0 auto; }
 /* El pie se queda a la vista; con letra muy grande o poco alto no se fija, y la hoja se desplaza entera. */
 .past__foot { position: sticky; bottom: min(0px, (100dvh - 36rem) * 999); margin: 8px -16px 0; padding: 0 16px 12px; background: var(--card); border-top: 1px solid var(--line); }
 .past .cal-nav { margin: 0; }
 .past .cal-nav .btn { flex: none; }
-.past .grid { margin: 0 -15px; }
+/* Un mes de cuatro o cinco semanas ocupa lo mismo que uno de seis: ni hueco sobre el pie, ni nada que salte. */
+@media (min-height: 46em) { .past .grid { min-height: calc(1.5rem + 276px); grid-template-rows: auto; grid-auto-rows: 1fr; } }
 .past .cell { min-height: 44px; }
 .cell:disabled { opacity: 0.4; cursor: default; }
 /* Borde de tinta, como en el sangrado elegido: «Medio» casi comparte color. */
@@ -452,9 +455,10 @@ dialog .btn { flex: 1; }
 .past__plan { min-height: 4rem; padding-top: 8px; line-height: 1.4; }
 .past__plan:has(+ .past__out) { min-height: 0; }
 .past .tabs-inline { margin-top: 4px; }
+@media (max-width: 389px) { .past .grid { gap: 1px; margin: 0 -8px; } }
 @media (max-width: 359px) {
   .past { width: 100%; }
-  .past .grid { gap: 1px; }
+  .past .grid { margin: 0 -15px; }
   .past .scale { gap: 4px; }
 }
 
