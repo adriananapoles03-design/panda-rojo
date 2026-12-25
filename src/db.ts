@@ -117,10 +117,10 @@ export const importBackup = (backup: Backup, database: PandaDB = db): Promise<Im
   });
 
 /**
- * Deja la base como estaba antes de importar, salvo lo que ella haya cambiado después. Devuelve los días en los que se
- * respetó algo. `drafted`: síntomas de los borradores, que no pueden perder su nombre.
+ * Deja la base como estaba antes de importar, salvo lo que ella haya cambiado después. Devuelve en qué días, y
+ * si en una pausa, se respetó algo. `drafted`: síntomas de los borradores, que no pueden perder su nombre.
  */
-export const undoImport = ({ before, after }: Imported, drafted: string[], database: PandaDB = db): Promise<string[]> =>
+export const undoImport = ({ before, after }: Imported, drafted: string[], database: PandaDB = db): Promise<{ days: string[]; pause: boolean }> =>
   database.transaction('rw', database.logs, database.symptoms, database.meta, database.outbox, async () => {
     const now = await snapshot(database);
     const { logs, kept } = undoLogs(before.logs, after.logs, now.logs);
@@ -136,11 +136,13 @@ export const undoImport = ({ before, after }: Imported, drafted: string[], datab
     await database.symptoms.bulkDelete(now.symptoms.filter((s) => !symptoms.some((k) => k.id === s.id)).map((s) => s.id));
     await database.symptoms.bulkPut(symptoms);
 
-    if (same(before.pauses, after.pauses)) return kept;
-    if (!same(now.pauses, after.pauses)) await changePauses((pauses) => undoPauses(pauses, readPauses(before.pauses?.value), readPauses(after.pauses?.value)), database);
+    if (same(before.pauses, after.pauses)) return { days: kept, pause: false };
+    const was = readPauses(before.pauses?.value);
+    const { pauses, kept: pause } = undoPauses(readPauses(now.pauses?.value), was, readPauses(after.pauses?.value));
+    if (!same(pauses, was)) await changePauses(() => pauses, database);
     else if (before.pauses) await database.meta.put(before.pauses);
     else await database.meta.delete(PAUSES);
-    return kept;
+    return { days: kept, pause };
   });
 
 /** Escribe unos registros y los deja pendientes de enviar. Va siempre dentro de una transacción. */

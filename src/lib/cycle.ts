@@ -354,17 +354,6 @@ export function reconcile(logs: DayLog[], sides: DayLog[][]): DayLog[] {
       for (const l of twice) now.set(l.date, without(now.get(l.date)!, key));
       now.set(first, given(now.get(first)!, key, newest(twice), first, origin));
     }
-    // La que había pasado a un día que llega sin ella: el día de origen aún la guarda apagada, así que nadie la quitó.
-    for (const { date, off } of logs) {
-      if (off?.[key] === undefined) continue;
-      const origin = originOf(off, key, date);
-      if (holders(all(), origin).length) continue;
-      const moved = sides.flatMap((side, i) => (held[i].has(date) ? holders(side, origin) : []))[0];
-      const to = moved && now.get(moved.date);
-      // Si de ese ciclo ya se dijo otra cosa, manda esa.
-      if (key === 'counts' && to && periods(all()).some((p) => p.said !== undefined && within(to.date, p))) continue;
-      if (to && isBleeding(to) && to[key] === undefined) now.set(to.date, given(to, key, moved, to.date, origin));
-    }
   }
 
   for (const l of settle(all())) now.set(l.date, l);

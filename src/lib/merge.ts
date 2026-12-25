@@ -19,11 +19,15 @@ export interface Merge extends Stored {
   added: number; // días que aquí no están
   updated: number; // días en los que la copia es más reciente
   kept: number; // días en los que lo de aquí es más reciente
+  doubted: number; // días de la copia guardados en el futuro, según el reloj de este móvil
   fixed: number; // días de aquí en los que cambia lo que se dijo de una regla o un ciclo
   paused: number; // pausas que entran
+  clashing: number; // pausas de la copia que no entran
   pausing: boolean; // las estimaciones pasan a estar en pausa
   listed: boolean; // cambia la lista de síntomas
   changes: boolean;
+  complete: boolean; // aquí ya está, igual, todo lo de la copia
+  tied: boolean; // algo distinto se queda fuera sin que lo de aquí sea más reciente
 }
 
 /**
@@ -34,8 +38,10 @@ export interface Merge extends Stored {
 export function mergeCopy(mine: Stored, copy: Stored, now = Date.now()): Merge {
   const here = byDay(mine.logs);
   const theirs = new Map<string, DayLog>();
+  const future = (l: DayLog) => l.updatedAt > now + SKEW;
+  const early = new Set(copy.logs.filter(future).map((l) => l.date));
   for (const log of copy.logs) {
-    const l = log.updatedAt >= 0 && log.updatedAt <= now + SKEW ? log : { ...log, updatedAt: 0 };
+    const l = log.updatedAt >= 0 && !future(log) ? log : { ...log, updatedAt: 0 };
     if (!(theirs.get(l.date)?.updatedAt! >= l.updatedAt)) theirs.set(l.date, l);
   }
   const newer = (l: DayLog) => !here.has(l.date) || l.updatedAt > here.get(l.date)!.updatedAt;
@@ -48,7 +54,7 @@ export function mergeCopy(mine: Stored, copy: Stored, now = Date.now()): Merge {
   const won = (l: DayLog) => !same(mixed.get(l.date), here.get(l.date));
   const fixed = logs.filter((l) => {
     const old = here.get(l.date);
-    return !won(l) && (l.period !== old?.period || l.counts !== old?.counts);
+    return !won(l) && (l.period !== old?.period || l.counts !== old?.counts || l.gap !== old?.gap);
   });
 
   const symptoms = mergeSymptoms(mine.symptoms, copy.symptoms);
@@ -58,20 +64,33 @@ export function mergeCopy(mine: Stored, copy: Stored, now = Date.now()): Merge {
   const added = logs.filter((l) => !here.has(l.date)).length;
   // Al encajar las respuestas, alguno puede acabar como estaba.
   const updated = logs.filter((l) => here.has(l.date) && won(l) && !same(l, here.get(l.date))).length;
+  const other = [...theirs.values()].filter((l) => !same(l, here.get(l.date)));
+  const doubted = other.filter((l) => !l.updatedAt && early.has(l.date));
+  const clashing = copy.pauses.filter((p) => !pauses.some((o) => same(o, p))).length;
+  const known = (s: Symptom) => mine.symptoms.some((m) => (m.id === s.id || m.name === s.name) && !m.hidden === !s.hidden);
   const changes = added + updated + fixed.length + paused > 0 || listed;
+  const kept = other.filter((l) => l.updatedAt < here.get(l.date)?.updatedAt! && !doubted.includes(l) && !fixed.some((f) => f.date === l.date)).length;
+  const rest = clashing > 0 || !copy.symptoms.every(known);
   return {
     logs: changes ? logs : [],
-    symptoms, pauses, paused, listed, added, updated, changes,
-    kept: [...theirs.values()].filter((l) => l.updatedAt < here.get(l.date)?.updatedAt! && !same(l, here.get(l.date)) && !fixed.some((f) => f.date === l.date)).length,
+    symptoms, pauses, paused, clashing, listed, added, updated, kept, changes,
+    doubted: doubted.length,
     fixed: fixed.length,
     pausing: !activePause(mine.pauses) && !!activePause(pauses),
+    complete: !other.length && !rest,
+    tied: other.length > kept || rest,
   };
 }
 
 /** Lo que va a pasar, dicho antes: solo las frases que hacen falta. */
-export function importText({ added, updated, kept, fixed, paused, pausing, listed, changes }: Merge): string[] {
-  if (!changes) return [kept ? 'No cambia nada: lo que tienes aquí es igual o más reciente.' : 'No cambia nada: ya tienes aquí todo lo de esta copia.'];
+export function importText({ added, updated, kept, doubted, fixed, paused, clashing, pausing, listed, changes, complete, tied }: Merge): string[] {
   const say = (n: number, one: string, many: string) => (n === 1 ? one : n ? many : '');
+  const nothing = complete ? 'ya tienes aquí todo lo de esta copia' : tied ? 'se queda lo que tienes aquí' : 'lo que tienes aquí es igual o más reciente';
+  const rest = [
+    say(clashing, 'Una pausa de la copia no entra: coincide con la que tienes aquí.', `${clashing} pausas de la copia no entran: coinciden con lo que tienes aquí.`),
+    say(doubted, '1 día de la copia parece guardado', `${doubted} días de la copia parecen guardados`) + (doubted ? ' en el futuro: mira si este móvil tiene bien la fecha.' : ''),
+  ];
+  if (!changes) return [`No cambia nada: ${nothing}.`, ...rest].filter(Boolean);
   return [
     say(added, 'Entra 1 día que aquí no está.', `Entran ${added} días que aquí no están.`),
     say(updated, '1 día se actualiza: en la copia es más reciente.', `${updated} días se actualizan: en la copia son más recientes.`),
@@ -80,6 +99,7 @@ export function importText({ added, updated, kept, fixed, paused, pausing, liste
     paused === 1 && pausing ? 'Las estimaciones quedarán en pausa, como en la copia.'
     : say(paused, 'Entra 1 pausa', `Entran ${paused} pausas`) + (pausing ? ', y las estimaciones quedarán en pausa.' : paused ? '.' : ''),
     listed ? 'Tu lista de síntomas se completa con la de la copia.' : '',
+    ...rest,
   ].filter(Boolean);
 }
 
@@ -89,7 +109,7 @@ export function importedText({ added, updated, pausing }: Merge): string {
     added && `${plural(added, 'día')} ${added === 1 ? 'nuevo' : 'nuevos'}`,
     updated && `${added ? updated : plural(updated, 'día')} ${updated === 1 ? 'actualizado' : 'actualizados'}`,
   ].filter(Boolean).join(' y ');
-  return `Copia importada${days && `: ${days}`}.${pausing ? ' Las estimaciones están en pausa.' : ''}`;
+  return `Copia importada${days && `: ${days}`}.${pausing ? ' Las estimaciones han quedado en pausa.' : ''}`;
 }
 
 /** El sangrado y lo que se dijo de él van juntos: si ella cambió algo, se queda todo lo suyo. */
@@ -133,12 +153,20 @@ export const undoSymptoms = (before: Symptom[], after: Symptom[], now: Symptom[]
     return was ?? (used.includes(s.id) ? { ...s, hidden: true } : []);
   });
 
-/** Las pausas al deshacer: se van las que entraron, salvo las que ella haya tocado. */
-export const undoPauses = (now: Pause[], before: Pause[], after: Pause[]): Pause[] => {
-  const is = (p: Pause) => (o: Pause) => same(o, p);
-  return now.filter((p) => before.some(is(p)) || !after.some(is(p)));
-};
+/**
+ * Las pausas al deshacer: se van las que entraron, también si ella solo las terminó. `kept`: si alguna se queda porque
+ * le cambió otra cosa; al cambiarle el inicio, la que entró abierta ya no aparece.
+ */
+export function undoPauses(now: Pause[], before: Pause[], after: Pause[]): { pauses: Pause[]; kept: boolean } {
+  const own = (p: Pause) => before.some((b) => same(b, p));
+  const brought = after.filter((p) => !own(p));
+  const pauses = now.filter((p) => own(p) || !brought.some((b) => same(b, p) || (!b.to && same(b, { ...p, to: undefined }))));
+  const moved = brought.some((b) => !b.to && !now.some((p) => p.from === b.from));
+  return { pauses, kept: pauses.some((p) => !own(p) && (brought.some((b) => b.from === p.from) || (moved && !after.some((a) => a.from === p.from)))) };
+}
 
 /** Lo que no se deshizo porque ella lo cambió después, si hay algo. */
-export const undoneText = (kept: string[], today: string): string | undefined =>
-  kept.length ? `Deshecho, salvo lo que cambiaste después ${kept.length === 1 ? `el ${named(kept[0], today)}` : `en ${kept.length} días`}.` : undefined;
+export function undoneText(days: string[], today: string, pause = false): string | undefined {
+  const where = [days.length === 1 ? `el ${named(days[0], today)}` : days.length ? `en ${days.length} días` : '', pause && 'en la pausa'].filter(Boolean);
+  return where.length ? `Deshecho, salvo lo que cambiaste después ${where.join(' y ')}.` : undefined;
+}

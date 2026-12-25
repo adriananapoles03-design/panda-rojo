@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyFix, carryFix, isBleeding, periods, same, type DayLog, type Flow } from './cycle';
 import { addDays, diffDays } from './dates';
-import { importedText, importText, mergeCopy, undoLogs, undoneText, undoSymptoms, type Stored } from './merge';
+import { importedText, importText, mergeCopy, undoLogs, undoneText, undoPauses, undoSymptoms, type Stored } from './merge';
+import type { Pause } from './pause';
 import { DEFAULT_SYMPTOMS } from './symptoms';
 
 const NOW = Date.UTC(2026, 4, 30);
@@ -35,7 +36,8 @@ describe('qué registro vale al importar', () => {
 
   it('una fecha de cambio que aún no ha llegado no gana a nada, y al entrar no se queda con ella', () => {
     const wrong = { ...recent, updatedAt: Date.UTC(2099, 0, 1), notes: 'reloj mal' };
-    expect(merge([old], [wrong])).toMatchObject({ logs: [], updated: 0, kept: 1 });
+    // Tampoco se dice que lo de aquí sea más reciente: no se sabe.
+    expect(merge([old], [wrong])).toMatchObject({ logs: [], updated: 0, kept: 0, doubted: 1 });
     expect(merge([], [wrong]).logs).toEqual([{ ...wrong, updatedAt: 0 }]);
     // Una vez dentro, cualquier copia con una fecha buena puede ponerla al día.
     expect(after(after([], [wrong]), [old])).toEqual([old]);
@@ -70,11 +72,11 @@ describe('las respuestas al mezclar', () => {
     expect(saidOf(after(mine, copy))).toEqual([['05-01', false, undefined], ['05-02', undefined, undefined]]);
   });
 
-  it('una respuesta que pasó a otro día no se pierde si ese día llega más nuevo sin ella', () => {
-    const mine = [day('2026-05-01', 200, { flow: 'none', off: { period: false } }), bled('2026-05-02', 200, { period: false, from: { period: '2026-05-01' } })];
-    const copy = [bled('2026-05-01', 100, { period: false }), bled('2026-05-02', 300, { pain: 4 })];
-    const now = after(mine, copy);
-    expect(now[1]).toMatchObject({ pain: 4, period: false, from: { period: '2026-05-01' } });
+  it('si solo cambia el porqué de no contar un ciclo, también se dice', () => {
+    const mine = [bled('2026-05-01', 100, { counts: false, gap: true }), bled('2026-05-28', 100)];
+    const copy = [bled('2026-05-02', 200, { counts: false, from: { counts: '2026-05-01' } })];
+    expect(after(mine, copy)[0]).toMatchObject({ counts: false, gap: undefined });
+    expect(merge(mine, copy)).toMatchObject({ added: 1, fixed: 1 });
   });
 
   it('si un ciclo tiene dos respuestas sobre si cuenta, vale la más nueva aunque esté en un día posterior', () => {
@@ -226,6 +228,29 @@ describe('deshacer una importación', () => {
   });
 });
 
+describe('deshacer las pausas', () => {
+  const mine: Pause[] = [{ from: '2025-01-01', to: '2025-02-01' }];
+  const all: Pause[] = [...mine, { from: '2026-03-01' }];
+  const undo = (now: Pause[]) => undoPauses(now, mine, all);
+
+  it('la que trajo la copia se va, también si ella solo la terminó', () => {
+    expect(undo(all)).toEqual({ pauses: mine, kept: false });
+    expect(undo([...mine, { from: '2026-03-01', to: '2026-05-30' }])).toEqual({ pauses: mine, kept: false });
+    expect(undo(mine)).toEqual({ pauses: mine, kept: false });
+  });
+
+  it('si le cambió otra cosa, se queda y se dice', () => {
+    for (const p of [{ from: '2026-03-01', reason: 'embarazo' as const }, { from: '2026-03-01', to: '2026-05-30', reason: 'otro' as const }, { from: '2026-02-20' }])
+      expect(undo([...mine, p])).toEqual({ pauses: [...mine, p], kept: true });
+  });
+
+  it('una que terminaba y ella retomó también se queda; una suya aparte no se toca ni se nombra', () => {
+    expect(undoPauses([{ from: '2026-03-01' }], [], [{ from: '2026-03-01', to: '2026-05-30' }])).toEqual({ pauses: [{ from: '2026-03-01' }], kept: true });
+    const own = { from: '2026-05-30' };
+    expect(undoPauses([...mine, own], [], mine)).toEqual({ pauses: [own], kept: false });
+  });
+});
+
 describe('lo que se dice', () => {
   const text = (mine: DayLog[], copy: DayLog[]) => importText(merge(mine, copy)).join(' ');
   const days = (n: number, updatedAt: number, from = 0) => Array.from({ length: n }, (_, i) => day(addDays('2026-05-01', from + i), updatedAt, { pain: updatedAt }));
@@ -240,13 +265,36 @@ describe('lo que se dice', () => {
   it('si no cambia nada, lo dice', () => {
     expect(text(days(2, 2), days(2, 2))).toBe('No cambia nada: ya tienes aquí todo lo de esta copia.');
     expect(text(days(2, 5), days(2, 2))).toBe('No cambia nada: lo que tienes aquí es igual o más reciente.');
+    // Guardados a la vez y distintos: ni es lo mismo ni es más reciente.
+    expect(text(days(1, 2), days(1, 2).map((l) => ({ ...l, pain: 9 })))).toBe('No cambia nada: se queda lo que tienes aquí.');
+    const hidden = DEFAULT_SYMPTOMS.map((s, i) => (i ? s : { ...s, hidden: true }));
+    expect(importText(mergeCopy(has([], hidden), has([]), NOW))).toEqual(['No cambia nada: se queda lo que tienes aquí.']);
+  });
+
+  it('una pausa de la copia que no entra se dice, también si aquí sigue abierta y allí ya terminó', () => {
+    const say = (mine: Pause[], copy: Pause[]) => importText(mergeCopy({ ...has([]), pauses: mine }, { ...has([]), pauses: copy }, NOW));
+    const [open, ended] = [{ from: '2026-01-01' }, { from: '2026-01-01', to: '2026-02-01' }];
+    const none = 'No cambia nada: se queda lo que tienes aquí.';
+    const one = 'Una pausa de la copia no entra: coincide con la que tienes aquí.';
+    expect(say([open], [ended])).toEqual([none, one]);
+    expect(say([ended], [open])).toEqual([none, one]);
+    expect(say([open], [{ from: '2026-01-05', to: '2026-01-09' }, { from: '2026-03-01' }])).toEqual([none, '2 pausas de la copia no entran: coinciden con lo que tienes aquí.']);
+    expect(say([ended], [ended, { from: '2025-01-01', to: '2025-02-01' }])).toEqual(['Entra 1 pausa.']);
+    expect(say([ended], [ended])).toEqual(['No cambia nada: ya tienes aquí todo lo de esta copia.']);
+  });
+
+  it('avisa si la copia parece del futuro: quizá el reloj de este móvil va atrasado', () => {
+    const later = (n: number) => days(n, 1).map((l) => ({ ...l, updatedAt: NOW + 10 * 86_400_000 }));
+    expect(text([], later(1))).toBe('Entra 1 día que aquí no está. 1 día de la copia parece guardado en el futuro: mira si este móvil tiene bien la fecha.');
+    expect(text(days(2, 5), later(2))).toBe('No cambia nada: se queda lo que tienes aquí. 2 días de la copia parecen guardados en el futuro: mira si este móvil tiene bien la fecha.');
+    expect(text(days(1, 1), later(1))).toBe('No cambia nada: ya tienes aquí todo lo de esta copia.');
   });
 
   it('nombra las pausas y los síntomas si también cambian', () => {
     const copy = { logs: [], symptoms: [...DEFAULT_SYMPTOMS, { id: 'c-1', name: 'Migraña', order: 8 }], pauses: [{ from: '2026-01-01', to: '2026-02-01' }, { from: '2026-03-01' }] };
     const plan = mergeCopy(has([]), copy, NOW);
     expect(importText(plan)).toEqual(['Entran 2 pausas, y las estimaciones quedarán en pausa.', 'Tu lista de síntomas se completa con la de la copia.']);
-    expect(importedText(plan)).toBe('Copia importada. Las estimaciones están en pausa.');
+    expect(importedText(plan)).toBe('Copia importada. Las estimaciones han quedado en pausa.');
   });
 
   it('después: lo que entró y, al deshacer, lo que se respetó', () => {
@@ -254,6 +302,8 @@ describe('lo que se dice', () => {
     expect(importedText(merge(days(2, 1), days(5, 2)))).toBe('Copia importada: 3 días nuevos y 2 actualizados.');
     expect(importedText(merge(days(1, 1), days(1, 2)))).toBe('Copia importada: 1 día actualizado.');
     expect(undoneText([], '2026-05-30')).toBeUndefined();
+    expect(undoneText([], '2026-05-30', true)).toBe('Deshecho, salvo lo que cambiaste después en la pausa.');
+    expect(undoneText(['2026-05-01'], '2026-05-30', true)).toBe('Deshecho, salvo lo que cambiaste después el 1 may y en la pausa.');
     expect(undoneText(['2026-05-01'], '2026-05-30')).toBe('Deshecho, salvo lo que cambiaste después el 1 may.');
     expect(undoneText(['2026-05-01', '2026-05-02'], '2026-05-30')).toBe('Deshecho, salvo lo que cambiaste después en 2 días.');
   });

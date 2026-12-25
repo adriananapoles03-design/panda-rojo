@@ -51,7 +51,7 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 | Al volver | No se estima hasta la próxima regla. Los ciclos que comparten algún día con la pausa se ven, pero no entran en las cuentas ni se les nombra fase, salvo que se pida contarlos. Los de antes de la pausa sí cuentan. | Mezclarlos daría fechas basadas en ciclos que no eran los suyos. | **Decisión nuestra.** No hemos buscado cuánto tardan los ciclos en volver a parecerse a los de antes: las primeras fechas pueden fallar más. |
 | Fechas | Se guarda desde qué día y hasta cuál; el inicio se puede adelantar. Encender y apagar el mismo día no deja nada, y volver a encender el día en que se quitó continúa la misma. | Un toque sin querer no debe dejar fuera un ciclo. | **Decisión nuestra.** |
 | Motivo | Opcional. Se guarda en el dispositivo y va en la copia, y la app lo dice. No cambia ningún cálculo ni sale en el informe. | Es un dato delicado. | **Decisión nuestra.** |
-| Copia | Al importar se suman las pausas. Si dos coinciden en fechas manda siempre la del dispositivo. Una copia con una pausa en una fecha imposible o futura no se importa, y se dice qué hacer; se admite un día de más por el huso horario. | Una copia vieja no debe volver a pausar nada, ni terminar una pausa que se retomó después. | **Decisión nuestra.** |
+| Copia | Al importar se suman las pausas. Si dos coinciden en fechas manda siempre la del dispositivo. Una copia con una pausa en una fecha imposible o futura no se importa, y se dice qué hacer; se admite un día de más por el huso horario. | Una copia vieja no debe volver a pausar nada, ni terminar una pausa que se retomó después. La hoja dice cuáles no entran. | **Decisión nuestra.** |
 
 ## Fases y ventana fértil (`phaseAt`, `phaseFor`)
 
