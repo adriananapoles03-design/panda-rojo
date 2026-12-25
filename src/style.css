@@ -487,7 +487,8 @@ dialog .btn { flex: 1; }
 .empty { display: grid; justify-items: center; text-align: center; padding: 28px 20px; }
 .empty .h2 { margin: 16px 0 0; font-size: 1.125rem; text-wrap: balance; }
 .card.empty > .btn--ghost { padding-left: 16px; }
-.card.empty > .muted + .btn:not(.btn--ghost) { margin-top: 14px; }
+.card.empty .tabs-inline { justify-self: stretch; }
+.card.empty .tabs-inline .btn { flex: 1 0 auto; }
 .empty .muted { text-wrap: pretty; }
 .is-new:focus { outline: none; }
 

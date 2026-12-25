@@ -102,18 +102,22 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const unsure = unsureCycles(view).map((c) => c.start);
   const one = unsure.length === 1;
   const count = (counts?: boolean) => correct(unsure.map((start) => [start, { counts }])).then(() => refresh('logs'));
+  // Las dos respuestas, juntas: faltaba una o fue así.
   const confirm = (
-    <button
-      class="btn"
-      onClick={() =>
-        count(true).then(
-          () => avisar({ text: one ? 'Ese ciclo ya cuenta.' : 'Esos ciclos ya cuentan.', undo: () => count() }),
-          () => avisar({ text: 'No se pudo guardar. Prueba otra vez.' }),
-        )
-      }
-    >
-      {one ? 'Contar este ciclo' : 'Contar estos ciclos'}
-    </button>
+    <div class="tabs-inline">
+      <button class="btn" onClick={() => setAdding(true)}>{one ? 'Añadir la regla' : 'Añadir una regla'}</button>
+      <button
+        class="btn"
+        onClick={() =>
+          count(true).then(
+            () => avisar({ text: one ? 'Ese ciclo ya cuenta.' : 'Esos ciclos ya cuentan.', undo: () => count() }),
+            () => avisar({ text: 'No se pudo guardar. Prueba otra vez.' }),
+          )
+        }
+      >
+        {one ? 'Contar este ciclo' : 'Contar estos ciclos'}
+      </button>
+    </div>
   );
 
   return (
@@ -158,7 +162,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
               <div><strong>{average === null ? '–' : Math.round(average)}</strong><span>días de media</span></div>
               <div>
                 <strong>{used.length ? [...new Set([Math.min(...used), Math.max(...used)])].join(' a ') : '–'}</strong>
-                <span>días cada uno</span>
+                <span>{Math.min(...used) < Math.max(...used) ? 'del más corto al más largo' : 'días cada uno'}</span>
               </div>
             </div>
             {(alike ?? variation) && <p class={`muted small ${missed || apart ? '' : 'alone'}`}>{alike ?? variation}</p>}
