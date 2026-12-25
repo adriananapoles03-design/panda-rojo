@@ -853,7 +853,7 @@ export function lateAdvice(view: Overview, today: string, date = today): string 
 export interface Advice {
   text: string;
   last: string; // la última regla anotada entonces
-  settled?: boolean; // ya llegó: solo queda acompañar
+  settled?: boolean; // ya llegó: la frase acaba en el enlace, «cuándo consultar»
 }
 
 /**
@@ -864,7 +864,7 @@ export function adviceSeen({ cycles }: Overview, now: string | null, seen?: Advi
   const last = cycles[cycles.length - 1]?.start ?? '';
   if (now) return { text: now, last };
   if (!seen || last <= seen.last || seen.text === lateNote(LONG_WAIT, true)) return seen;
-  return { text: 'Has anotado sangrado. Si algo te preocupa, coméntalo en una consulta.', last: seen.last, settled: true };
+  return { text: 'Ya está anotado. Si algo te preocupa, aquí tienes', last: seen.last, settled: true };
 }
 
 /** Los ciclos que se pueden confirmar porque, sin ellos, no hay ninguno con que estimar. */

@@ -1468,7 +1468,7 @@ describe('consejo durante una visita', () => {
     // Sin consejo al abrir y con él después: el de ahora.
     expect(adviceSeen(late, text(late), undefined)?.text).toMatch(/^Es frecuente/);
     const bled = adviceSeen(view(68, 40, 0), null, seen)!;
-    expect(bled.text).toBe('Has anotado sangrado. Si algo te preocupa, coméntalo en una consulta.');
+    expect(bled.text).toBe('Ya está anotado. Si algo te preocupa, aquí tienes'); // sigue el enlace: «cuándo consultar»
     expect(bled.settled).toBe(true);
     // Y si vuelve a hacer falta, vuelve.
     expect(adviceSeen(late, text(late), bled)?.text).toBe(text(late));

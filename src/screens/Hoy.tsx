@@ -357,7 +357,9 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     if (drafts.has(date)) return setDone(undefined);
     // Guardar ya ha desaparecido: si tenía el foco, sigue en la barra, salvo que ya esté en otra parte.
     if (held && (document.activeElement === document.body || bar.current?.contains(document.activeElement))) focusBar();
-    const { known: met, won } = award(count, after, date, known, !!notice);
+    // Con el consejo a la vista, el pandito nuevo espera a otro guardado.
+    const advised = adviceSeen(after, lateAdvice(after, today, date), told);
+    const { known: met, won } = award(count, after, date, known, !!notice || !!advised);
     if (!won) updateCare((care) => collected(care, met));
     setDone({ was: info, won });
     navigator.vibrate?.(12);
@@ -383,11 +385,14 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const told = seen.current.advice;
   const advice = told && (
     <div class="card advice">
-      {told.settled && <Pandito mood="comfort" size={64} label="" />}
-      <div>
-        <p>{told.text}</p>
-        <button class="link" onClick={() => onGuide('visit')}>Cuándo consultar</button>
-      </div>
+      {told.settled ? (
+        <p>{told.text} <button class="link link--in" onClick={() => onGuide('visit')}>cuándo consultar</button>.</p>
+      ) : (
+        <div>
+          <p>{told.text}</p>
+          <button class="link" onClick={() => onGuide('visit')}>Cuándo consultar</button>
+        </div>
+      )}
     </div>
   );
 
