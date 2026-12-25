@@ -14,6 +14,7 @@ export interface Care {
   quiet?: string; // hasta este día no se vuelve a mostrar
   asked?: string; // última vez que se pidió protección al navegador
   pandas?: number; // los panditos que ya se conocen: si hay más, queda uno por enseñar
+  waits?: string; // día en que quedó un pandito por enseñar
   forgot?: boolean; // no recuerda su última regla: no se le vuelve a preguntar
 }
 
@@ -25,7 +26,7 @@ export function parseCare(text: string | null): Care {
     // Dañado o ausente: como la primera vez.
   }
   const care: Care = {};
-  for (const key of ['last', 'seen', 'quiet', 'asked'] as const) {
+  for (const key of ['last', 'seen', 'quiet', 'asked', 'waits'] as const) {
     const value = data?.[key];
     if (isISODate(value)) care[key] = value;
   }
@@ -40,6 +41,9 @@ export const met = (care: Care, n: number): Care => (care.pandas === undefined ?
 
 /** Ya se conocen `n` panditos. Nunca baja: borrar una regla y volver a anotarla no gana otro. */
 export const collected = (care: Care, n: number): Care => (n > (care.pandas ?? 0) ? { ...care, pandas: n } : care);
+
+/** Queda un pandito por enseñar: se anuncia al guardar o al abrir otro día. */
+export const waiting = (care: Care, today: string): Care => ({ ...care, waits: today });
 
 /** Una corrección deja `after` ciclos donde había `before`. Baja si toca, para que la regla de verdad se anuncie. */
 export const recounted = (care: Care, before: number, after: number): Care =>
@@ -75,9 +79,9 @@ export const shown = (care: Care, today: string): Care =>
 export const postponed = (care: Care, today: string): Care => ({ ...care, seen: undefined, quiet: addDays(today, COPY_DAYS) });
 
 /** Hay una copia de `date`. Ni retrocede ni pasa de hoy, aunque algún reloj fuera mal. */
-export function copied({ last, asked, pandas, forgot }: Care, date: string, today: string): Care {
+export function copied({ last, asked, pandas, waits, forgot }: Care, date: string, today: string): Care {
   const newest = last && last > date ? last : date;
-  return { last: newest < today ? newest : today, asked, ...(pandas !== undefined && { pandas }), ...(forgot && { forgot }) };
+  return { last: newest < today ? newest : today, asked, ...(pandas !== undefined && { pandas }), ...(waits && { waits }), ...(forgot && { forgot }) };
 }
 
 /** Importar solo cuenta como tener copia si trae datos y el dispositivo estaba vacío: entonces todo está en ella. */

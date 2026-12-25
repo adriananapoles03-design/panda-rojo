@@ -33,8 +33,8 @@ import {
   type Flow,
   type SymptomEntry,
 } from '../lib/cycle';
-import { collected, copyAge, met, offerCopy, postponed, remindCopy, shown } from '../lib/care';
-import { award, outfit } from '../lib/collection';
+import { collected, copyAge, met, offerCopy, postponed, remindCopy, shown, waiting } from '../lib/care';
+import { award, awaited, newPandas, outfit } from '../lib/collection';
 import { addDays, formatDate, parseISO, shortDate, todayISO } from '../lib/dates';
 import { draftToLog, keepDraft, mergeDraft, pendingDrafts, sameDraft, toDraft, type Draft } from '../lib/drafts';
 import { parseSleep, showSleep, stepSleep, toggle, usualSleep } from '../lib/fields';
@@ -78,8 +78,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
   // Tras guardar: cómo estaba el día, para decir qué cambió; si ha nacido una duda que no se ve, y el número del
-  // pandito nuevo si toca enseñarlo.
-  const [done, setDone] = useState<{ was: DayPhase; ask?: boolean; won?: number }>();
+  // pandito nuevo si toca enseñarlo, con cuántos son. `opened`: se enseña al abrir, sin haber guardado nada.
+  const [done, setDone] = useState<{ was: DayPhase; ask?: boolean; won?: number; news?: number; opened?: boolean }>();
   // El día con una duda que aún no se ha podido decir, porque la franja estaba ocupada.
   const unsaid = useRef('');
   // Después, si toca, la franja ofrece hacer una copia.
@@ -248,6 +248,15 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     }, BREATH);
     return () => clearTimeout(t);
   }, [notice, dirty, done, date]);
+
+  // Un pandito que quedó pendiente se anuncia al abrir otro día, si no hay nada más importante que decir.
+  useEffect(() => {
+    if (date !== today) return;
+    const care = getCare();
+    const { known, won } = awaited(view, care, today, !!(told || asked || notice || pendingDrafts(drafts, logs, today).length));
+    if (won) setDone({ was: info, won, news: won - care.pandas!, opened: true });
+    else updateCare((now) => collected(now, known));
+  }, [date, today]);
 
   // Con el pandito de la tarjeta a la vista, el que hay junto a Guardar diría lo mismo dos veces.
   useEffect(() => {
@@ -418,10 +427,10 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     // El pandito nuevo espera también si está la tarjeta del consejo.
     const advised = adviceSeen(after, lateAdvice(after, today, date), told);
     const { known: met, won } = award(count, after, date, known, !here || !!notice || doubt.ask || !!advised);
-    if (!won) updateCare((care) => collected(care, met));
+    if (!won) updateCare((care) => (countNoted(after) > met ? waiting(collected(care, met), today) : collected(care, met)));
     if (!here) return;
     unsaid.current = doubt.waiting ? date : '';
-    setDone({ was: info, ask: doubt.ask, won });
+    setDone({ was: info, ask: doubt.ask, won, news: won && won - known });
     navigator.vibrate?.(12);
     // Lo que lleva un botón no se va solo: nada cambia bajo el dedo.
     if (won || doubt.ask) return;
@@ -779,10 +788,10 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
               )}
               {won && shows === 'won' && (
                 <>
-                  <button key="won" class="btn btn--ghost" aria-label="Ver tu pandito nuevo" onClick={onCollection}>Ver</button>
+                  <button key="won" class="btn btn--ghost" aria-label={done!.news! > 1 ? 'Ver tus panditos nuevos' : 'Ver tu pandito nuevo'} onClick={onCollection}>Ver</button>
                   <div class="savebar__won" role="status">
                     <Pandito mood={mood === 'comfort' ? mood : won.mood} accessory={won.wears} size={40} label="" />
-                    <span><strong>¡Un pandito nuevo!</strong>Guardado{info.cycleDay && ` · Día ${info.cycleDay}`}</span>
+                    <span><strong>{newPandas(done!.news!)}</strong>{done!.opened ? `Ya ${done!.news! > 1 ? 'están' : 'está'} en Ciclos` : `Guardado${info.cycleDay ? ` · Día ${info.cycleDay}` : ''}`}</span>
                   </div>
                 </>
               )}
