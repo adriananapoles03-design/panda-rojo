@@ -422,10 +422,10 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
       {told.settled ? (
         <p>{told.text} <button class="link link--in" onClick={() => onGuide('visit')}>cuándo consultar</button>.</p>
       ) : (
-        <div>
+        <>
           <p>{told.text}</p>
           <button class="link" onClick={() => onGuide('visit')}>Cuándo consultar</button>
-        </div>
+        </>
       )}
     </div>
   );
