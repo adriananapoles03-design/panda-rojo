@@ -1,12 +1,12 @@
 // Corregir una regla o un ciclo. Se abre igual desde el día y desde el historial, y se aplica al tocar.
 import { useState } from 'preact/hooks';
-import { andLogs, correct } from '../db';
+import { correct } from '../db';
 import { updateCare } from '../device';
-import { publish, refresh, SLOW_TEXT, useSlow } from '../hooks';
+import { changeLogs } from '../dia';
+import { refresh, SLOW_TEXT, useSlow } from '../hooks';
 import { recounted } from '../lib/care';
 import { countCycles, countNoted, cycleOf, doubtOn, isBleeding, longBefore, MIN_CYCLE_DAYS, plural, type DayLog, type Fix, type Overview } from '../lib/cycle';
 import { diffDays, shortDate, todayISO } from '../lib/dates';
-import { inTurn } from '../lib/turns';
 import { Hoja, Opciones } from './Hoja';
 
 interface Props {
@@ -42,9 +42,8 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
 
   const fix = async (...changes: [string, Fix][]) => {
     try {
-      const [, all] = await inTurn(() => andLogs(() => correct(changes)));
+      const [, all] = await changeLogs(() => correct(changes));
       updateCare((care) => recounted(care, countNoted(view), countCycles(all, todayISO())));
-      publish('logs', all);
       setError('');
     } catch {
       setError('No se pudo corregir. Todo sigue como estaba: prueba otra vez.');

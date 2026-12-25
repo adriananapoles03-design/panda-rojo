@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayLog } from './cycle';
-import { draftToLog, hasOther, joinNotes, mergeDraft, parseBases, parseDrafts, pendingDrafts, rebase, rebaseOn, sameDraft, stringifyDrafts, toDraft, withDraft, undoDraft, type Draft } from './drafts';
+import { draftToLog, hasOther, joinNotes, mergeDraft, parseBases, parseDrafts, pendingDrafts, rebaseOn, sameDraft, stringifyDrafts, toDraft, withDraft, undoDraft, type Draft } from './drafts';
 
 const log = (date: string, extra: Partial<DayLog> = {}): DayLog => ({ date, flow: 'none', symptoms: [], updatedAt: 0, ...extra });
 
@@ -157,6 +157,12 @@ describe('borrador de una regla sin detallar', () => {
     expect(JSON.parse(text)['2026-12-22']).toMatchObject({ flow: 'light', notes: 'x' });
   });
 });
+
+/** Lo que queda sin guardar cuando el registro pasa de `from` a `to`. */
+const rebase = (draft: Draft, from?: DayLog, to?: DayLog) => {
+  const next = rebaseOn(draft, [toDraft(from)], toDraft(to));
+  return sameDraft(next, toDraft(to)) ? undefined : next;
+};
 
 describe('el registro cambió por debajo', () => {
   const log = (extra: Partial<DayLog>): DayLog => ({ date: '2026-05-01', symptoms: [], updatedAt: 1, ...extra });

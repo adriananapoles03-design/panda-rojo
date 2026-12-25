@@ -4,7 +4,7 @@ import { db, loadPauses } from '../db';
 import { drafts, latestDraft, setDraftFor } from '../borradores';
 import { discard as discardDay, inQueue, removeDay, restoreDay, saveDay, write } from '../dia';
 import { getCare, makeCopy, protect, updateCare, type Said } from '../device';
-import { arrowKeys, useAsync, useConfirm, useSlide, useSlow } from '../hooks';
+import { arrowKeys, SLOW_TEXT, useAsync, useConfirm, useSlide, useSlow } from '../hooks';
 import { whenSeen } from '../visto';
 import { avisar, Aviso, retirarAviso, retirarTexto, useAviso, zanjar } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
@@ -386,6 +386,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     if (removing.current) return;
     removing.current = true;
     const unsaved = dirty ? draft : undefined;
+    hush();
+    setError('');
     try {
       const turn = removeDay(date, draft, measure);
       setDraft(toDraft(undefined));
@@ -787,7 +789,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             onPointerDownCapture={(e) => (pressed.current = buttonOf(e))}
             onClickCapture={(e) => e.detail > 0 && buttonOf(e) !== pressed.current && e.stopPropagation()}
           >
-            {error ? <p class="savebar__error" role="alert">{error}</p> : slow && <p class="savebar__error" role="status">Está tardando en guardarse. Tus cambios siguen aquí: si no avanza, cierra la app y vuelve a abrirla.</p>}
+            {error ? <p class="savebar__error" role="alert">{error}</p> : slow && <p class="savebar__error" role="status">{going ? 'Está tardando en guardarse. Tus cambios siguen aquí: si no avanza, cierra la app y vuelve a abrirla.' : SLOW_TEXT}</p>}
             <div class="savebar__row">
               {/* La tarjeta ya no se ve al llegar a Ánimo: aquí se ve reaccionar al pandito. Mientras se vea, este se esconde. */}
               <Aviso day={date} busy={dirty}><Pandito mood={mood} size={36} label="" live /></Aviso>
@@ -834,7 +836,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                 {savedText(done!.was, info)}
               </div>
             )}
-            {shows === 'idle' && <p class={`savebar__idle ${going ? 'is-going' : ''}`}>{going ? 'Un momento…' : current ? 'Todo guardado.' : 'Anota solo lo que quieras.'}</p>}
+            {shows === 'idle' && <p class={`savebar__idle ${going ? 'is-going' : ''}`}>{going || slow ? 'Un momento…' : current ? 'Todo guardado.' : 'Anota solo lo que quieras.'}</p>}
           </div>
         </>
       )}

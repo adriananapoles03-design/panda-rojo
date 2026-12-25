@@ -29,7 +29,6 @@ let since = 0; // desde cuándo corre el tiempo
 let paused = false; // en Hoy, con cambios sin guardar, o en la pestaña de `stays`
 let timer: number | undefined;
 let fresh = false; // aún no ha recibido el foco
-let undoing: Notice | undefined; // el que ya se está deshaciendo: un segundo toque no lo repite
 const views = new Set<() => void>();
 
 // Un toque da un clic con `detail` 1 o más; el teclado y muchos lectores de pantalla, 0.
@@ -124,16 +123,16 @@ export function Aviso({ day, busy, tab, children }: { day?: string; busy?: boole
 
   const undo = async () => {
     // El segundo toque de un doble toque en Guardar o Borrar no deshace lo que acaba de pasar.
-    if (!notice?.undo || undoing === notice || performance.now() - shownAt < 400) return;
-    undoing = notice;
+    if (!notice?.undo || performance.now() - shownAt < 400) return;
+    // Responde ya, aunque la base tarde. El foco espera en el título a donde siga la tarea.
+    avisar();
+    focusOn();
     try {
       const said = await notice.undo();
-      avisar(said ? { text: said } : undefined);
-      focusOn(notice.back?.());
+      if (said) avisar({ text: said });
+      if ([document.body, document.querySelector('h1')].includes(document.activeElement as HTMLElement)) focusOn(notice.back?.());
     } catch {
       avisar({ ...notice, text: 'No se pudo deshacer. Prueba otra vez.' });
-    } finally {
-      undoing = undefined;
     }
   };
 

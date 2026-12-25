@@ -105,16 +105,10 @@ export function mergeDraft(base: Draft, after: Draft, from: Draft): Draft {
 
 export const sameDraft = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
 
-/** El borrador cuando el registro cambia por debajo, de `from` a `to`: conserva solo lo que ella cambió. Nada, si ya no cambia nada. */
-export function rebase(draft: Draft, from?: DayLog, to?: DayLog): Draft | undefined {
-  if (sameDraft(toDraft(from), toDraft(to))) return draft;
-  const next = rebaseOn(draft, [toDraft(from)], toDraft(to));
-  return sameDraft(next, toDraft(to)) ? undefined : next;
-}
-
 /**
- * Lo mismo, sabiendo solo de qué partía. `from` son el día tal como estaba y, detrás, lo que mandó guardar desde entonces
- * sin saber aún si llegó: así cuenta como suyo lo que cambió respecto a cualquiera, también si vuelve a como estaba.
+ * El borrador cuando el registro cambia por debajo, hasta `to`: conserva solo lo que ella cambió. `from` son el día tal como
+ * estaba y, detrás, lo que mandó guardar desde entonces sin saber aún si llegó: así cuenta como suyo lo que cambió respecto
+ * a cualquiera, también si vuelve a como estaba.
  */
 export const rebaseOn = (draft: Draft, from: Draft[], to: Draft): Draft =>
   from.length === 1 && sameDraft(from[0], to) ? draft : from.reduce((day, base) => mergeDraft(day, draft, base), to);

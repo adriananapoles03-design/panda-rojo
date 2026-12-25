@@ -1,16 +1,15 @@
 // Añadir una regla pasada: el día en que empezó y cuántos duró, sin teclado. Nada viene elegido: no se supone nada.
 import { useRef, useState } from 'preact/hooks';
-import { addPast, andLogs, undoPast, type Swap } from '../db';
-import { rebaseDrafts } from '../borradores';
+import { addPast, undoPast, type Swap } from '../db';
+import { changeLogs } from '../dia';
 import { getCare, protect, updateCare } from '../device';
-import { arrowKeys, latest, publish, SLOW_TEXT, useSlow } from '../hooks';
+import { arrowKeys, SLOW_TEXT, useSlow } from '../hooks';
 import { joined } from '../lib/care';
 import { countCycles, countNoted, overview, type DayLog, type Overview } from '../lib/cycle';
 import { addDays } from '../lib/dates';
 import type { Month } from '../lib/day';
 import { addedText, MAX_PAST_DAYS, named, pastPeriod, planText, undoneText } from '../lib/past';
 import type { Pause } from '../lib/pause';
-import { inTurn } from '../lib/turns';
 import { avisar } from './Aviso';
 import { Hoja } from './Hoja';
 import { Mes } from './Mes';
@@ -24,15 +23,6 @@ interface Props {
   onPause?: () => void;
   onClose: () => void;
 }
-
-/** Cambia el diario cuando acabe lo anterior, y coloca los borradores antes de pintarlo. */
-const changed = <T,>(work: () => Promise<T>) =>
-  inTurn(async () => {
-    const done = await andLogs(work);
-    rebaseDrafts(latest<DayLog[]>('logs') ?? [], done[1]);
-    publish('logs', done[1]);
-    return done;
-  });
 
 /** Duraciones que se ofrecen; el 0 es «No lo sé». */
 const LENGTHS = [...Array.from({ length: MAX_PAST_DAYS }, (_, i) => i + 1), 0];
@@ -50,7 +40,7 @@ export function ReglaPasada({ logs, view, pauses, today, onPause, onClose }: Pro
 
   /** Deshace la regla, salvo lo que ella haya cambiado después. */
   const undo = async (swaps: Swap[], known: number | undefined, mine: number | undefined) => {
-    const [kept, now] = await changed(() => undoPast(swaps));
+    const [kept, now] = await changeLogs(() => undoPast(swaps));
     const left = countCycles(now, today);
     updateCare((care) => (left <= countNoted(view) && care.pandas === mine ? { ...care, pandas: known } : care));
     return undoneText(kept, today);
@@ -60,7 +50,7 @@ export function ReglaPasada({ logs, view, pauses, today, onPause, onClose }: Pro
     if (busy.current || !plan || plan.problem) return;
     busy.current = true;
     try {
-      const [swaps, now] = await changed(() => addPast(start, days!, today));
+      const [swaps, now] = await changeLogs(() => addPast(start, days!, today));
       // Otra ventana anotó algo que choca: ya al día, la hoja dice qué.
       if (!swaps) return;
       const next = overview(now, pauses, today);

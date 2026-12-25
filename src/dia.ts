@@ -1,6 +1,6 @@
 // Lo que ella hace con un día: escribir, descartar, guardar, borrar y deshacer. La pantalla responde al momento; la base va
 // detrás, en el mismo orden. Hoy solo lo muestra.
-import { bases, latestDraft, queue, setDraftFor } from './borradores';
+import { bases, latestDraft, queue, rebaseDrafts, setDraftFor } from './borradores';
 import { andLogs, deleteLog, restoreLog, saveDraft } from './db';
 import { latest, prime, publish, reload } from './hooks';
 import type { DayLog } from './lib/cycle';
@@ -51,15 +51,29 @@ export function discard(date: string, shown: Draft): [Draft, () => void] {
   ];
 }
 
+interface Change<T> {
+  /** Cómo queda el registro si sale bien. */
+  sent: Draft;
+  /** Lo que se veía al pedirlo, si no es lo mismo. */
+  shown?: Draft;
+  /** Lo que se ve desde ya, si lleva además algo sin guardar. */
+  now?: Draft;
+  make: (from: Draft[]) => Promise<T>;
+  /** Si no se puede, cómo queda lo que haya escrito hasta entonces. */
+  back?: (left: Draft) => Draft;
+  /** Justo antes de pintarlo. */
+  ready?: () => void;
+}
+
 /**
  * Cambia un día cuando acabe lo que pidió antes. Lo que se guarda es lo que se ve ahora, aunque mientras espera cambie de
- * día o de pestaña. `ready`: justo antes de pintarlo.
+ * día o de pestaña. Hasta entonces va en el borrador: si se cierra la app, no se pierde.
  */
-function change<T>(date: string, sent: Draft, make: (from: Draft[]) => Promise<T>, ready?: () => void): Promise<[T, DayLog[]]> {
-  const mine = { date, sent, from: start(date, sent) };
+function change<T>(date: string, { sent, shown = sent, now = sent, make, back = (left) => left, ready }: Change<T>): Promise<[T, DayLog[]]> {
+  const mine = { date, sent, from: start(date, shown) };
   queue.push(mine);
   // Lo que escriba a partir de aquí cambia respecto a esto, llegue a guardarse o no.
-  setDraftFor(date, sent, [...mine.from, sent]);
+  setDraftFor(date, now, [...mine.from, sent]);
   return inTurn(async () => {
     let done: [T, DayLog[]];
     /** Quita de una lista de partida lo que se acaba de resolver: si llegó, también lo anterior. */
@@ -74,7 +88,7 @@ function change<T>(date: string, sent: Draft, make: (from: Draft[]) => Promise<T
       queue.splice(queue.indexOf(mine), 1);
       others().forEach((q) => (q.from = without(q.from, false)));
       const left = latestDraft(date);
-      if (left) keep(date, left, on(logsNow(), date), without(bases.get(date) ?? [on(logsNow(), date)], false));
+      if (left) keep(date, back(left), on(logsNow(), date), without(bases.get(date) ?? [on(logsNow(), date)], false));
       prime('logs', [...logsNow()]);
       void reload('logs');
       throw err;
@@ -92,26 +106,42 @@ function change<T>(date: string, sent: Draft, make: (from: Draft[]) => Promise<T
   });
 }
 
-export const saveDay = (date: string, sent: Draft, ready?: () => void) => change(date, sent, (from) => saveDraft(date, sent, from), ready);
+export const saveDay = (date: string, sent: Draft, ready?: () => void) => change(date, { sent, make: (from) => saveDraft(date, sent, from), ready });
 
 /** Borra el día, que se ve vacío desde ya. Si no se puede, vuelve lo que se veía (`shown`) con lo anotado después. */
 export const removeDay = (date: string, shown: Draft, ready?: () => void) =>
-  change(date, EMPTY, () => deleteLog(date), ready).catch((err) => {
-    const day = on(logsNow(), date);
-    keep(date, rebaseOn(latestDraft(date) ?? EMPTY, [EMPTY], shown), day, bases.get(date) ?? [day]);
-    prime('logs', [...logsNow()]);
-    throw err;
-  });
+  change(date, { sent: EMPTY, shown, make: () => deleteLog(date), back: (left) => rebaseOn(left, [EMPTY], shown), ready });
 
-/** Devuelve un día borrado, con los cambios sin guardar que tuviera y lo anotado después. false si ya tiene otro registro: ese manda. */
-export const restoreDay = (log: DayLog, unsaved?: Draft): Promise<boolean> =>
+/**
+ * Devuelve un día borrado, con los cambios sin guardar que tuviera y lo anotado después. Se ve desde ya. false si ya tiene
+ * otro registro: ese manda.
+ */
+export function restoreDay(log: DayLog, unsaved?: Draft): Promise<boolean> {
+  const { date } = log;
+  const sent = toDraft(log);
+  const shown = latestDraft(date) ?? on(logsNow(), date);
+  const now = mergeDraft(unsaved ?? sent, shown, EMPTY);
+  let taken = false;
+  const make = async () => {
+    taken = !(await restoreLog(log));
+    if (taken) throw new Error('Ese día ya tiene otro registro');
+  };
+  const turn = change(date, { sent, shown, now, make, back: (left) => rebaseOn(left, [now], shown) });
+  prime('logs', [...logsNow()]);
+  return turn.then(
+    () => true,
+    (err) => {
+      if (taken) return false;
+      throw err;
+    },
+  );
+}
+
+/** Cambia el diario entero (una regla pasada, una corrección) cuando acabe lo anterior, y coloca los borradores antes de pintarlo. */
+export const changeLogs = <T>(make: () => Promise<T>): Promise<[T, DayLog[]]> =>
   inTurn(async () => {
-    const [back, logs] = await andLogs(() => restoreLog(log));
-    if (back) {
-      const day = on(logs, log.date);
-      const since = queue.filter((q) => q.date === log.date).map((q) => q.sent);
-      keep(log.date, mergeDraft(unsaved ?? day, latestDraft(log.date) ?? EMPTY, EMPTY), day, [day, ...since]);
-    }
-    publish('logs', logs);
-    return back;
+    const done = await andLogs(make);
+    rebaseDrafts(logsNow(), done[1]);
+    publish('logs', done[1]);
+    return done;
   });

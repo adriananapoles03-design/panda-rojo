@@ -195,6 +195,77 @@ describe('guardados que se solapan', () => {
     expect(draftToLog(DAY, toDraft(await saved(win)))).toEqual(draftToLog(DAY, day({ mood: 4 })));
   });
 
+  /** Lo que queda en el móvil si la app se cierra justo ahora, llegue o no lo que estaba en marcha. */
+  const closed = async (arrives: boolean, work: () => Promise<unknown>) => {
+    world.failWrite = !arrives;
+    const going = work().catch(() => undefined);
+    const text = store.get(KEY);
+    await going;
+    world.failWrite = false;
+    if (text) store.set(KEY, text);
+    else store.delete(KEY);
+    return open();
+  };
+
+  it('un borrado a medias se recuerda al cerrar, llegara o no', async () => {
+    for (const arrives of [true, false]) {
+      store.clear();
+      await put({ pain: 8, notes: 'nota' });
+      const win = await open();
+      const again = await closed(arrives, () => win.remove());
+      expect(again.draft).toEqual(day({}));
+      expect(again.dirty()).toBe(!arrives);
+    }
+  });
+
+  it('deshacer un borrado se ve al momento y, si la app se cierra a medias, el día no se pierde', async () => {
+    for (const arrives of [true, false]) {
+      store.clear();
+      await put({ pain: 8, notes: 'nota' });
+      const win = await open();
+      win.set('energy', 2);
+      const unsaved = win.draft;
+      const [log] = await win.remove();
+      win.set('mood', 4);
+      const again = await closed(arrives, () => {
+        const back = win.dia.restoreDay(log!, unsaved);
+        expect(win.draft).toEqual(day({ pain: 8, notes: 'nota', energy: 2, mood: 4 }));
+        return back;
+      });
+      expect(again.draft).toEqual(day({ pain: 8, notes: 'nota', energy: 2, mood: 4 }));
+      expect(again.dirty()).toBe(true);
+      await again.save();
+      expect(toDraft(await saved(again))).toMatchObject({ pain: 8, notes: 'nota', energy: 2, mood: 4 });
+    }
+  });
+
+  it('si no se puede deshacer, queda lo que se veía con lo anotado después', async () => {
+    await put({ pain: 8, notes: 'nota' });
+    const win = await open();
+    const [log] = await win.remove();
+    win.set('mood', 4);
+    world.failWrite = true;
+    const back = win.dia.restoreDay(log!).catch(() => 'mal');
+    win.set('energy', 2);
+    expect(await back).toBe('mal');
+    expect(win.draft).toEqual(day({ mood: 4, energy: 2 }));
+    world.failWrite = false;
+    expect(await win.dia.restoreDay(log!)).toBe(true);
+    expect(win.draft).toEqual(day({ pain: 8, notes: 'nota', mood: 4, energy: 2 }));
+  });
+
+  it('si el día ya tiene otro registro, ese manda y lo borrado no deja rastro', async () => {
+    await put({ pain: 8, notes: 'nota' });
+    const win = await open();
+    const [log] = await win.remove();
+    await put({ pain: 1, sleepHours: 7 }); // otra ventana
+    expect(await win.dia.restoreDay(log!)).toBe(false);
+    await win.hooks.reload('logs');
+    expect(win.draft).toMatchObject({ pain: 1, sleepHours: 7, notes: '' });
+    expect(win.dirty()).toBe(false);
+    expect(store.size).toBe(0);
+  });
+
   it('un borrado que falla devuelve lo que se veía, con lo anotado después', async () => {
     await put({ pain: 8, notes: 'nota' });
     const win = await open();
@@ -325,8 +396,7 @@ describe('historias al azar', () => {
         at.seen = at.kept = day({});
       } else if (undo && undo.date === win.date) {
         trace.push('deshacer');
-        await undo.back();
-        await win.idle();
+        await undo.back(); // y se ve ya, sin esperar a que el día vuelva
         if (windows === 1) win.look(win.logs);
         at.seen = undo.seen;
         undo = undefined;

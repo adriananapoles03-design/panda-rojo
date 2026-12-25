@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { andLogs, correct, db, loadPauses } from '../db';
-import { publish, useAsync } from '../hooks';
+import { correct, db, loadPauses } from '../db';
+import { changeLogs } from '../dia';
+import { useAsync } from '../hooks';
 import { avisar } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
 import { Hoja, Opciones } from '../components/Hoja';
@@ -10,7 +11,6 @@ import { ReglaPasada } from '../components/ReglaPasada';
 import { Signo } from '../components/Signo';
 import { apartText, askNote, CHARTED, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, lookAlike, missedText, overview, plural, summary, unsureCycles, untilToday, vagueDays, waitText, type DayLog } from '../lib/cycle';
 import { outfit } from '../lib/collection';
-import { inTurn } from '../lib/turns';
 import { shortDate } from '../lib/dates';
 import { sleepPainInsight } from '../lib/insights';
 import type { Pause } from '../lib/pause';
@@ -98,7 +98,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
 
   const unsure = unsureCycles(view).map((c) => c.start);
   const one = unsure.length === 1;
-  const count = (counts?: boolean) => inTurn(() => andLogs(() => correct(unsure.map((start) => [start, { counts }])))).then(([, logs]) => publish('logs', logs));
+  const count = (counts?: boolean) => changeLogs(() => correct(unsure.map((start) => [start, { counts }])));
   // Las dos respuestas, juntas: faltaba una o fue así.
   const confirm = (
     <div class="tabs-inline">
@@ -107,7 +107,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
         class="btn"
         onClick={() =>
           count(true).then(
-            () => avisar({ text: one ? 'Ese ciclo ya cuenta.' : 'Esos ciclos ya cuentan.', undo: () => count() }),
+            () => avisar({ text: one ? 'Ese ciclo ya cuenta.' : 'Esos ciclos ya cuentan.', undo: async () => void (await count()) }),
             () => avisar({ text: 'No se pudo guardar. Prueba otra vez.' }),
           )
         }
