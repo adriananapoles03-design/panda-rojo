@@ -8,6 +8,7 @@ import { whenSeen } from '../visto';
 import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
 import { Espera } from '../components/Espera';
+import { Fechas } from '../components/Fechas';
 import { Carita, FEELINGS, Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
 import type { Part } from './Guia';
@@ -35,7 +36,7 @@ import {
 } from '../lib/cycle';
 import { collected, copyAge, met, offerCopy, postponed, remindCopy, shown, waiting } from '../lib/care';
 import { award, awaited, newPandas, outfit } from '../lib/collection';
-import { addDays, formatDate, parseISO, shortDate, todayISO } from '../lib/dates';
+import { addDays, formatDate, shortDate, shortRange, todayISO } from '../lib/dates';
 import { draftToLog, keepDraft, mergeDraft, pendingDrafts, sameDraft, toDraft, type Draft } from '../lib/drafts';
 import { parseSleep, showSleep, stepSleep, toggle, usualSleep } from '../lib/fields';
 import { hasMedication, joinTyped, recentMedications, splitTyped, toggleMedication, type Typed } from '../lib/medication';
@@ -499,15 +500,14 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           )}
           {late ? (
             <p class="hero__late">
-              La esperaba entre el {pred.from.slice(0, 7) === pred.to.slice(0, 7) ? parseISO(pred.from).getDate() : shortDate(pred.from)} y el{' '}
-              {shortDate(pred.to)}.
+              La esperaba entre el {shortRange(pred.from, pred.to).join(' y el ')}.
             </p>
           ) : note !== undefined ? (
             note && <p class="muted">{note}</p>
           ) : pred ? (
             <p class="muted">
               {due ? 'Puede llegar estos días' : 'Próxima regla'}
-              <strong>{due ?? <><span class="nowrap">{shortDate(pred.from)} –</span> <span class="nowrap">{shortDate(pred.to)}</span></>}</strong>
+              <strong>{due ?? <Fechas from={pred.from} to={pred.to} />}</strong>
               {explained
                 ? <button class="link hero__why" aria-label={`${basisText(pred)}. ¿Cómo lo calculo?`} onClick={() => onGuide('why')}>{basisText(pred)}</button>
                 : 'Tus ciclos varían mucho; aún no puedo afinar.'}

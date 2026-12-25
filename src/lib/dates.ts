@@ -38,4 +38,19 @@ export const formatDate = (iso: string, options: Intl.DateTimeFormatOptions) =>
 /** Fecha corta en español: «26 dic», o «26 dic 2026» con el año. */
 export const shortDate = (iso: string, year?: boolean) => formatDate(iso, { day: 'numeric', month: 'short', year: year ? 'numeric' : undefined });
 
+/** Los dos extremos de un rango, sin repetir en el primero lo que ya dice el segundo: «8» y «14 ene», «29 dic» y «4 ene». */
+export function shortRange(from: string, to: string, year?: boolean): [string, string] {
+  const start =
+    from.slice(0, 7) === to.slice(0, 7) ? formatDate(from, { day: 'numeric' })
+    : shortDate(from, year && from.slice(0, 4) !== to.slice(0, 4));
+  return [start, shortDate(to, year)];
+}
+
+/** El mismo rango para los lectores de pantalla, que no leen bien la raya: «del 8 al 14 de enero». */
+export function spokenRange(from: string, to: string): string {
+  const day = { day: 'numeric' } as const;
+  const long = { ...day, month: 'long' } as const;
+  return `del ${formatDate(from, from.slice(0, 7) === to.slice(0, 7) ? day : long)} al ${formatDate(to, long)}`;
+}
+
 export const todayISO = (): string => toISO(new Date());

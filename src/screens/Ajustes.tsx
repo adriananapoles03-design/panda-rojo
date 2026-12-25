@@ -8,7 +8,7 @@ import { refresh, useAsync, useConfirm } from '../hooks';
 import { parseBackup, type Backup } from '../lib/backup';
 import { collected, copyAge, imported, undoCare } from '../lib/care';
 import { countCycles, type DayLog } from '../lib/cycle';
-import { shortDate, todayISO } from '../lib/dates';
+import { shortDate, shortRange, todayISO } from '../lib/dates';
 import { importedText, importText, mergeCopy, undoneText } from '../lib/merge';
 import { activePause, changePause, endPause, FIRST_DAY, REASONS, restorePause, startPause, type Pause, type Reason } from '../lib/pause';
 import { isDefaultList, symptomsFor, type Symptom } from '../lib/symptoms';
@@ -260,7 +260,7 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
             <ul class="list">
               {pauses.map((p) => p.to && (
                 <li key={p.from}>
-                  <span>Del {shortDate(p.from, true)} al {shortDate(p.to, true)}{p.reason && ` · ${REASONS[p.reason]}`}</span>
+                  <span>Del {shortRange(p.from, p.to, true).join(' al ')}{p.reason && ` · ${REASONS[p.reason]}`}</span>
                   <button
                     class={`btn btn--ghost ${asking === p.from ? 'is-asking' : ''}`}
                     aria-label={`${asking === p.from ? 'Confirmar: quitar' : 'Quitar'} la pausa del ${shortDate(p.from, true)}`}

@@ -1,6 +1,6 @@
 // Añadir de una vez una regla pasada. Solo completa lo que falta: lo ya anotado nunca cambia. Reglas en docs/rigor.md.
 import { carryFix, isPeriodDay, MAX_CYCLE_DAY, MIN_CYCLE_DAYS, periods, unsureCycles, untilToday, type DayLog, type Overview, type Period } from './cycle';
-import { addDays, diffDays, isISODate, shortDate } from './dates';
+import { addDays, diffDays, isISODate, shortDate, shortRange } from './dates';
 import { touches, type Pause } from './pause';
 
 /** Lo más que se puede añadir de una vez. Una regla más larga se completa día a día. */
@@ -72,17 +72,18 @@ export function pastPeriod(logs: DayLog[], start: string, days: number, today: s
 export function planText({ problem, kept, left, result, far }: PastPeriod, start: string, days: number, today: string): string {
   if (problem) return problem;
   const name = (date: string) => named(date, today);
+  const range = (from: string, to: string) => `del ${shortRange(from, to, from.slice(0, 4) !== today.slice(0, 4)).join(' al ')}`;
   const wanted = addDays(start, (days || 1) - 1);
   const last = wanted < today ? wanted : today;
   const end = addDays(result!.start, result!.days - 1);
   return [
-    days ? `Anotaré ${start === last ? `el ${name(start)}` : `del ${name(start)} al ${name(last)}`} como regla, sin detallar cuánto.`
+    days ? `Anotaré ${start === last ? `el ${name(start)}` : range(start, last)} como regla, sin detallar cuánto.`
     : `Anotaré solo el primer día, el ${name(start)}. Con eso ya puedo contar.`,
     wanted > today && 'Los días que faltan, cuando lleguen.',
     kept.length === 1 && `El ${name(kept[0])} ya tenía el sangrado anotado y se queda como está.`,
     kept.length > 1 && `${kept.length} días ya tenían el sangrado anotado y se quedan como están.`,
     left.length > 0 && (left.length === 1 ? `El ${name(left[0])} quedaría fuera de esa regla y no lo anoto.` : `${left.length} días quedarían fuera de esa regla y no los anoto.`),
-    (result!.start !== start || end !== last) && `Tu regla quedará ${result!.start === end ? `en el ${name(end)}` : `del ${name(result!.start)} al ${name(end)}`}.`,
+    (result!.start !== start || end !== last) && `Tu regla quedará ${result!.start === end ? `en el ${name(end)}` : range(result!.start, end)}.`,
     far && `Entre esta y la del ${name(far.start)} pasan ${far.days} días: si hubo otra en medio, añádela también.`,
   ].filter(Boolean).join(' ');
 }

@@ -77,7 +77,7 @@ describe('lo ya anotado', () => {
   it('si lo que se respeta cambia cuándo empieza o acaba, lo dice', () => {
     const p = plan([day('2026-12-03', { flow: 'none' })], '2026-12-03', 3);
     expect(p.result).toEqual({ start: '2026-12-04', days: 2 });
-    expect(planText(p, '2026-12-03', 3, TODAY)).toContain('Tu regla quedará del 4 dic al 5 dic.');
+    expect(planText(p, '2026-12-03', 3, TODAY)).toContain('Tu regla quedará del 4 al 5 dic.');
   });
 
   it('completa una regla a medias: es la misma si su inicio cae dentro', () => {
@@ -142,7 +142,7 @@ describe('lo ya anotado', () => {
 
 describe('lo que se dice', () => {
   it('antes de guardar, qué se va a anotar', () => {
-    expect(planText(plan([], '2026-12-03', 5), '2026-12-03', 5, TODAY)).toBe('Anotaré del 3 dic al 7 dic como regla, sin detallar cuánto.');
+    expect(planText(plan([], '2026-12-03', 5), '2026-12-03', 5, TODAY)).toBe('Anotaré del 3 al 7 dic como regla, sin detallar cuánto.');
     expect(planText(plan([], '2026-12-03', 0), '2026-12-03', 0, TODAY)).toBe('Anotaré solo el primer día, el 3 dic. Con eso ya puedo contar.');
   });
 
@@ -156,7 +156,7 @@ describe('lo que se dice', () => {
   });
 
   it('las fechas de otro año lo llevan', () => {
-    expect(planText(plan([], '2025-12-30', 5), '2025-12-30', 5, TODAY)).toBe('Anotaré del 30 dic 2025 al 3 ene como regla, sin detallar cuánto.');
+    expect(planText(plan([], '2025-12-30', 5), '2025-12-30', 5, TODAY)).toBe('Anotaré del 30 dic 2025 al 3 ene 2026 como regla, sin detallar cuánto.');
     expect(planText(plan(bleed('2025-06-10', 4), '2025-06-15', 2), '2025-06-15', 2, TODAY)).toContain('10 jun 2025');
     expect(planText(plan(bleed('2025-06-10', 4), '2026-12-10', 2), '2026-12-10', 2, TODAY)).toContain('la del 10 jun 2025');
   });
