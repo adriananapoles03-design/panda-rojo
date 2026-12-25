@@ -79,6 +79,13 @@ describe('las respuestas al mezclar', () => {
     expect(merge(mine, copy)).toMatchObject({ added: 1, fixed: 1 });
   });
 
+  it('una respuesta que pasó a otro día no se pierde si ese día llega más nuevo sin ella', () => {
+    const mine = [day('2026-05-01', 200, { flow: 'none', off: { period: false } }), bled('2026-05-02', 200, { period: false, from: { period: '2026-05-01' } })];
+    const copy = [bled('2026-05-01', 100, { period: false }), bled('2026-05-02', 300, { pain: 4 })];
+    const now = after(mine, copy);
+    expect(now[1]).toMatchObject({ pain: 4, period: false, from: { period: '2026-05-01' } });
+  });
+
   it('si un ciclo tiene dos respuestas sobre si cuenta, vale la más nueva aunque esté en un día posterior', () => {
     const next = bled('2026-05-28', 50);
     const now = after([bled('2026-05-02', 200, { counts: false }), next], [bled('2026-05-01', 100, { counts: true }), next]);
