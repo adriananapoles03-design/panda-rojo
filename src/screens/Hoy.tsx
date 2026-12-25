@@ -418,9 +418,9 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   seen.current = { date, advice: adviceSeen(view, adviceText, seen.current.date === date ? seen.current.advice : undefined) };
   const told = seen.current.advice;
   const advice = told && (
-    <div class="card advice">
+    <div class={`card advice ${told.settled ? 'is-settled' : ''}`}>
       {told.settled ? (
-        <p>{told.text} <button class="link link--in" onClick={() => onGuide('visit')}>cuándo consultar</button>.</p>
+        <p>{told.text} <button class="link link--in" onClick={() => onGuide('visit')}>cuándo consultar.</button></p>
       ) : (
         <>
           <p>{told.text}</p>
