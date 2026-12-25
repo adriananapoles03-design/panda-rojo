@@ -755,8 +755,8 @@ describe('savedText', () => {
     expect(said(logs, [...logs, ...bleed('2026-01-04', 1)], '2026-01-04')).toBe('Guardado · Día 1 del ciclo');
   });
 
-  it('cuenta que ese día deja de abrir ciclo y que un sangrado queda fuera de la regla', () => {
-    expect(said(logs, logs.slice(1), '2026-01-05')).toBe('Guardado · Ya no abre ciclo');
+  it('cuenta que ese día deja de ser el día 1 y que un sangrado queda fuera de la regla', () => {
+    expect(said(logs, logs.slice(1), '2026-01-05')).toBe('Guardado · Ya no es el día 1');
     expect(said(logs, [...logs, ...bleed('2026-01-13', 1)], '2026-01-13')).toBe('Guardado · Fuera de la regla');
   });
 

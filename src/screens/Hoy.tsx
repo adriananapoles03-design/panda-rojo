@@ -510,7 +510,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           <p class="phase">{view.rest === 'paused' ? 'Sin estimaciones por ahora' : ask ? '¿Recuerdas tu última regla?' : view.cycles.length ? dayTitle(info, !!late) : 'Empezamos cuando quieras'}</p>
           {(detail || info.outside || asks) && (
             <p class="muted">
-              {asks && '¿Sigue hoy tu regla?'}
+              {asks && 'Anota si sigue tu regla'}
               {detail}
               {detail && info.outside && <br />}
               {info.outside && 'Sangrado fuera de la regla'}

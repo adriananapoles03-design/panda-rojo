@@ -96,7 +96,7 @@ export function Guia({ at, onPause, onClose }: { at?: Part; onPause: () => void;
 
       <h3 ref={reason} tabIndex={-1}>Por qué es una estimación</h3>
       <p>Miro cuánto duraron tus últimos ciclos, hasta seis. El cuerpo no es un reloj: es común que varíen una semana o más a lo largo del año. Por eso te doy un margen de días y no una fecha exacta.</p>
-      <p>Un manchado no abre ciclo. Si me equivoco con una regla, corrígelo en ese día o en Ciclos: lo que anotaste no cambia.</p>
+      <p>Un manchado no cuenta como inicio de la regla. Si me equivoco con una regla, corrígelo en ese día o en Ciclos: lo que anotaste no cambia.</p>
 
       <h3>Cuándo es mejor no estimar</h3>
       <p>Con anticoncepción hormonal, embarazo, posparto, lactancia o perimenopausia mis cuentas pueden no valer. Con la píldora combinada, por ejemplo, hay sangrados que parecen una regla.</p>

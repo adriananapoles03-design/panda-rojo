@@ -677,7 +677,7 @@ export const dayDetail = ({ phase, cycleDay, late, doubt }: DayPhase, isLate = l
 export function savedText(before: DayPhase, after: DayPhase): string {
   const what =
     after.cycleDay === 1 && before.cycleDay !== 1 ? 'Día 1 del ciclo'
-    : before.cycleDay === 1 && after.cycleDay !== 1 ? 'Ya no abre ciclo'
+    : before.cycleDay === 1 && after.cycleDay !== 1 ? 'Ya no es el día 1'
     : after.outside && !before.outside ? 'Fuera de la regla'
     : '';
   return what ? `Guardado · ${what}` : 'Guardado';

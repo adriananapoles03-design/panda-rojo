@@ -82,7 +82,7 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
         options={[
           ...(part ? [{ value: 'part', label: `Sigue la regla del ${shortDate(part)}` }] : []),
           { value: 'start', label: part ? 'Mi regla empezó este día' : 'Es mi regla', hint: first.replaces && `La del ${shortDate(first.replaces)} dejará de contar.` },
-          { value: 'no', label: 'No es una regla', hint: 'Sigue anotado, pero no abre ciclo.' },
+          { value: 'no', label: 'No es una regla', hint: 'Sigue anotado, pero no cuenta como regla.' },
         ]}
       />
       {first.length && (
