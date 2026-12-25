@@ -280,6 +280,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const covered = () => Math.ceil(innerHeight - bar.current!.getBoundingClientRect().top);
   // Va al final: solo cuenta como visto si se llega hasta él y no lo tapan la franja ni las pestañas.
   const [copyMsg, setCopyMsg] = useState<Said>();
+  const out = copyMsg?.days?.filter((d) => d !== date).pop();
   const reminder = useRef<HTMLDivElement>(null);
   const remind = date === today && (!!copyMsg || remindCopy(getCare(), logs, today));
   useEffect(() => {
@@ -307,7 +308,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   }, [offer, today]);
 
   /** Con algo de otro día sin guardar, el aviso lleva a él. */
-  const sayCopy = ({ text, day }: Said) => {
+  const sayCopy = ({ text, days }: Said) => {
+    const day = days?.filter((d) => d !== date).pop();
     avisar({ text, ...(day && { tag: `copia ${day}`, label: 'Ver día', undo: async () => onDate(day) }) });
     if (!day) focusBar();
   };
@@ -426,6 +428,10 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     // Guardado lo nuevo, deshacer lo de antes ya no viene a cuento.
     retirarAviso(`borrado ${date}`);
     retirarAviso(`cambios ${date}`);
+    // El de la copia ya se leyó: no puede tapar «Guardado».
+    const read = !!notice?.tag?.startsWith('copia ');
+    if (read) retirarAviso(notice!.tag!);
+    const busy = !!notice && !read;
     setError('');
     protect();
     if (drafts.has(date)) return setDone(undefined);
@@ -436,10 +442,10 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     const line = page.current?.querySelector('.fix')?.getBoundingClientRect();
     const middle = line ? (line.top + line.bottom) / 2 : -1;
     const hidden = here && (middle < 0 || middle > innerHeight - covered());
-    const doubt = newDoubt({ now: askedOn(date, after), was: asked, hidden, waiting: unsaid.current === date, busy: !!notice });
+    const doubt = newDoubt({ now: askedOn(date, after), was: asked, hidden, waiting: unsaid.current === date, busy });
     // El pandito nuevo espera también si está la tarjeta del consejo.
     const advised = adviceSeen(after, lateAdvice(after, today, date), told);
-    const { known: met, won } = award(count, after, date, known, !here || !!notice || doubt.ask || !!advised);
+    const { known: met, won } = award(count, after, date, known, !here || busy || doubt.ask || !!advised);
     if (!won) updateCare((care) => (countNoted(after) > met ? waiting(collected(care, met), today) : collected(care, met)));
     if (!here) return;
     unsaid.current = doubt.waiting ? date : '';
@@ -745,7 +751,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             <div ref={reminder} class="card remind">
               <p role="status">
                 {copyMsg?.text ?? `${lastCopy}. El archivo lleva datos de salud sin cifrar.`}
-                {copyMsg?.day && copyMsg.day !== date && <> <button class="link link--in" onClick={() => onDate(copyMsg.day!)}>Abrir el {shortDate(copyMsg.day)}</button></>}
+                {out && <> <button class="link link--in" onClick={() => onDate(out)}>Abrir el {shortDate(out)}</button></>}
               </p>
               {!copyMsg && (
                 <div class="remind__row">

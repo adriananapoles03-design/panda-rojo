@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collected, copied, copyAge, copyText, imported, joined, leftOut, met, offerCopy, oldestSave, parseCare, postponed, recounted, remindCopy, shouldAsk, shown, undoCare, waiting } from './care';
+import { collected, copied, copyAge, copyText, imported, isOwn, joined, leftOut, met, offerCopy, oldestSave, parseCare, postponed, recounted, remindCopy, shouldAsk, shown, undoCare, waiting, wrote, type Care } from './care';
 
 const TODAY = '2026-12-24';
 const at = (iso: string) => new Date(`${iso}T12:00`).getTime();
@@ -147,6 +147,29 @@ describe('deshacer una importación', () => {
     expect(undoCare(after, before, after)).toEqual(before);
     expect(undoCare({ ...after, pandas: 6, asked: '2026-05-03' }, before, after)).toEqual({ ...before, pandas: 6, asked: '2026-05-03' });
     expect(undoCare(after, {}, after)).toEqual({});
+  });
+});
+
+describe('las copias hechas en este dispositivo', () => {
+  const copy = (n: number) => ({ exportedAt: new Date(Date.UTC(2026, 0, n)).toISOString() });
+
+  it('se reconocen por el momento exacto en que se hicieron, y se recuerdan las últimas', () => {
+    let care: Care = { last: TODAY };
+    for (let n = 1; n <= 40; n++) care = wrote(care, copy(n).exportedAt);
+    expect(care.made).toHaveLength(24);
+    expect(isOwn(care, copy(40))).toBe(true);
+    expect(isOwn(care, copy(16))).toBe(false);
+    expect(isOwn(care, { exportedAt: new Date(Date.UTC(2026, 0, 40) + 1).toISOString() })).toBe(false);
+    expect(isOwn({}, copy(1))).toBe(false);
+    expect(parseCare(JSON.stringify(care))).toEqual(care);
+  });
+
+  it('otra copia, importar y deshacer no las olvidan; lo dañado se ignora', () => {
+    const care = wrote({}, copy(1).exportedAt);
+    expect(copied(care, TODAY, TODAY).made).toEqual(care.made);
+    const known = parseCare(JSON.stringify(care));
+    expect(undoCare({ ...parseCare(JSON.stringify(care)), last: TODAY }, known, { ...care, last: TODAY })).toEqual(care);
+    for (const made of ['x', {}, null, [1]]) expect(parseCare(JSON.stringify({ made }))).toEqual({});
   });
 });
 

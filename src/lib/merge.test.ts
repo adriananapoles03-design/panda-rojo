@@ -95,6 +95,22 @@ describe('un día que está en los dos sitios', () => {
     expect(both({ symptoms: [{ id: 'c-1', severity: 1 }] }, { symptoms: [{ id: 'c-2', severity: 1 }] }, own('c-1'), own('c-2')).plan).toMatchObject({ logs: [], updated: 0 });
   });
 
+  it('si aquí ya estaba dos veces el mismo síntoma, cuenta la intensidad mayor', () => {
+    const list = [...DEFAULT_SYMPTOMS, { id: 'c-1', name: 'Migraña', order: 8 }, { id: 'c-2', name: 'migrana', order: 9 }];
+    const twins = [{ id: 'c-1', severity: 1 as const }, { id: 'c-2', severity: 3 as const }];
+    expect(both({ symptoms: twins }, { mood: 3 }, list, list).plan).toMatchObject({ completed: 1, replaced: 0, lost: [] });
+    expect(both({ symptoms: twins }, { symptoms: [{ id: 'c-1', severity: 3 }] }, list, list).plan.changes).toBe(false);
+    expect(both({ symptoms: twins }, { symptoms: [{ id: 'c-1', severity: 1 }] }, list, list).plan.lost).toEqual(['la intensidad de algún síntoma']);
+  });
+
+  it('una nota corta que cabe dentro de una palabra de la otra también se conserva', () => {
+    expect(both({ notes: 'mal' }, { notes: 'Día normal' }).log.notes).toBe('Día normal\nmal');
+  });
+
+  it('un «al menos» sin sangrado no se queda junto a «Ninguno»', () => {
+    expect(both({ flow: 'none' }, { pain: 1, atLeast: true }).log.atLeast).toBeUndefined();
+  });
+
   it('si solo cambia el orden, no cambia nada', () => {
     const [a, b] = [{ id: 's-1', severity: 1 as const }, { id: 's-2', severity: 1 as const }];
     expect(both({ symptoms: [a, b], medication: ['x', 'y'], notes: 'uno\ndos' }, { symptoms: [b, a], medication: ['Y', 'x'], notes: 'dos\nuno' }).plan.changes).toBe(false);
@@ -118,6 +134,34 @@ describe('un día que está en los dos sitios', () => {
   });
 });
 
+describe('una copia hecha en este mismo dispositivo', () => {
+  const [a, b, c] = ['2026-05-01', '2026-05-02', '2026-05-03'];
+  const made = Date.UTC(2026, 4, 10);
+  const copy = { ...has([day(a, 100, { flow: 'heavy', pain: 3, notes: 'fuera' }), day(b, 100, { pain: 3 }), day(c, 100, { mood: 2 })]), exportedAt: new Date(made).toISOString() };
+  const mine = has([day(a, made + 5, { pain: 1 }), day(b, 100, { pain: 3 })]);
+
+  it('lo guardado aquí después se queda entero, y vuelve lo que falta', () => {
+    const plan = mergeCopy(mine, copy, NOW, true);
+    expect(plan.logs).toEqual([day(c, 100, { mood: 2 })]);
+    expect(plan).toMatchObject({ added: 1, updated: 0, fixed: 0, kept: 1 });
+    expect(importText(plan)).toEqual(['Vuelve 1 día que ya no está aquí.', '1 día se queda como está: lo guardaste después de hacer esta copia.']);
+  });
+
+  it('la misma copia, si no se sabe que es de aquí, se mezcla como las demás', () => {
+    expect(mergeCopy(mine, copy, NOW).logs[0]).toMatchObject({ date: a, flow: 'heavy', pain: 1, notes: 'fuera' });
+  });
+
+  it('lo que llegó de otro móvil y ya estaba al hacerla se mezcla igual', () => {
+    const later = has([day(a, 200, { pain: 1 })]);
+    expect(mergeCopy(later, copy, NOW, true).logs[0]).toMatchObject({ date: a, flow: 'heavy', pain: 1 });
+  });
+
+  it('si no falta nada, no cambia nada', () => {
+    const plan = mergeCopy(has([...mine.logs, day(c, 100, { mood: 2 })]), copy, NOW, true);
+    expect(importText(plan)).toEqual(['No cambia nada: lo que tienes aquí es igual o más reciente.']);
+  });
+});
+
 describe('las respuestas al mezclar', () => {
   const bled = (date: string, updatedAt: number, rest: Partial<DayLog> = {}) => day(date, updatedAt, { flow: 'light', ...rest });
   const saidOf = (logs: DayLog[]) => logs.map(({ date, period, counts, from }) => [date.slice(5), period ?? counts, from?.period ?? from?.counts]);
@@ -128,6 +172,12 @@ describe('las respuestas al mezclar', () => {
     expect(plan).toMatchObject({ added: 1, updated: 0, kept: 0, fixed: 1 });
     expect(after(mine, [bled('2026-05-04', 200, { period: true })]).filter((l) => l.period).map((l) => l.date)).toEqual(['2026-05-04']);
     expect(merge([bled('2026-05-04', 200, { period: true })], mine)).toMatchObject({ added: 1, fixed: 0 });
+  });
+
+  it('si el día se completa y además pierde su respuesta para encajar, no se dice que la copia sea más reciente', () => {
+    const plan = merge([bled('2026-05-01', 100, { period: true })], [bled('2026-05-04', 200, { period: true }), day('2026-05-01', 50, { pain: 4 })]);
+    expect(plan).toMatchObject({ added: 1, updated: 1, completed: 1, replaced: 0, lost: [], fixed: 1 });
+    expect(importText(plan).join(' ')).not.toContain('más reciente');
   });
 
   it('un día borrado que vuelve recupera su respuesta, sin dejarla repetida en el que la recibió', () => {
@@ -191,7 +241,7 @@ const richer = (roll: (n: number) => number): Partial<DayLog> => {
     pain: maybe(roll(11)), energy: maybe(1 + roll(5)), mood: maybe(1 + roll(5)), sleepHours: maybe(roll(24)),
     symptoms: some(['s-1', 's-2', 'c-1', 'c-2', 'c-9']).map((id) => ({ id, severity: (1 + roll(3)) as 1 | 2 | 3 })),
     medication: roll(2) ? some(['Ibuprofeno', 'ibuprofeno', 'hierro', 'Páracetamol']) : undefined,
-    notes: some(['mal', 'muy mal', 'cita el lunes', '', 'reposo']).join('\n') || undefined,
+    notes: some(['mal', 'Día normal', 'muy mal', 'mal otra vez', 'cita el lunes', '', 'reposo']).join('\n') || undefined,
   };
 };
 
@@ -258,6 +308,8 @@ describe('mezclas al azar', () => {
     const theirs = [...DEFAULT_SYMPTOMS, { id: 'c-2', name: 'migraña ', order: 8 }];
     const key = (id: string) => (id === 'c-2' ? 'c-1' : id);
     const lines = (l?: DayLog) => (l?.notes ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+    // Por palabras enteras y desde el principio de una línea: «mal» no está en «Día normal».
+    const says = (l: DayLog, x: string) => lines(l).some((y) => `${y} `.startsWith(`${x} `));
     const bad: string[] = [];
     for (let seed = 1; seed <= RUNS; seed++) {
       const roll = dice(seed);
@@ -271,7 +323,7 @@ describe('mezclas al azar', () => {
       for (const side of [mine, copy]) for (const was of side) {
         const l = now.find((x) => x.date === was.date)!;
         if (
-          lines(was).some((x) => !l.notes?.includes(x)) ||
+          lines(was).some((x) => !says(l, x)) ||
           was.medication?.some((x) => !l.medication?.some((y) => y.toLowerCase() === x.toLowerCase())) ||
           was.symptoms.some((s) => !l.symptoms.some((x) => key(x.id) === key(s.id))) ||
           (['flow', 'pain', 'energy', 'mood', 'sleepHours'] as const).some((k) => was[k] !== undefined && l[k] === undefined)
@@ -282,12 +334,40 @@ describe('mezclas al azar', () => {
       const differ = Object.entries(changed).filter(([k]) => mine.some((was) => was[k as 'pain'] !== undefined && now.find((l) => l.date === was.date)![k as 'pain'] !== was[k as 'pain']));
       expect(plan.lost.filter((w) => Object.values(changed).includes(w)), `dicho ${seed}`).toEqual(differ.map(([, w]) => w));
       expect(mergeCopy(has(now, plan.symptoms), has(copy, theirs), NOW), `otra vez ${seed}`).toMatchObject({ changes: false, logs: [] });
+      // «La copia es más reciente» solo se dice de los días en que lo es.
+      const newer = mine.filter((was) => copy.find((l) => l.date === was.date)?.updatedAt! > was.updatedAt && !same(was, now.find((l) => l.date === was.date)));
+      expect(plan.replaced, `más reciente ${seed}`).toBeLessThanOrEqual(newer.length);
       expect(undoLogs(mine, now, now).logs.sort((a, b) => (a.date < b.date ? -1 : 1)), `deshacer ${seed}`).toEqual(mine);
       for (const l of now) if (!isBleeding(l)) expect(l.period ?? l.counts ?? l.atLeast, `sin sangrado ${seed}`).toBeUndefined();
       expect(near(now) && !near(mine) && !near(copy), `cerca ${seed}`).toBe(false);
       expect(repeated(now) && !repeated(mine) && !repeated(copy), `repetida ${seed}`).toBe(false);
     }
     expect(bad).toEqual([]);
+  }, 600_000);
+
+  it('una copia vieja de este mismo dispositivo no toca lo guardado después, y devuelve los días que faltan', () => {
+    const moved: string[] = [];
+    for (let seed = 1; seed <= RUNS; seed++) {
+      const roll = dice(seed);
+      const clock = { t: 0 };
+      const old = live([], roll, clock, 25, true, true);
+      const copy = { ...has(old), exportedAt: new Date(++clock.t).toISOString() };
+      const mine = live(old, roll, clock, 1 + roll(25), true, true);
+      const plan = mergeCopy(has(mine), copy, NOW, true);
+      const now = [...mine.filter((l) => !plan.logs.some((c) => c.date === l.date)), ...plan.logs];
+      const missing = old.filter((l) => !mine.some((m) => m.date === l.date));
+      expect(plan.added, `vuelven ${seed}`).toBe(missing.length);
+      expect([plan.completed, plan.replaced], `nada más ${seed}`).toEqual([0, 0]);
+      for (const was of mine) {
+        const l = now.find((x) => x.date === was.date)!;
+        // Solo puede cambiar lo que se dijo de una regla, si no encaja con un día que vuelve, y se dice.
+        const bare = (x: DayLog) => ({ ...x, period: undefined, counts: undefined, gap: undefined, instead: undefined, from: undefined, off: undefined });
+        if (!same(bare(l), bare(was))) moved.push(`${seed} ${was.date}`);
+      }
+      expect(mergeCopy(has(now), copy, NOW, true).changes, `otra vez ${seed}`).toBe(false);
+      expect(undoLogs(mine, now, now).logs.sort((a, b) => (a.date < b.date ? -1 : 1)), `deshacer ${seed}`).toEqual(mine);
+    }
+    expect(moved).toEqual([]);
   }, 600_000);
 
   it('entre dos móviles da igual quién importe primero, y tras pasarse la copia varias veces dicen lo mismo', () => {
@@ -297,9 +377,16 @@ describe('mezclas al azar', () => {
       const start = live([], roll, clock, 25, true, true);
       const [a, b] = [live(start, roll, clock, 20, true, true), live(start, roll, clock, 20, true, true)];
       const [ab, ba] = [after(a, b), after(b, a)];
-      const noted = (logs: DayLog[]) => logs.map(({ date, flow, pain, energy, mood, sleepHours }) => ({ date, flow, pain, energy, mood, sleepHours }));
+      const levels = (l: DayLog) => l.symptoms.map((s) => s.id + s.severity).sort();
+      // Una respuesta puede quedar en otro día del mismo ciclo: se compara lo que dice de cada uno.
+      const answers = (logs: DayLog[]) => periods(logs).map((p, i, all) => {
+        const cycle = logs.filter((l) => l.date >= p.start && !(l.date >= all[i + 1]?.start));
+        return [p.start, cycle.filter((l) => l.period !== undefined).map((l) => [l.date, l.period]), [...new Set(cycle.filter((l) => l.counts !== undefined).map((l) => `${l.counts} ${l.gap}`))]];
+      });
+      const noted = (logs: DayLog[]) => logs.map((l) => [l.date, l.flow, l.pain, l.energy, l.mood, l.sleepHours, levels(l)]);
       expect(noted(ab), String(seed)).toEqual(noted(ba));
       expect(periods(ab), `reglas ${seed}`).toEqual(periods(ba));
+      expect(answers(ab), `respuestas ${seed}`).toEqual(answers(ba));
       expect(merge(ab, ba).changes, `cruzada ${seed}`).toBe(false);
       expect(merge(ba, ab).changes, `cruzada ${seed}`).toBe(false);
     }
@@ -412,12 +499,12 @@ describe('lo que se dice', () => {
 
   it('dice cuántos días se completan y qué se sustituye, sin repetir ni callar nada', () => {
     const [a, b, c] = ['2026-05-01', '2026-05-02', '2026-05-03'];
-    expect(text([day(a, 1, { flow: 'heavy', notes: 'x' })], [day(a, 2, { mood: 3 })])).toBe('1 día se completa con lo que le faltaba.');
-    expect(text([day(a, 2, { flow: 'heavy' }), day(b, 1, { pain: 1 })], [day(a, 1, { notes: 'x' }), day(b, 2, { energy: 1 })])).toBe('2 días se completan con lo que les faltaba.');
+    expect(text([day(a, 1, { flow: 'heavy', notes: 'x' })], [day(a, 2, { mood: 3 })])).toBe('1 día se completa con lo que le faltaba, también si lo habías quitado.');
+    expect(text([day(a, 2, { flow: 'heavy' }), day(b, 1, { pain: 1 })], [day(a, 1, { notes: 'x' }), day(b, 2, { energy: 1 })])).toBe('2 días se completan con lo que les faltaba, también si lo habías quitado.');
     expect(text(
       [day(a, 1, { flow: 'heavy', pain: 1, notes: 'x' }), day(b, 1, { pain: 1, sleepHours: 3 }), day(c, 1, { pain: 1 })],
       [day(a, 2, { flow: 'light', notes: 'y' }), day(b, 2, { pain: 2, sleepHours: 4 }), day(c, 2, { mood: 1 })],
-    )).toBe('1 día se completa con lo que le faltaba. En 2 días la copia es más reciente y sustituye algo tuyo: el sangrado, el dolor y el sueño. Lo demás se queda.');
+    )).toBe('1 día se completa con lo que le faltaba, también si lo habías quitado. En 2 días la copia es más reciente y sustituye algo tuyo: el sangrado, el dolor y el sueño. Lo demás se queda.');
     expect(text([day(a, 1, { flow: 'light', period: false })], [day(a, 2, { flow: 'light' })])).toContain('sustituye algo tuyo: lo que dijiste de tu regla.');
     // Si aquí ya está todo lo de una copia más vieja, y más, no se habla de lo que es más reciente.
     expect(text([day(a, 2, { flow: 'light', notes: 'hoy bien, y más' })], [day(a, 1, { notes: 'hoy bien' })])).toBe('No cambia nada: ya tienes aquí todo lo de esta copia.');

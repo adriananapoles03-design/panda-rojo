@@ -9,10 +9,13 @@ const COPY_DAYS = 30;
 const MIN_LOGS = 7;
 /** Si se vio y no se tocó, tampoco vuelve al día siguiente. */
 const SEEN_DAYS = 7;
+/** Las copias propias que se recuerdan: dos años, a una al mes. Decisión nuestra. */
+const MADE = 24;
 
 export interface Care {
   last?: string; // última copia
   left?: { at: number; days: string[] }; // lo que esa copia no lleva por estar sin guardar, y cuándo se hizo
+  made?: string[]; // cuándo se hicieron aquí las últimas copias, tal como lo dice cada archivo: así se reconocen al importarlas
   seen?: string; // último día en que se vio el recordatorio
   quiet?: string; // hasta este día no se vuelve a mostrar
   asked?: string; // última vez que se pidió protección al navegador
@@ -37,6 +40,8 @@ export function parseCare(text: string | null): Care {
   if (Number.isInteger(pandas) && (pandas as number) >= 0) care.pandas = pandas as number;
   const left = data?.left as Care['left'] | null;
   if (typeof left?.at === 'number' && Array.isArray(left.days) && left.days.every(isISODate)) care.left = left;
+  const made = data?.made;
+  if (Array.isArray(made) && made.every((m) => typeof m === 'string')) care.made = made;
   if (data?.forgot === true) care.forgot = true;
   return care;
 }
@@ -96,10 +101,15 @@ export const shown = (care: Care, today: string): Care =>
 export const postponed = (care: Care, today: string): Care => ({ ...care, seen: undefined, quiet: addDays(today, COPY_DAYS) });
 
 /** Hay una copia de `date`, sin lo de `left`. Ni retrocede ni pasa de hoy, aunque algún reloj fuera mal. */
-export function copied({ last, asked, pandas, waits, forgot }: Care, date: string, today: string, left?: Care['left']): Care {
+export function copied({ last, made, asked, pandas, waits, forgot }: Care, date: string, today: string, left?: Care['left']): Care {
   const newest = last && last > date ? last : date;
-  return { last: newest < today ? newest : today, ...(left && { left }), asked, ...(pandas !== undefined && { pandas }), ...(waits && { waits }), ...(forgot && { forgot }) };
+  return { last: newest < today ? newest : today, ...(left && { left }), ...(made && { made }), asked, ...(pandas !== undefined && { pandas }), ...(waits && { waits }), ...(forgot && { forgot }) };
 }
+
+/** Apunta una copia hecha aquí, por el `exportedAt` que lleva. */
+export const wrote = (care: Care, exportedAt: string): Care => ({ ...care, made: [...(care.made ?? []), exportedAt].slice(-MADE) });
+
+export const isOwn = ({ made }: Care, copy: { exportedAt: string }) => !!made?.includes(copy.exportedAt);
 
 /** Importar solo cuenta como tener copia si trae datos y el dispositivo estaba vacío: entonces todo está en ella. */
 export function imported(care: Care, copy: { exportedAt: string; logs: unknown[] }, wasEmpty: boolean, today: string): Care {

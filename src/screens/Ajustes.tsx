@@ -6,7 +6,7 @@ import { avisar, focusOn, retirarAviso } from '../components/Aviso';
 import { Hoja, Opciones } from '../components/Hoja';
 import { refresh, useAsync, useConfirm } from '../hooks';
 import { parseBackup, type Backup } from '../lib/backup';
-import { collected, copyAge, imported, leftOut, undoCare, without } from '../lib/care';
+import { collected, copyAge, imported, isOwn, leftOut, undoCare, without } from '../lib/care';
 import { countCycles, type DayLog } from '../lib/cycle';
 import { shortDate, shortRange, todayISO } from '../lib/dates';
 import { pendingDrafts } from '../lib/drafts';
@@ -20,6 +20,7 @@ export function Ajustes({ aim, onGuide, onDay }: { aim: number; onGuide: () => v
   const [name, setName] = useState('');
   const [added, setAdded] = useState('');
   const [msg, setMsg] = useState<Said>();
+  const out = msg?.days?.[msg.days.length - 1];
   const [safe] = useAsync('protected', isProtected, false);
   // Por confirmar: un síntoma o 'restaurar'.
   const [asking, confirm] = useConfirm();
@@ -30,7 +31,7 @@ export function Ajustes({ aim, onGuide, onDay }: { aim: number; onGuide: () => v
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   // Se rehace si otra ventana cambia algo: la hoja siempre dice lo que va a pasar.
-  const plan = useMemo(() => backup && mergeCopy({ logs, symptoms, pauses }, backup), [backup, logs, symptoms, pauses]);
+  const plan = useMemo(() => backup && mergeCopy({ logs, symptoms, pauses }, backup, Date.now(), isOwn(getCare(), backup)), [backup, logs, symptoms, pauses]);
   const left = leftOut(getCare(), logs, pendingDrafts(drafts, logs, todayISO()));
   const [pauseMsg, setPauseMsg] = useState('');
   const pause = activePause(pauses);
@@ -121,7 +122,7 @@ export function Ajustes({ aim, onGuide, onDay }: { aim: number; onGuide: () => v
     if (!backup) return;
     let done: Imported;
     try {
-      done = await importBackup(backup);
+      done = await importBackup(backup, db, isOwn(getCare(), backup));
     } catch {
       return setMsg({ text: 'No se pudo importar. Tus datos siguen como estaban: prueba otra vez.' });
     }
@@ -203,7 +204,7 @@ export function Ajustes({ aim, onGuide, onDay }: { aim: number; onGuide: () => v
         {msg && (
           <p class="status" role="status">
             {msg.text}
-            {msg.day && <> <button class="link link--in" onClick={() => onDay(msg.day!)}>Abrir el {shortDate(msg.day)}</button></>}
+            {out && <> <button class="link link--in" onClick={() => onDay(out)}>Abrir el {shortDate(out)}</button></>}
           </p>
         )}
       </div>

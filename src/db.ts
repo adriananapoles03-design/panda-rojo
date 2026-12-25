@@ -106,10 +106,10 @@ export interface Imported {
 }
 
 /** Mezcla una copia con lo que haya guardado en este momento (ver `mergeCopy`). O entra todo, o nada. */
-export const importBackup = (backup: Backup, database: PandaDB = db): Promise<Imported> =>
+export const importBackup = (backup: Backup, database: PandaDB = db, own = false): Promise<Imported> =>
   database.transaction('rw', database.logs, database.symptoms, database.meta, database.outbox, async () => {
     const before = await snapshot(database);
-    const merge = mergeCopy({ ...before, pauses: readPauses(before.pauses?.value) }, backup);
+    const merge = mergeCopy({ ...before, pauses: readPauses(before.pauses?.value) }, backup, Date.now(), own);
     await database.logs.bulkPut(merge.logs.map(writeLog));
     if (merge.listed) await database.symptoms.bulkPut(merge.symptoms);
     if (merge.paused) await database.meta.put({ key: PAUSES, value: merge.pauses });

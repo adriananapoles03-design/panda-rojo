@@ -31,6 +31,7 @@ export interface Merge extends Stored {
   pausing: boolean; // las estimaciones pasan a estar en pausa
   listed: boolean; // cambia la lista de síntomas
   changes: boolean;
+  own: boolean; // la copia se hizo en este dispositivo
   complete: boolean; // aquí ya está, igual, todo lo de la copia
   tied: boolean; // algo distinto se queda fuera sin que lo de aquí sea más reciente
 }
@@ -54,10 +55,17 @@ function fill(log: DayLog, other: DayLog | undefined, key: Key): DayLog {
   };
 }
 
+/** La intensidad de cada síntoma, por su nombre: si estaba dos veces, la mayor. */
+function levels(log: DayLog, key: Key) {
+  const found = new Map<string, number>();
+  for (const s of log.symptoms) found.set(key(s.id), Math.max(s.severity, found.get(key(s.id)) ?? 0));
+  return found;
+}
+
 /** Un día sin el orden en que se anotó ni cómo se escribió cada nombre. */
 const gist = (log: DayLog, key: Key) => plain({
   ...log,
-  symptoms: log.symptoms.map((s) => key(s.id) + s.severity).sort(),
+  symptoms: [...levels(log, key)].map(String).sort(),
   medication: splitMedication((log.medication ?? []).join()).map(nameKey).sort(),
   notes: (log.notes ?? '').split('\n').map((l) => l.trim()).filter(Boolean).sort(),
 });
@@ -68,14 +76,15 @@ const shown = (log: DayLog): DayLog => ({ ...log, instead: undefined, from: unde
 const FIELDS = { flow: 'el sangrado', pain: 'el dolor', energy: 'la energía', mood: 'el ánimo', sleepHours: 'el sueño' } as const;
 const LEVEL = 'la intensidad de algún síntoma';
 const ANSWER = 'lo que dijiste de tu regla';
+const ANSWERS = ['period', 'counts', 'gap'] as const;
 const WORDS = [...Object.values(FIELDS), LEVEL, ANSWER];
 
 /** Lo que `was` decía y `now` dice de otra manera. Lo que se suma no se pierde. */
 function lostIn(was: DayLog, now: DayLog, key: Key): string[] {
-  const level = (id: string) => now.symptoms.find((s) => key(s.id) === key(id))?.severity;
+  const level = levels(now, key);
   const lost: string[] = (Object.keys(FIELDS) as (keyof typeof FIELDS)[]).filter((k) => was[k] !== undefined && was[k] !== now[k]).map((k) => FIELDS[k]);
-  if (was.symptoms.some((s) => level(s.id) !== s.severity)) lost.push(LEVEL);
-  if ((['period', 'counts'] as const).some((k) => was[k] !== undefined && was[k] !== (now[k] ?? now.off?.[k]))) lost.push(ANSWER);
+  if ([...levels(was, key)].some(([id, n]) => level.get(id) !== n)) lost.push(LEVEL);
+  if (ANSWERS.some((k) => was[k] !== undefined && was[k] !== (now[k] ?? now.off?.[k]))) lost.push(ANSWER);
   return lost;
 }
 
@@ -83,8 +92,9 @@ function lostIn(was: DayLog, now: DayLog, key: Key): string[] {
  * Qué cambia al importar. En la duda manda lo de este dispositivo: si empatan, o si no se puede saber cuál es más
  * reciente. Una fecha de cambio imposible, o a más de un día en el futuro, es de un reloj mal puesto: entra si el día falta, pero no
  * gana a nada, ni entonces ni después. Gane quien gane, lo que no trae se toma del otro: así no se pierde nada escrito.
+ * Si la copia se hizo aquí (`own`), un día guardado después no se toca: lo que le falte es que ella lo quitó.
  */
-export function mergeCopy(mine: Stored, copy: Stored, now = Date.now()): Merge {
+export function mergeCopy(mine: Stored, copy: Stored & { exportedAt?: string }, now = Date.now(), own = false): Merge {
   const here = byDay(mine.logs);
   const theirs = new Map<string, DayLog>();
   const future = (l: DayLog) => l.updatedAt > now + SKEW;
@@ -93,14 +103,17 @@ export function mergeCopy(mine: Stored, copy: Stored, now = Date.now()): Merge {
     const l = log.updatedAt >= 0 && !future(log) ? log : { ...log, updatedAt: 0 };
     if (!(theirs.get(l.date)?.updatedAt! >= l.updatedAt)) theirs.set(l.date, l);
   }
+  const since = own ? Date.parse(copy.exportedAt!) : NaN;
+  const later = (date: string) => here.get(date)?.updatedAt! >= since;
+  const open = new Map([...theirs].filter(([date]) => !later(date)));
   const newer = (l: DayLog) => !here.has(l.date) || l.updatedAt > here.get(l.date)!.updatedAt;
   const key = keyIn([...copy.symptoms, ...mine.symptoms]);
   const gists = new WeakMap<DayLog, string>(); // con años de datos, cada día se compara varias veces
   const said = (l: DayLog) => gists.get(l) ?? (gists.set(l, gist(l, key)), gists.get(l)!);
   const equal = (a: DayLog, b?: DayLog) => a === b || (!!b && said(a) === said(b));
   const alike = (a: DayLog, b?: DayLog) => !!b && equal(shown(a), shown(b));
-  const winners = new Map([...here, ...byDay([...theirs.values()].filter(newer))]);
-  const rivals = new Map([...winners].map(([date, l]) => [date, (l === here.get(date) ? theirs : here).get(date)] as const).filter(([date, l]) => l && !same(l, winners.get(date))));
+  const winners = new Map([...here, ...byDay([...open.values()].filter(newer))]);
+  const rivals = new Map([...winners].map(([date, l]) => [date, (l === here.get(date) ? open : here).get(date)] as const).filter(([date, l]) => l && !same(l, winners.get(date))));
 
   // El sangrado que falta vuelve como si se anotara otra vez, con lo que se dijo de él; lo que se apagó después manda.
   const mixed = new Map(winners);
@@ -109,7 +122,7 @@ export function mergeCopy(mine: Stored, copy: Stored, now = Date.now()): Merge {
     const from = !log.flow && rivals.get(date);
     if (!from || !from.flow) continue;
     const { flow, atLeast, period, counts, gap, instead, from: origin } = from;
-    if (!isBleeding(from)) mixed.set(date, { ...log, flow });
+    if (!isBleeding(from)) mixed.set(date, { ...log, flow, atLeast: undefined });
     else {
       const said = period ?? counts;
       const old = { ...mixed.get(date)!, off: log.off ?? (said === undefined ? undefined : { period, counts, gap, instead, from: origin }) };
@@ -118,7 +131,7 @@ export function mergeCopy(mine: Stored, copy: Stored, now = Date.now()): Merge {
     }
     chosen.set(date, mixed.get(date)!);
   }
-  const fixes = reconcile([...mixed.values()], [mine.logs, [...theirs.values()]]);
+  const fixes = reconcile([...mixed.values()], [mine.logs, [...open.values()]]);
   const full = (l: DayLog) => fill(l, rivals.get(l.date), key);
   const best = new Map([...chosen].map(([date, l]) => [date, full(l)]));
   const logs = [...new Map([...mixed, ...byDay(fixes)]).values()].map((l) => (l === chosen.get(l.date) ? best.get(l.date)! : full(l))).filter((l) => {
@@ -126,14 +139,18 @@ export function mergeCopy(mine: Stored, copy: Stored, now = Date.now()): Merge {
     return !equal(l, here.get(l.date)) || !equal(best.get(l.date)!, l);
   });
   const old = logs.filter((l) => here.has(l.date));
-  const won = (l: DayLog) => !equal(best.get(l.date)!, here.get(l.date));
-  const fixed = old.filter((l) => {
-    const was = here.get(l.date)!;
-    return !won(l) && (l.period !== was.period || l.counts !== was.counts || l.gap !== was.gap);
+  // Lo que ella ve cambiar en cada día. Una respuesta que cambia solo para encajar va aparte: no es que la copia sea más reciente.
+  const seen = old.map((l) => {
+    const [was, taken] = [here.get(l.date)!, best.get(l.date)!];
+    const lost = lostIn(was, l, key).filter((w) => w !== ANSWER || lostIn(was, taken, key).includes(w));
+    const settled = ANSWERS.some((k) => l[k] !== was[k] && l[k] !== taken[k]);
+    const told = ANSWERS.some((k) => was[k] === undefined && l[k] !== undefined && l[k] === taken[k]);
+    const bare = { ...l, period: was.period, counts: was.counts, gap: was.gap };
+    return { lost, settled, changed: lost.length > 0 || (!equal(taken, was) && (told || !alike(bare, was))) };
   });
-  // Al encajar las respuestas, alguno puede acabar como estaba.
-  const updated = old.filter((l) => won(l) && !alike(l, here.get(l.date)));
-  const lost = updated.map((l) => lostIn(here.get(l.date)!, l, key)).filter((all) => all.length);
+  const lost = seen.map((d) => d.lost).filter((all) => all.length);
+  const updated = seen.filter((d) => d.changed).length;
+  const fixed = seen.filter((d) => d.settled).length;
 
   const symptoms = mergeSymptoms(mine.symptoms, copy.symptoms);
   const pauses = mergePauses(mine.pauses, copy.pauses);
@@ -149,18 +166,16 @@ export function mergeCopy(mine: Stored, copy: Stored, now = Date.now()): Merge {
   const doubted = other.filter((l) => !l.updatedAt && early.has(l.date));
   const clashing = copy.pauses.filter((p) => !pauses.some((o) => same(o, p))).length;
   const known = (s: Symptom) => mine.symptoms.some((m) => (m.id === s.id || nameKey(m.name) === nameKey(s.name)) && !m.hidden === !s.hidden);
-  const changes = added + updated.length + fixed.length + paused > 0 || listed;
-  const kept = other.filter((l) => l.updatedAt < here.get(l.date)?.updatedAt! && !doubted.includes(l) && !old.some((o) => o.date === l.date)).length;
+  const changes = added + updated + fixed + paused > 0 || listed;
+  const kept = other.filter((l) => (later(l.date) || l.updatedAt < here.get(l.date)?.updatedAt!) && !doubted.includes(l) && !old.some((o) => o.date === l.date)).length;
   const rest = clashing > 0 || !copy.symptoms.every(known);
   return {
     logs: changes ? logs : [],
-    symptoms, pauses, paused, clashing, listed, added, kept, changes,
-    updated: updated.length,
-    completed: updated.length - lost.length,
+    symptoms, pauses, paused, clashing, listed, added, updated, fixed, kept, changes, own,
+    completed: updated - lost.length,
     replaced: lost.length,
     lost: [...WORDS].filter((w) => lost.flat().includes(w)),
     doubted: doubted.length,
-    fixed: fixed.length,
     pausing: !activePause(mine.pauses) && !!activePause(pauses),
     complete: !other.length && !rest,
     tied: other.length > kept || rest,
@@ -168,7 +183,7 @@ export function mergeCopy(mine: Stored, copy: Stored, now = Date.now()): Merge {
 }
 
 /** Lo que va a pasar, dicho antes: solo las frases que hacen falta. */
-export function importText({ added, completed, replaced, lost, kept, doubted, fixed, paused, clashing, pausing, listed, changes, complete, tied }: Merge): string[] {
+export function importText({ added, completed, replaced, lost, kept, doubted, fixed, paused, clashing, pausing, listed, changes, own, complete, tied }: Merge): string[] {
   const say = (n: number, one: string, many: string) => (n === 1 ? one : n ? many : '');
   const nothing = complete ? 'ya tienes aquí todo lo de esta copia' : tied ? 'se queda lo que tienes aquí' : 'lo que tienes aquí es igual o más reciente';
   const rest = [
@@ -177,10 +192,12 @@ export function importText({ added, completed, replaced, lost, kept, doubted, fi
   ];
   if (!changes) return [`No cambia nada: ${nothing}.`, ...rest].filter(Boolean);
   return [
-    say(added, 'Entra 1 día que aquí no está.', `Entran ${added} días que aquí no están.`),
-    say(completed, '1 día se completa con lo que le faltaba.', `${completed} días se completan con lo que les faltaba.`),
+    own ? say(added, 'Vuelve 1 día que ya no está aquí.', `Vuelven ${added} días que ya no están aquí.`)
+    : say(added, 'Entra 1 día que aquí no está.', `Entran ${added} días que aquí no están.`),
+    say(completed, '1 día se completa con lo que le faltaba', `${completed} días se completan con lo que les faltaba`) + (completed ? ', también si lo habías quitado.' : ''),
     replaced ? `En ${plural(replaced, 'día')} la copia es más reciente y sustituye algo tuyo: ${[lost.slice(0, -1).join(', '), ...lost.slice(-1)].filter(Boolean).join(' y ')}. Lo demás se queda.` : '',
-    say(kept, '1 día se queda como está: lo tuyo es más reciente.', `${kept} días se quedan como están: lo tuyo es más reciente.`),
+    own ? say(kept, '1 día se queda como está: lo guardaste después de hacer esta copia.', `${kept} días se quedan como están: los guardaste después de hacer esta copia.`)
+    : say(kept, '1 día se queda como está: lo tuyo es más reciente.', `${kept} días se quedan como están: lo tuyo es más reciente.`),
     fixed ? `Lo que dijiste de tu regla se ajusta en ${plural(fixed, 'día')}, para que encaje con la copia.` : '',
     paused === 1 && pausing ? 'Las estimaciones quedarán en pausa, como en la copia.'
     : say(paused, 'Entra 1 pausa', `Entran ${paused} pausas`) + (pausing ? ', y las estimaciones quedarán en pausa.' : paused ? '.' : ''),
@@ -206,8 +223,6 @@ const bleeding = (l?: DayLog) =>
 function undoDay(before: DayLog | undefined, after: DayLog | undefined, now: DayLog): DayLog | undefined {
   const blood = same(bleeding(now), bleeding(after)) ? bleeding(before) : bleeding(now);
   const next = mergeDraft(toDraft(before), toDraft(now), toDraft(after));
-  // De una nota unida se va lo que trajo la copia y se queda lo que ella añadió.
-  if (after?.notes && now.notes !== after.notes && now.notes?.includes(after.notes)) next.notes = now.notes.replace(after.notes, () => before?.notes ?? '');
   const log = draftToLog(now.date, { ...next, flow: blood?.flow });
   return log ? { ...log, ...blood, updatedAt: now.updatedAt } : undefined;
 }
