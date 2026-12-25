@@ -63,12 +63,12 @@ describe('copia y datos dañados', () => {
     ]);
   });
 
-  it('en un móvil nuevo entran todas; una copia vieja no reactiva una pausa que ya terminó', () => {
+  it('en un móvil nuevo entran todas; una copia vieja no reactiva una pausa que ya terminó ni quita la que se retomó', () => {
     const open = [{ from: '2026-01-01' }];
     const closed = [{ from: '2026-01-01', to: '2026-03-01' }];
     expect(mergePauses([], closed)).toEqual(closed);
     expect(mergePauses(closed, open)).toEqual(closed);
-    expect(mergePauses(open, closed)).toEqual(closed);
+    expect(mergePauses(open, closed)).toEqual(open);
     expect(mergePauses([{ from: '2026-01-05' }], open)).toEqual([{ from: '2026-01-05' }]);
     expect(mergePauses([{ from: '2026-05-01' }], closed)).toEqual([...closed, { from: '2026-05-01' }]);
   });

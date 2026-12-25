@@ -84,9 +84,17 @@ describe('restoreList', () => {
 });
 
 describe('mergeSymptoms', () => {
-  it('manda la lista de la copia; lo que solo estaba aquí se conserva oculto', () => {
-    const copy = [{ ...own, id: 'c-7', name: 'Mareo' }, { ...DEFAULT_SYMPTOMS[0], hidden: true }];
-    expect(mergeSymptoms([DEFAULT_SYMPTOMS[0], own], copy)).toEqual([...copy, { ...own, hidden: true }]);
+  it('con la lista de fábrica sin tocar, como en un móvil nuevo, vale la de la copia', () => {
+    const copy = [own, ...DEFAULT_SYMPTOMS.slice(1), { ...DEFAULT_SYMPTOMS[0], hidden: true }];
+    expect(mergeSymptoms(DEFAULT_SYMPTOMS, copy)).toEqual(copy);
+    expect(mergeSymptoms(DEFAULT_SYMPTOMS, [own])).toEqual([own, ...DEFAULT_SYMPTOMS.map((s) => ({ ...s, hidden: true }))]);
+  });
+
+  it('si aquí ya se cambió, se queda como está: solo entra lo que falta, sin repetir nombres', () => {
+    const mine = [{ ...DEFAULT_SYMPTOMS[0], hidden: true }, ...DEFAULT_SYMPTOMS.slice(1), own];
+    const copy = [...DEFAULT_SYMPTOMS, { ...own, id: 'c-7', name: 'Mareo' }, { ...own, id: 'c-8', name: own.name.toUpperCase() }];
+    expect(mergeSymptoms(mine, copy)).toEqual([...mine, copy[8], { ...copy[9], hidden: true }]);
+    expect(mergeSymptoms(mine, DEFAULT_SYMPTOMS)).toEqual(mine);
   });
 
   it('una copia sin síntomas deja la lista como estaba', () => {

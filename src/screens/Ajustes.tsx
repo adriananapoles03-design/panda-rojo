@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { addSymptom, changePauses, db, hideSymptom, importBackup, loadPauses, restoreSymptom, restoreSymptoms } from '../db';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { addSymptom, changePauses, db, hideSymptom, importBackup, loadPauses, restoreSymptom, restoreSymptoms, undoImport, type Imported } from '../db';
+import { drafts, importDrafts } from '../borradores';
 import { getCare, isProtected, makeCopy, updateCare } from '../device';
 import { avisar, focusOn, retirarAviso } from '../components/Aviso';
 import { Hoja, Opciones } from '../components/Hoja';
 import { refresh, useAsync, useConfirm } from '../hooks';
 import { parseBackup, type Backup } from '../lib/backup';
-import { collected, copyAge, imported } from '../lib/care';
-import { countCycles } from '../lib/cycle';
-import { shortDate, todayISO } from '../lib/dates';
+import { collected, copyAge, imported, undoCare } from '../lib/care';
+import { countCycles, type DayLog } from '../lib/cycle';
+import { shortDate, shortRange, todayISO } from '../lib/dates';
+import { importedText, importText, mergeCopy, undoneText } from '../lib/merge';
 import { activePause, changePause, endPause, FIRST_DAY, REASONS, restorePause, startPause, type Pause, type Reason } from '../lib/pause';
 import { isDefaultList, symptomsFor, type Symptom } from '../lib/symptoms';
 
@@ -25,6 +27,9 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
   const [backup, setBackup] = useState<Backup>();
 
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
+  const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
+  // Se rehace si otra ventana cambia algo: la hoja siempre dice lo que va a pasar.
+  const plan = useMemo(() => backup && mergeCopy({ logs, symptoms, pauses }, backup), [backup, logs, symptoms, pauses]);
   const [pauseMsg, setPauseMsg] = useState('');
   const pause = activePause(pauses);
   const first = pauses.reduce((a, p) => (p.to && p.to > a ? p.to : a), FIRST_DAY); // sin pisar una pausa anterior
@@ -112,17 +117,35 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
 
   const importData = async () => {
     if (!backup) return;
+    let done: Imported;
     try {
-      const wasEmpty = (await db.logs.count()) === 0;
-      await importBackup(backup);
-      avisar(); // deshacer algo de antes ya no viene a cuento
-      const count = countCycles(await db.logs.toArray().catch(() => []), todayISO());
-      updateCare((care) => collected(imported(care, backup, wasEmpty, todayISO()), count));
-      await Promise.all(['symptoms', 'logs', 'pauses'].map(refresh));
-      setMsg(`Importados ${backup.logs.length} días.${activePause(await loadPauses()) ? ' Las estimaciones están en pausa.' : ''}`);
+      done = await importBackup(backup);
     } catch {
-      setMsg('No se pudo importar. Tus datos siguen como estaban: prueba otra vez.');
+      return setMsg('No se pudo importar. Tus datos siguen como estaban: prueba otra vez.');
     }
+    const { merge, before, after } = done;
+    const all = ['symptoms', 'logs', 'pauses'];
+    const undoDrafts = importDrafts(before.logs, after.logs);
+    const known = getCare();
+    updateCare((care) => collected(imported(care, backup, !before.logs.length, todayISO()), countCycles(after.logs, todayISO())));
+    const mine = getCare();
+    await Promise.all(all.map((key) => refresh(key, true))).catch(() => undefined);
+    // Otra ventana pudo adelantarse y dejar esta copia sin nada que aportar.
+    if (!merge.changes) return avisar({ text: importText(merge)[0] });
+    avisar({
+      text: importedText(merge),
+      tag: 'importar',
+      stays: 'ajustes',
+      undo: async () => {
+        const old = await db.logs.toArray();
+        const { days, pause } = await undoImport(done, [...drafts.values()].flatMap((d) => d.symptoms.map((s) => s.id)));
+        undoDrafts(old, await db.logs.toArray());
+        updateCare((care) => undoCare(care, known, mine));
+        await Promise.all(all.map((key) => refresh(key, true))).catch(() => undefined);
+        return undoneText(days, todayISO(), pause);
+      },
+      back: () => document.querySelector<HTMLElement>('input[type=file]') ?? undefined,
+    });
   };
 
   const restoreDefaults = async () => {
@@ -160,15 +183,18 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
             <input type="file" accept="application/json" class="sr" onChange={readBackup} />
           </label>
         </div>
-        {backup && (
-          <Hoja title="Importar copia" held onClose={() => setBackup(undefined)}>
-            <p>
-              ¿Importar {backup.logs.length} días y {backup.symptoms.length} síntomas? Los días con la misma fecha se sustituyen.
-              {activePause(backup.pauses) && ' La copia trae las estimaciones en pausa.'}
-            </p>
+        {plan && (
+          <Hoja title="Importar copia" class="importar" held={plan.changes} onClose={() => setBackup(undefined)}>
+            {importText(plan).map((text) => <p key={text}>{text}</p>)}
             <form method="dialog" class="tabs-inline">
-              <button class="btn">Cancelar</button>
-              <button class="btn btn--primary" onClick={importData}>Importar</button>
+              {plan.changes ? (
+                <>
+                  <button class="btn">Cancelar</button>
+                  <button class="btn btn--primary" onClick={importData}>Importar</button>
+                </>
+              ) : (
+                <button class="btn">Cerrar</button>
+              )}
             </form>
           </Hoja>
         )}
@@ -234,7 +260,7 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
             <ul class="list">
               {pauses.map((p) => p.to && (
                 <li key={p.from}>
-                  <span>Del {shortDate(p.from, true)} al {shortDate(p.to, true)}{p.reason && ` · ${REASONS[p.reason]}`}</span>
+                  <span>Del {shortRange(p.from, p.to, true).join(' al ')}{p.reason && ` · ${REASONS[p.reason]}`}</span>
                   <button
                     class={`btn btn--ghost ${asking === p.from ? 'is-asking' : ''}`}
                     aria-label={`${asking === p.from ? 'Confirmar: quitar' : 'Quitar'} la pausa del ${shortDate(p.from, true)}`}

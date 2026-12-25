@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { award, outfit } from './collection';
+import { award, awaited, newPandas, outfit } from './collection';
 import { overview, type DayLog } from './cycle';
 import { addDays } from './dates';
 
@@ -58,6 +58,30 @@ describe('pandito recién ganado', () => {
   it('si la franja está ocupada, espera al siguiente guardado', () => {
     expect(award(0, two, '2026-02-02', 0, true)).toEqual({ known: 0 });
     expect(award(1, two, '2026-02-03', 0)).toEqual({ known: 1, won: 1 });
+  });
+
+  it('el que quedó pendiente se anuncia al abrir otro día, una vez', () => {
+    const care = { pandas: 0, waits: '2026-02-02' };
+    expect(awaited(two, care, '2026-02-02')).toEqual({ known: 0 }); // el mismo día, solo al guardar
+    expect(awaited(two, care, '2026-02-03')).toEqual({ known: 1, won: 1 });
+    expect(awaited(two, { ...care, pandas: 1 }, '2026-02-04')).toEqual({ known: 1 });
+    expect(awaited(two, { pandas: 0 }, '2026-02-03').won).toBe(1); // pendiente de una versión anterior
+    expect(awaited(two, {}, '2026-02-03')).toEqual({ known: 1 }); // la primera vez no anuncia nada
+  });
+
+  it('al abrir tampoco se anuncia si hay algo más importante, en duda o con una pausa', () => {
+    const care = { pandas: 0, waits: '2026-02-02' };
+    expect(awaited(two, care, '2026-02-03', true)).toEqual({ known: 0 });
+    expect(awaited(see(['2026-01-05', '2026-01-19']), care, '2026-02-03')).toEqual({ known: 0 });
+    expect(awaited(see(['2026-01-05', '2026-02-02'], [{ from: '2026-01-10', to: '2026-01-20' }]), care, '2026-02-03')).toEqual({ known: 1 });
+    expect(awaited(see(['2026-01-05', '2026-02-02'], [{ from: '2026-02-03' }]), care, '2026-02-03')).toEqual({ known: 1 });
+  });
+
+  it('si quedaron varios, se dice una vez, con cuántos', () => {
+    const three = see(['2026-01-05', '2026-02-02', '2026-03-02']);
+    expect(awaited(three, { pandas: 0, waits: '2026-03-02' }, '2026-03-03')).toEqual({ known: 2, won: 2 });
+    expect(newPandas(2)).toBe('¡2 panditos nuevos!');
+    expect(newPandas(1)).toBe('¡Un pandito nuevo!');
   });
 
   it('no se celebra si la regla empieza o termina un ciclo que toca una pausa, siga o haya terminado', () => {

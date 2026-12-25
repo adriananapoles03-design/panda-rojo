@@ -3,17 +3,18 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
 import { drafts, latestDraft, saving, setDraftFor } from '../borradores';
 import { getCare, makeCopy, protect, updateCare } from '../device';
-import { arrowKeys, refresh, useAsync, useConfirm } from '../hooks';
+import { arrowKeys, refresh, useAsync, useConfirm, useSlide } from '../hooks';
 import { whenSeen } from '../visto';
 import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
 import { Espera } from '../components/Espera';
+import { Fechas } from '../components/Fechas';
 import { Carita, FEELINGS, Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
 import type { Part } from './Guia';
 import {
   adviceSeen,
-  askNote,
+  askedOn,
   basisText,
   countCycles,
   countNoted,
@@ -21,9 +22,9 @@ import {
   dayDetail,
   dayTitle,
   dueUntil,
-  fixNote,
   isBleeding,
   lateAdvice,
+  lineOn,
   overview,
   pastNote,
   savedText,
@@ -33,15 +34,16 @@ import {
   type Flow,
   type SymptomEntry,
 } from '../lib/cycle';
-import { collected, copyAge, met, offerCopy, postponed, remindCopy, shown } from '../lib/care';
-import { award, outfit } from '../lib/collection';
-import { addDays, formatDate, parseISO, shortDate, todayISO } from '../lib/dates';
+import { collected, copyAge, met, offerCopy, postponed, remindCopy, shown, waiting } from '../lib/care';
+import { award, awaited, newPandas, outfit } from '../lib/collection';
+import { addDays, formatDate, shortDate, shortRange, todayISO } from '../lib/dates';
 import { draftToLog, keepDraft, mergeDraft, pendingDrafts, sameDraft, toDraft, type Draft } from '../lib/drafts';
 import { parseSleep, showSleep, stepSleep, toggle, usualSleep } from '../lib/fields';
 import { hasMedication, joinTyped, recentMedications, splitTyped, toggleMedication, type Typed } from '../lib/medication';
 import { panditoMood } from '../lib/mood';
 import type { Pause } from '../lib/pause';
 import { zeroEdge } from '../lib/slider';
+import { newDoubt, onStrip } from '../lib/strip';
 import { knowsTaps, symptomsFor, type Symptom } from '../lib/symptoms';
 
 export const FLOWS: { value: Flow; label: string }[] = [
@@ -56,7 +58,13 @@ export const FLOWS: { value: Flow; label: string }[] = [
 const THUMB = 28;
 const ZERO_KEYS = ['Home', 'ArrowLeft', 'ArrowDown', 'PageDown', 'Enter', ' '];
 
+/** Lo que tarda en salir la duda que tapaba un aviso, en ms: «Responder» no aparece de golpe donde estaba «Deshacer». */
+const BREATH = 1000;
+
 const SEVERITY = ['leve', 'moderado', 'intenso'];
+
+/** La energía con palabras, de 1 a 5. */
+const ENERGIES = ['muy baja', 'baja', 'media', 'alta', 'muy alta'];
 
 interface Props {
   date: string;
@@ -73,12 +81,17 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const [logs, reloadLogs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
-  // Tras guardar: cómo estaba el día, para decir qué cambió, y el número del pandito nuevo si toca enseñarlo.
-  const [done, setDone] = useState<{ was: DayPhase; won?: number }>();
+  // Tras guardar: cómo estaba el día, para decir qué cambió; si ha nacido una duda que no se ve, y el número del
+  // pandito nuevo si toca enseñarlo, con cuántos son. `opened`: se enseña al abrir, sin haber guardado nada.
+  const [done, setDone] = useState<{ was: DayPhase; ask?: boolean; won?: number; news?: number; opened?: boolean }>();
+  // El día con una duda que aún no se ha podido decir, porque la franja estaba ocupada.
+  const unsaid = useRef('');
   // Después, si toca, la franja ofrece hacer una copia.
   const [offering, setOffering] = useState(false);
   const [error, setError] = useState('');
   const notice = useAviso();
+  const noticed = useRef(notice);
+  noticed.current = notice;
   const timer = useRef<number | undefined>(undefined);
   const bar = useRef<HTMLDivElement>(null);
   const [asking, confirm] = useConfirm();
@@ -97,9 +110,11 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, logs]);
   const page = useRef<HTMLElement>(null);
+  // Las flechas y la franja, que se están tocando, no se mueven.
+  useSlide(page, date, ':scope > .card, :scope > .foot, .day');
   /** Dónde estaba cada tarjeta justo antes de guardar. */
   const before = useRef<Map<HTMLElement, DOMRect> | undefined>(undefined);
-  const blocks = () => [...page.current!.querySelectorAll<HTMLElement>(':scope > .card:not(.remind), :scope > .foot')];
+  const blocks = () => [...(page.current?.querySelectorAll<HTMLElement>(':scope > .card:not(.remind), :scope > .foot') ?? [])];
   const measure = () => {
     before.current = new Map(blocks().map((b) => [b, b.getBoundingClientRect()]));
   };
@@ -142,7 +157,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const ask = date === today && !view.cycles.length && view.rest !== 'paused' && !getCare().forgot;
   const [fixing, setFixing] = useState(''); // el día de la hoja abierta: no cambia aunque pase la medianoche
   // Si el titular pregunta, se contesta en cualquiera de esos días, también en los que no sangró.
-  const fix = future ? null : info.doubt && date !== view.asking!.start ? askNote(view) : fixNote(current, view);
+  const fix = future ? null : lineOn(date, current, view);
+  const asked = askedOn(date, view);
   // La estimación caducó: también al mirar un día futuro.
   const late = pred && info.late && today > pred.to;
   const due = dueUntil(pred, today, date);
@@ -157,12 +173,10 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const pausing = date === today && (adviceText || view.rest === 'paused');
   const painLabel = `Peor dolor ${date === today ? 'de hoy' : 'del día'}`;
   const mood = panditoMood(draft);
-  // Con dolor o mal ánimo, ni al confirmar está contento.
-  const cheer = mood === 'comfort' ? mood : 'happy';
   const count = countNoted(view);
   useEffect(() => updateCare((care) => met(care, count)), []);
-  // Si ese ciclo ya no está, porque se corrigió o se borró en otra ventana, la franja vuelve a su estado normal.
-  const lost = !!done?.won && done.won > count;
+  // Si ese ciclo o esa duda ya no están, porque se corrigió o se borró en otra ventana, la franja vuelve a su estado normal.
+  const lost = !!done && ((done.won ?? 0) > count || (!!done.ask && !asked));
   const won = done?.won && !lost ? outfit(done.won) : undefined;
   // Hasta que no se ve, sigue pendiente: si la app se cierra con la pantalla apagada, sale en otro guardado.
   const prize = won && done?.won;
@@ -175,6 +189,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   }, [lost, notice]);
   const openFix = () => {
     hush();
+    unsaid.current = '';
     setFixing(info.doubt ? view.asking!.start : date);
   };
   const sleepText = typed !== undefined && parseSleep(typed) === draft.sleepHours ? typed : showSleep(draft.sleepHours);
@@ -206,25 +221,76 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   });
   useLayoutEffect(() => () => render(null, document.getElementById('pending')!), []);
 
+  // Al ver la duda bajo el sangrado, la franja la suelta: se contesta en un solo sitio.
+  useEffect(() => {
+    const line = asked && page.current?.querySelector('.fix');
+    if (!line) return;
+    const seen = new IntersectionObserver(
+      (all) => {
+        if (!all.pop()!.isIntersecting) return;
+        unsaid.current = '';
+        if (!done?.ask) return;
+        if (bar.current?.contains(document.activeElement)) focusBar();
+        hush();
+      },
+      { threshold: 0.5, rootMargin: `0px 0px -${covered()}px` },
+    );
+    seen.observe(line);
+    return () => seen.disconnect();
+  }, [asked, done?.ask, date]);
+
+  /** Dice la duda que quedó sin decir, si aún no se ha visto. */
+  const sayDoubt = () => {
+    if (unsaid.current !== date) return;
+    unsaid.current = '';
+    setDone({ was: info, ask: true });
+  };
+  // La que tapaba un aviso se dice cuando la franja se queda libre.
+  useEffect(() => {
+    if (notice || dirty || done || unsaid.current !== date) return;
+    const t = setTimeout(() => {
+      setOffering(false);
+      sayDoubt();
+    }, BREATH);
+    return () => clearTimeout(t);
+  }, [notice, dirty, done, date]);
+
+  // Un pandito que quedó pendiente se anuncia al abrir otro día, si no hay nada más importante que decir.
+  useEffect(() => {
+    if (date !== today) return;
+    const care = getCare();
+    const { known, won } = awaited(view, care, today, !!(told || asked || notice || pendingDrafts(drafts, logs, today).length));
+    if (won) setDone({ was: info, won, news: won - care.pandas!, opened: true });
+    else updateCare((now) => collected(now, known));
+  }, [date, today]);
+
+  // Con el pandito de la tarjeta a la vista, el que hay junto a Guardar diría lo mismo dos veces.
+  useEffect(() => {
+    const seen = new IntersectionObserver((all) => page.current?.classList.toggle('sees-hero', all.pop()!.isIntersecting), { threshold: 0.5 });
+    seen.observe(page.current!.querySelector('.hero .pandito')!);
+    return () => seen.disconnect();
+  }, []);
+
   /** Cuando el control tocado desaparece, el foco sigue en la franja. */
   const focusBar = () => bar.current?.focus({ preventScroll: true });
 
   const lastCopy = getCare().last ? `Tu última copia es de ${copyAge(getCare().last, today)}` : 'Aún no tienes ninguna copia';
   const [, repaint] = useState({});
+  /** Lo que tapan la franja y las pestañas, en px. */
+  const covered = () => Math.ceil(innerHeight - bar.current!.getBoundingClientRect().top);
   // Va al final: solo cuenta como visto si se llega hasta él y no lo tapan la franja ni las pestañas.
   const [copyMsg, setCopyMsg] = useState('');
   const reminder = useRef<HTMLDivElement>(null);
   const remind = date === today && (!!copyMsg || remindCopy(getCare(), logs, today));
   useEffect(() => {
     if (!remind || !reminder.current || !bar.current) return;
-    const covered = Math.ceil(innerHeight - bar.current.getBoundingClientRect().top);
     let stop: (() => void) | undefined;
     const seen = new IntersectionObserver(
       ([e]) => {
         stop?.();
         stop = e.isIntersecting ? whenSeen(today, () => updateCare((care) => shown(care, today))) : undefined;
       },
-      { threshold: 0.5, rootMargin: `0px 0px -${covered}px` },
+      { threshold: 0.5, rootMargin: `0px 0px -${covered()}px` },
     );
     seen.observe(reminder.current);
     return () => {
@@ -234,7 +300,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   }, [remind, today]);
   // Quien solo anota el sangrado no baja hasta él: también se ofrece en la franja, después de decir «Guardado» y si no
   // hay nada más que decir allí.
-  const offer = offering && remind && !copyMsg && !dirty && !notice;
+  const shows = onStrip({ dirty, notice: !!notice, ask: !!done?.ask && !lost, won: !!won, done: !!done && !lost, copy: offering && remind && !copyMsg });
+  const offer = shows === 'copy';
   useEffect(() => {
     if (offer) return whenSeen(today, () => updateCare((care) => shown(care, today)));
   }, [offer, today]);
@@ -357,22 +424,33 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     if (drafts.has(date)) return setDone(undefined);
     // Guardar ya ha desaparecido: si tenía el foco, sigue en la barra, salvo que ya esté en otra parte.
     if (held && (document.activeElement === document.body || bar.current?.contains(document.activeElement))) focusBar();
-    const { known: met, won } = award(count, after, date, known, !!notice);
-    if (!won) updateCare((care) => collected(care, met));
-    setDone({ was: info, won });
+    // Pudo irse a otra pestaña o a otro día sin esperar: entonces aquí no hay nada que decir.
+    const here = !!bar.current && seen.current.date === date;
+    const line = page.current?.querySelector('.fix')?.getBoundingClientRect();
+    const middle = line ? (line.top + line.bottom) / 2 : -1;
+    const hidden = here && (middle < 0 || middle > innerHeight - covered());
+    const doubt = newDoubt({ now: askedOn(date, after), was: asked, hidden, waiting: unsaid.current === date, busy: !!notice });
+    // El pandito nuevo espera también si está la tarjeta del consejo.
+    const advised = adviceSeen(after, lateAdvice(after, today, date), told);
+    const { known: met, won } = award(count, after, date, known, !here || !!notice || doubt.ask || !!advised);
+    if (!won) updateCare((care) => (countNoted(after) > met ? waiting(collected(care, met), today) : collected(care, met)));
+    if (!here) return;
+    unsaid.current = doubt.waiting ? date : '';
+    setDone({ was: info, ask: doubt.ask, won, news: won && won - known });
     navigator.vibrate?.(12);
     // Lo que lleva un botón no se va solo: nada cambia bajo el dedo.
-    if (won) return;
+    if (won || doubt.ask) return;
     timer.current = window.setTimeout(() => {
       setDone(undefined);
-      setOffering(copyDue);
+      setOffering(copyDue && !unsaid.current);
+      if (!noticed.current) sayDoubt();
     }, savedText(info, after.day(date)) === 'Guardado' ? 1800 : 4000);
   };
 
   // Va tras el sangrado, que es lo que más se toca, o tras la tarjeta si ese día no se anota.
   /** Lo que quedó dicho se ve al cerrar la hoja, aunque la franja lo tapara. */
   const showFix = () =>
-    document.querySelector('.fix')?.scrollIntoView({
+    page.current?.querySelector('.fix')?.scrollIntoView({
       block: 'nearest',
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     });
@@ -382,12 +460,15 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   seen.current = { date, advice: adviceSeen(view, adviceText, seen.current.date === date ? seen.current.advice : undefined) };
   const told = seen.current.advice;
   const advice = told && (
-    <div class="card advice">
-      {told.settled && <Pandito mood="comfort" size={64} label="" />}
-      <div>
-        <p>{told.text}</p>
-        <button class="link" onClick={() => onGuide('visit')}>Cuándo consultar</button>
-      </div>
+    <div class={`card advice ${told.settled ? 'is-settled' : ''}`}>
+      {told.settled ? (
+        <p>{told.text} <button class="link link--in" onClick={() => onGuide('visit')}>cuándo consultar.</button></p>
+      ) : (
+        <>
+          <p>{told.text}</p>
+          <button class="link" onClick={() => onGuide('visit')}>Cuándo consultar</button>
+        </>
+      )}
     </div>
   );
 
@@ -424,15 +505,14 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           )}
           {late ? (
             <p class="hero__late">
-              La esperaba entre el {pred.from.slice(0, 7) === pred.to.slice(0, 7) ? parseISO(pred.from).getDate() : shortDate(pred.from)} y el{' '}
-              {shortDate(pred.to)}.
+              La esperaba entre el {shortRange(pred.from, pred.to).join(' y el ')}.
             </p>
           ) : note !== undefined ? (
             note && <p class="muted">{note}</p>
           ) : pred ? (
             <p class="muted">
               {due ? 'Puede llegar estos días' : 'Próxima regla'}
-              <strong>{due ?? <><span class="nowrap">{shortDate(pred.from)} –</span> <span class="nowrap">{shortDate(pred.to)}</span></>}</strong>
+              <strong>{due ?? <Fechas from={pred.from} to={pred.to} />}</strong>
               {explained
                 ? <button class="link hero__why" aria-label={`${basisText(pred)}. ¿Cómo lo calculo?`} onClick={() => onGuide('why')}>{basisText(pred)}</button>
                 : 'Tus ciclos varían mucho; aún no puedo afinar.'}
@@ -503,7 +583,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             {fix && (
               <p class="fix">
                 <span>{fix.text}</span>
-                <button class="link" onClick={openFix}>{fix.action}</button>
+                <button class="link" aria-label={fix.action === 'Responder' ? `Responder: ${asked}` : undefined} onClick={openFix}>{fix.action}</button>
               </p>
             )}
           </div>
@@ -694,7 +774,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           >
             {error && <p class="savebar__error" role="alert">{error}</p>}
             <div class="savebar__row">
-              {/* La tarjeta ya no se ve al llegar a Ánimo: aquí se ve reaccionar al pandito. */}
+              {/* La tarjeta ya no se ve al llegar a Ánimo: aquí se ve reaccionar al pandito. Mientras se vea, este se esconde. */}
               <Aviso day={date} busy={dirty}><Pandito mood={mood} size={36} label="" live /></Aviso>
               {dirty && (
                 <>
@@ -702,12 +782,21 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                   <button key="save" class="btn btn--primary" onClick={save}>Guardar</button>
                 </>
               )}
-              {won && !dirty && !notice && (
+              {shows === 'ask' && (
                 <>
-                  <button key="won" class="btn btn--ghost" aria-label="Ver tu pandito nuevo" onClick={onCollection}>Ver</button>
+                  <button key="ask" class="btn btn--ghost savebar__ask" aria-label={`Responder: ${asked}`} onClick={openFix}>Responder</button>
+                  <div class="savebar__won" role="status">
+                    <Pandito mood={mood} size={38} label="" />
+                    <span>Guardado<strong>{asked}</strong></span>
+                  </div>
+                </>
+              )}
+              {won && shows === 'won' && (
+                <>
+                  <button key="won" class="btn btn--ghost" aria-label={done!.news! > 1 ? 'Ver tus panditos nuevos' : 'Ver tu pandito nuevo'} onClick={onCollection}>Ver</button>
                   <div class="savebar__won" role="status">
                     <Pandito mood={mood === 'comfort' ? mood : won.mood} accessory={won.wears} size={40} label="" />
-                    <span><strong>¡Un pandito nuevo!</strong>Guardado{info.cycleDay && ` · Día ${info.cycleDay}`}</span>
+                    <span><strong>{newPandas(done!.news!)}</strong>{done!.opened ? `Ya ${done!.news! > 1 ? 'están' : 'está'} en Ciclos` : `Guardado${info.cycleDay ? ` · Día ${info.cycleDay}` : ''}`}</span>
                   </div>
                 </>
               )}
@@ -724,16 +813,13 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                 </>
               )}
             </div>
-            {!dirty && !notice && !offer && !won && (
-              done && !lost ? (
-                <div class="savebar__done" role="status">
-                  <Pandito mood={cheer} size={38} label="" />
-                  {savedText(done.was, info)}
-                </div>
-              ) : (
-                <p class="savebar__idle">{current ? 'Todo guardado.' : 'Anota solo lo que quieras.'}</p>
-              )
+            {shows === 'done' && (
+              <div class="savebar__done" role="status">
+                <Pandito mood={mood} size={38} label="" />
+                {savedText(done!.was, info)}
+              </div>
             )}
+            {shows === 'idle' && <p class="savebar__idle">{current ? 'Todo guardado.' : 'Anota solo lo que quieras.'}</p>}
           </div>
         </>
       )}
@@ -744,11 +830,12 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   );
 }
 
-/** Escala de 1 a 5: con números, o con caritas y palabras para el ánimo. */
+/** Escala de 1 a 5, con números o con caritas para el ánimo. Lo elegido se dice con palabras junto al rótulo. */
 function Scale({ label, value, faces, onPick }: { label: string; value?: number; faces?: boolean; onPick: (v: number) => void }) {
+  const words = faces ? FEELINGS : ENERGIES;
   return (
     <div class="field">
-      <span>{label}{faces && value && <span class="unset"> · {FEELINGS[value - 1]}</span>}</span>
+      <span>{label}{value && <span class="unset"> · {words[value - 1]}</span>}</span>
       <div class="scale" role="radiogroup" aria-label={label} onKeyDown={arrowKeys}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
@@ -757,7 +844,7 @@ function Scale({ label, value, faces, onPick }: { label: string; value?: number;
             role="radio"
             aria-checked={value === n}
             tabIndex={n === (value ?? 1) ? 0 : -1}
-            aria-label={`${label}: ${faces ? FEELINGS[n - 1] : `${n} de 5`}`}
+            aria-label={`${label}: ${faces ? '' : `${n} de 5, `}${words[n - 1]}`}
             onClick={() => onPick(n)}
           >
             {faces ? <Carita level={n} /> : n}

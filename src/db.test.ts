@@ -1,10 +1,10 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { addPast, addSymptom, changePauses, correct, createDb, deleteLog, hideSymptom, importBackup, loadPauses, restoreLog, restoreSymptom, markUnset, restoreSymptoms, saveLog, seedSymptoms, undoPast } from './db';
+import { addPast, addSymptom, changePauses, correct, createDb, deleteLog, hideSymptom, importBackup, loadPauses, restoreLog, restoreSymptom, markUnset, restoreSymptoms, saveLog, seedSymptoms, undoImport, undoPast } from './db';
 import { makeBackup } from './lib/backup';
-import { overview } from './lib/cycle';
-import { startPause } from './lib/pause';
-import { symptomsFor } from './lib/symptoms';
+import { overview, type DayLog } from './lib/cycle';
+import { changePause, endPause, startPause } from './lib/pause';
+import { DEFAULT_SYMPTOMS, symptomsFor } from './lib/symptoms';
 
 describe('base local', () => {
   it('guarda un registro y lo recupera por fecha', async () => {
@@ -60,7 +60,8 @@ describe('base local', () => {
     await importBackup(makeBackup([log], [{ id: 's-1', name: 'Cólicos', order: 0 }]), database);
     const all = await database.symptoms.toArray();
     expect(await database.logs.count()).toBe(2);
-    expect(symptomsFor(all, []).map((s) => s.name)).toEqual(['Cólicos']);
+    expect(symptomsFor(all, []).map((s) => s.name)).toContain('Migraña');
+    expect(all).toHaveLength(9);
     expect(symptomsFor(all, [symptom.id]).map((s) => s.name)).toContain('Migraña');
     await database.delete();
   });
@@ -257,8 +258,8 @@ describe('base local', () => {
     await Promise.all([changePauses((p) => startPause(p, '2026-05-01'), database), changePauses((p) => startPause(p, '2026-05-02'), database)]);
     expect(await loadPauses(database)).toEqual([{ from: '2026-05-01' }]);
     expect(database.verno).toBe(2); // la versión publicada abre la misma base
-    await importBackup(makeBackup([], [], [{ from: '2026-05-01', to: '2026-05-09' }]), database);
-    expect(await loadPauses(database)).toEqual([{ from: '2026-05-01', to: '2026-05-09' }]);
+    await importBackup(makeBackup([], [], [{ from: '2026-04-01', to: '2026-04-09' }, { from: '2026-05-01', to: '2026-05-09' }]), database);
+    expect(await loadPauses(database)).toEqual([{ from: '2026-04-01', to: '2026-04-09' }, { from: '2026-05-01' }]);
     await database.delete();
   });
 });
@@ -376,6 +377,86 @@ describe('añadir una regla pasada', () => {
     await saveLog({ date: '2026-05-08', flow: 'light', symptoms: [] }, database);
     expect(await addPast('2026-05-01', 3, TODAY, database)).toBeUndefined();
     expect(await database.logs.count()).toBe(1);
+    await database.delete();
+  });
+});
+
+describe('importar y deshacer', () => {
+  const copyOf = (logs: DayLog[]) => makeBackup(logs, [...DEFAULT_SYMPTOMS, { id: 'c-9', name: 'Mareo', order: 8 }], [{ from: '2026-01-01', to: '2026-02-01' }]);
+  const old = { date: '2026-05-01', flow: 'some' as const, symptoms: [], updatedAt: 1 };
+  const dump = async (database: ReturnType<typeof createDb>) => Promise.all(database.tables.map((t) => t.toArray()));
+  const filled = async (name: string) => {
+    const database = createDb(name);
+    await seedSymptoms(database);
+    await saveLog({ date: '2026-05-01', pain: 3, symptoms: [] }, database);
+    await database.logs.put({ date: '2026-05-02', flow: 'light', period: true, symptoms: [], updatedAt: 5 });
+    return database;
+  };
+
+  it('lo más nuevo de aquí se queda, entra lo que falta y deshacer deja la base exactamente igual', async () => {
+    const database = await filled('test-import-undo');
+    const before = await dump(database);
+    const done = await importBackup(copyOf([old, { ...old, date: '2026-05-02', updatedAt: 9 }, { ...old, date: '2026-05-04', period: true, updatedAt: 9 }]), database);
+    expect(done.merge).toMatchObject({ added: 1, updated: 1, kept: 1, paused: 1 });
+    expect(await database.logs.get('2026-05-01')).toMatchObject({ pain: 3 });
+    expect(await database.logs.count()).toBe(3);
+    expect(await loadPauses(database)).toHaveLength(1);
+    expect(await database.symptoms.count()).toBe(9);
+    expect(await undoImport(done, [], database)).toEqual({ days: [], pause: false });
+    expect(await dump(database)).toEqual(before);
+    await database.delete();
+  });
+
+  it('si algo falla a medias, al importar o al deshacer, todo sigue como estaba', async () => {
+    const database = await filled('test-import-fail');
+    const before = await dump(database);
+    const copy = copyOf([{ ...old, date: '2026-05-07' }]);
+    const bad = { ...copy, symptoms: [...copy.symptoms, { id: 'c-10', name: (() => 0) as never, order: 9 }] };
+    await expect(importBackup(bad, database)).rejects.toThrow();
+    expect(await dump(database)).toEqual(before);
+    const done = await importBackup(copy, database);
+    const after = await dump(database);
+    const broken = { ...done, before: { ...done.before, pauses: { key: 'pauses', value: () => 0 } } };
+    await expect(undoImport(broken, [], database)).rejects.toThrow();
+    expect(await dump(database)).toEqual(after);
+    await database.delete();
+  });
+
+  it('deshacer respeta lo que cambió después: un día, una pausa y un síntoma ya usado', async () => {
+    const database = await filled('test-import-late');
+    const done = await importBackup(copyOf([{ ...old, date: '2026-05-07' }, { ...old, date: '2026-05-08' }]), database);
+    await saveLog({ ...(await database.logs.get('2026-05-07'))!, symptoms: [{ id: 'c-9', severity: 1 }] }, database);
+    await saveLog({ date: '2026-05-20', pain: 1, symptoms: [] }, database);
+    await changePauses((p) => startPause(p, '2026-05-21'), database);
+    expect(await undoImport(done, [], database)).toEqual({ days: ['2026-05-07'], pause: false });
+    expect((await database.logs.toArray()).map((l) => [l.date, l.flow])).toEqual([['2026-05-01', undefined], ['2026-05-02', 'light'], ['2026-05-07', undefined], ['2026-05-20', undefined]]);
+    expect(await loadPauses(database)).toEqual([{ from: '2026-05-21' }]);
+    expect(await database.symptoms.get('c-9')).toMatchObject({ name: 'Mareo', hidden: true });
+    expect((await database.outbox.toArray()).map((o) => o.date)).toEqual(['2026-05-01', '2026-05-07', '2026-05-20']);
+    await database.delete();
+  });
+
+  it('deshacer quita la pausa que trajo la copia aunque ella la terminara, y la base queda igual', async () => {
+    const database = await filled('test-import-pause');
+    const before = await dump(database);
+    const copy = makeBackup([], [], [{ from: '2026-03-01' }]);
+    const done = await importBackup(copy, database);
+    await changePauses((p) => endPause(p, '2026-05-30'), database);
+    expect(await undoImport(done, [], database)).toEqual({ days: [], pause: false });
+    expect(await dump(database)).toEqual(before);
+    const again = await importBackup(copy, database);
+    await changePauses((p) => changePause(p, { reason: 'embarazo' }, '2026-05-30'), database);
+    expect(await undoImport(again, [], database)).toEqual({ days: [], pause: true });
+    expect(await loadPauses(database)).toEqual([{ from: '2026-03-01', reason: 'embarazo' }]);
+    await database.delete();
+  });
+
+  it('una copia que no cambia nada no escribe nada', async () => {
+    const database = await filled('test-import-same');
+    const before = await dump(database);
+    const done = await importBackup(makeBackup(await database.logs.toArray(), await database.symptoms.toArray()), database);
+    expect(done.merge.changes).toBe(false);
+    expect(await dump(database)).toEqual(before);
     await database.delete();
   });
 });

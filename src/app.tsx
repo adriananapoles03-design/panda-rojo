@@ -86,7 +86,7 @@ export function App() {
       <header class="topbar">
         <strong class="brand">Panda Rojo</strong>
         <div id="pending" />
-        {!online && <span class="pill pill--offline">Sin conexión: todo sigue aquí</span>}
+        {!online && <span class="pill pill--offline">Sin conexión<span>: todo sigue aquí</span></span>}
       </header>
 
       <main class="main">
@@ -96,7 +96,7 @@ export function App() {
         {tab === 'ajustes' && <Ajustes aim={aim} onGuide={() => setGuide('top')} />}
       </main>
 
-      {tab !== 'hoy' && <Aviso />}
+      {tab !== 'hoy' && <Aviso tab={tab} />}
       {guide && <Guia at={guide === 'top' ? undefined : guide} onPause={openPause} onClose={() => setGuide(undefined)} />}
 
       <nav class="tabbar" aria-label="Principal">

@@ -1,5 +1,5 @@
 // Informe para la consulta. Solo existe en papel: en pantalla está oculto. Hechos, sin interpretar.
-import { shortDate } from '../lib/dates';
+import { shortDate, shortRange } from '../lib/dates';
 import { plural, type Flow } from '../lib/cycle';
 import type { Report } from '../lib/report';
 import type { Symptom } from '../lib/symptoms';
@@ -14,7 +14,7 @@ export function Informe({ report: r, symptoms, notes, paused }: { report: Report
   return (
     <article class="report">
       <h1>Informe del ciclo</h1>
-      <p><strong>Del {day(r.from)} al {day(r.to)}</strong> · Hecho el {day(r.to)}</p>
+      <p><strong>Del {shortRange(r.from, r.to, true).join(' al ')}</strong> · Hecho el {day(r.to)}</p>
       <p>
         Hay algo anotado en {r.days} de {plural(r.span, 'día')}.
         {summary && (

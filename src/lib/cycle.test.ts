@@ -5,6 +5,7 @@ import {
   alikeText,
   apartText,
   applyFix,
+  askedOn,
   askNote,
   carryFix,
   basisText,
@@ -23,12 +24,14 @@ import {
   MAX_CYCLE_DAY,
   isOutside,
   lateAdvice,
+  lineOn,
   likelyMissed,
   longBefore,
   lookAlike,
   meanLength,
   median,
   missedText,
+  nextAway,
   overview,
   periodLength,
   pastNote,
@@ -312,7 +315,7 @@ describe('ciclos en los que quizá faltó anotar una regla', () => {
   it('lo cuenta con amabilidad, solo si hay alguno', () => {
     expect(missedText([28, 29, 28])).toBeNull();
     expect(missedText([28, 28, 56])).toBe(
-      'Un ciclo de 56 días dura mucho más que los de alrededor: quizá faltó anotar una regla. Sigue en tu historial, pero no cuenta para la media, el rango ni las estimaciones.',
+      'Un ciclo de 56 días dura mucho más que los de alrededor: quizá faltó anotar una regla. Sigue en tu historial, pero no entra en estas cuentas ni en las estimaciones.',
     );
     expect(missedText([28, 28, 56, 28, 28, 28, 57])).toContain('Los ciclos de 56 y 57 días duran mucho más');
   });
@@ -1217,6 +1220,31 @@ describe('un sangrado que llega muy pronto y aún no se sabe si es regla', () =>
   });
 });
 
+describe('una duda, un solo sitio para contestar', () => {
+  const logs = ['2026-01-05', '2026-02-02', '2026-03-02'].flatMap((s) => bleed(s, 4));
+  const START = '2026-03-16';
+  const seen = (all: DayLog[], date: string, today = date) => {
+    const view = overview(all, [], today);
+    return { asked: askedOn(date, view), line: lineOn(date, all.find((l) => l.date === date), view) };
+  };
+
+  it('si lo pregunta el titular, la línea bajo el sangrado solo responde, también al día siguiente', () => {
+    const early = [...logs, ...bleed(START, 1)];
+    expect(seen(early, START)).toEqual({ asked: '¿Es una regla?', line: { text: 'Han pasado 14 días desde tu regla anterior.', action: 'Responder' } });
+    expect(seen(early, '2026-03-17')).toEqual({ asked: '¿Es una regla?', line: { text: 'El sangrado del 16 mar llegó 14 días después de tu regla anterior.', action: 'Responder' } });
+  });
+
+  it('si el titular no pregunta, lo hace la línea', () => {
+    expect(seen([...logs, ...bleed(START, 4)], START, '2026-03-20')).toMatchObject({ asked: '¿Es una regla?', line: { action: '¿Es una regla?' } });
+    expect(seen([...logs, ...bleed('2026-05-04', 1)], '2026-05-04')).toMatchObject({ asked: '¿Faltó alguna?', line: { action: '¿Faltó alguna?' } });
+  });
+
+  it('sin duda, o ya contestada, no se pregunta nada', () => {
+    expect(seen(logs, '2026-03-02')).toEqual({ asked: undefined, line: null });
+    expect(seen([...logs, { ...bleed(START, 1)[0], period: false }], START)).toMatchObject({ asked: undefined, line: { action: 'Cambiar' } });
+  });
+});
+
 describe('fixNote', () => {
   const view = (logs: DayLog[]) => overview(logs, [], '2026-12-31');
   const logs = ['2026-01-05', '2026-02-02', '2026-02-16'].flatMap((s) => bleed(s, 3));
@@ -1319,6 +1347,49 @@ describe('dueUntil', () => {
     expect(dueUntil(pred, addDays(pred.to, 1))).toBeNull();
     expect(dueUntil(null, pred.from)).toBeNull();
     expect(dueUntil(pred, pred.from, pred.to)).toBeNull(); // al mirar otro día, las fechas de siempre
+  });
+});
+
+describe('la próxima regla en el calendario, si cae en otro mes', () => {
+  const regular = ['2026-01-05', '2026-02-02', '2026-03-02', '2026-03-30'].flatMap((s) => bleed(s, 5));
+  const TODAY = '2026-04-08';
+  const view = overview(regular, [], TODAY); // abril y quizá mayo
+  const { from, to } = view.pred!;
+  const month = (iso: string) => ({ y: Number(iso.slice(0, 4)), m: Number(iso.slice(5, 7)) - 1 });
+
+  it('da las fechas y el mes al que lleva, antes y después de él', () => {
+    for (const seen of [{ y: 2026, m: 1 }, { y: 2026, m: 7 }, { y: 2027, m: month(from).m }]) {
+      expect(nextAway(view, seen, TODAY)).toEqual({ from, to, due: null, month: null });
+    }
+    const next = overview([...regular, ...bleed('2026-04-27', 3)], [], '2026-04-29');
+    expect(nextAway(next, null, '2026-04-29')).toEqual({ from: next.pred!.from, to: next.pred!.to, due: null, month: { y: 2026, m: 4 } });
+  });
+
+  it('si algún día de esas fechas está a la vista, no se repite', () => {
+    expect(nextAway(view, month(from), TODAY)).toBeNull();
+    expect(nextAway(view, month(to), TODAY)).toBeNull();
+    expect(nextAway(view, null, TODAY)).toBeNull();
+  });
+
+  it('dentro de las fechas dice hasta cuándo y lleva a este mes', () => {
+    expect(nextAway(view, { y: 2026, m: 7 }, to)).toEqual({ from, to, due: dueUntil(view.pred, to), month: null });
+  });
+
+  it('calla en pausa, con retraso, sin predicción y si el margen no orienta', () => {
+    const away = { y: 2026, m: 9 };
+    expect(nextAway(overview(regular, [{ from: '2026-04-05' }], TODAY), away, TODAY)).toBeNull();
+    expect(nextAway(overview(regular, [{ from: '2026-04-01', to: '2026-04-05' }], TODAY), away, TODAY)).toBeNull();
+    expect(nextAway(overview(regular, [], addDays(to, 1)), away, addDays(to, 1))).toBeNull();
+    expect(nextAway(overview(bleed('2026-03-30', 5), [], TODAY), away, TODAY)).toBeNull();
+    const wide = overview(['2025-12-06', '2025-12-30', '2026-02-02', '2026-02-24', '2026-03-31'].flatMap((s) => bleed(s, 4)), [], TODAY);
+    expect(wide.pred?.wide).toBe(true);
+    expect(nextAway(wide, away, TODAY)).toBeNull();
+  });
+
+  it('con un sangrado en duda, las fechas son las de antes de él', () => {
+    const doubt = overview([...regular, ...bleed('2026-04-13', 1)], [], '2026-04-13');
+    expect(doubt.asking).toBeDefined();
+    expect(nextAway(doubt, { y: 2026, m: 9 }, '2026-04-13')).toMatchObject({ from, to });
   });
 });
 
@@ -1468,7 +1539,7 @@ describe('consejo durante una visita', () => {
     // Sin consejo al abrir y con él después: el de ahora.
     expect(adviceSeen(late, text(late), undefined)?.text).toMatch(/^Es frecuente/);
     const bled = adviceSeen(view(68, 40, 0), null, seen)!;
-    expect(bled.text).toBe('Has anotado sangrado. Si algo te preocupa, coméntalo en una consulta.');
+    expect(bled.text).toBe('Ya está anotado. Si algo te preocupa, aquí tienes'); // sigue el enlace: «cuándo consultar»
     expect(bled.settled).toBe(true);
     // Y si vuelve a hacer falta, vuelve.
     expect(adviceSeen(late, text(late), bled)?.text).toBe(text(late));

@@ -1,5 +1,6 @@
 // Qué pandito se gana con cada ciclo completo.
 import type { Accessory, Mood } from '../components/Pandito';
+import type { Care } from './care';
 import { doubtOn, type Overview } from './cycle';
 
 export const ACCESSORIES: Accessory[] = ['flor', 'bufanda', 'gorro'];
@@ -31,3 +32,13 @@ export function award(before: number, view: Overview, date: string, known: numbe
   const doubt = doubtOn(cycles[i].start, view);
   return busy || (doubt && doubt.kind !== 'long') ? { known } : { known: n, won: n };
 }
+
+/** Lo mismo al abrir Hoy: el que quedó pendiente otro día, si no hay nada más importante que decir (`busy`). */
+export function awaited(view: Overview, { pandas, waits }: Care, today: string, busy = false) {
+  const n = view.lengths.length;
+  const known = pandas ?? n;
+  return busy || waits === today ? { known } : award(n, view, '', known);
+}
+
+/** Si quedaron varios por enseñar, se dice una sola vez. */
+export const newPandas = (n: number) => (n > 1 ? `¡${n} panditos nuevos!` : '¡Un pandito nuevo!');

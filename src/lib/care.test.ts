@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collected, copied, copyAge, imported, joined, met, offerCopy, oldestSave, parseCare, postponed, recounted, remindCopy, shouldAsk, shown } from './care';
+import { collected, copied, copyAge, imported, joined, met, offerCopy, oldestSave, parseCare, postponed, recounted, remindCopy, shouldAsk, shown, undoCare, waiting } from './care';
 
 const TODAY = '2026-12-24';
 const at = (iso: string) => new Date(`${iso}T12:00`).getTime();
@@ -18,6 +18,13 @@ describe('cuidado de los datos', () => {
     for (const bad of ['"3"', '-1', '1.5', 'null']) expect(parseCare(`{"pandas":${bad}}`)).toEqual({});
     expect(copied({ asked: TODAY, pandas: 3 }, TODAY, TODAY)).toEqual({ last: TODAY, asked: TODAY, pandas: 3 });
     expect(copied({ pandas: 0 }, TODAY, TODAY).pandas).toBe(0);
+  });
+
+  it('recuerda desde qué día espera un pandito, también tras hacer una copia', () => {
+    expect(waiting({ pandas: 1 }, TODAY)).toEqual({ pandas: 1, waits: TODAY });
+    expect(parseCare(`{"waits":"${TODAY}"}`)).toEqual({ waits: TODAY });
+    expect(parseCare('{"waits":"ayer"}')).toEqual({});
+    expect(copied({ pandas: 1, waits: TODAY }, TODAY, TODAY)).toEqual({ last: TODAY, pandas: 1, waits: TODAY });
   });
 
   it('la primera vez da por conocidos los que haya; después, uno pendiente sigue pendiente', () => {
@@ -130,5 +137,15 @@ describe('reglas añadidas del pasado', () => {
     expect(parseCare('{"forgot":true}')).toEqual({ forgot: true });
     expect(parseCare('{"forgot":"x"}')).toEqual({});
     expect(copied({ forgot: true }, TODAY, TODAY).forgot).toBe(true);
+  });
+});
+
+describe('deshacer una importación', () => {
+  it('devuelve lo que tocó, salvo lo que haya cambiado después', () => {
+    const before = { seen: '2026-05-01', quiet: '2026-05-08', pandas: 1 };
+    const after = { last: '2026-05-02', pandas: 5 };
+    expect(undoCare(after, before, after)).toEqual(before);
+    expect(undoCare({ ...after, pandas: 6, asked: '2026-05-03' }, before, after)).toEqual({ ...before, pandas: 6, asked: '2026-05-03' });
+    expect(undoCare(after, {}, after)).toEqual({});
   });
 });

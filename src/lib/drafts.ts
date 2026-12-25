@@ -80,6 +80,16 @@ export function rebase(draft: Draft, from?: DayLog, to?: DayLog): Draft | undefi
   return sameDraft(next, toDraft(to)) ? undefined : next;
 }
 
+/**
+ * El borrador de un día al deshacer una importación: el que había (`saved`), más lo que ella escribió después. `left` es
+ * lo que quedó de él al importar, y `draft`, el de ahora; el registro pasó por `brought`, `now` y, ya deshecho, `to`.
+ */
+export function undoDraft(saved: Draft, left: Draft | undefined, draft: Draft | undefined, brought?: DayLog, now?: DayLog, to?: DayLog): Draft | undefined {
+  if (left && !draft) return; // lo guardó o lo descartó
+  const next = mergeDraft(saved, draft ?? toDraft(now), left ?? toDraft(brought));
+  return sameDraft(next, toDraft(to)) ? undefined : next;
+}
+
 /** «Sin detallar» lleva la misma marca que en la base: la versión publicada no perdería el sangrado. */
 export const stringifyDrafts = (drafts: Map<string, Draft>) =>
   JSON.stringify(Object.fromEntries([...drafts].map(([date, d]) => [date, d.flow === 'some' ? { ...d, flow: 'light', flowSome: true } : d])));

@@ -1,7 +1,7 @@
 // Dónde viven los borradores. Cómo se leen, se mezclan y se comparan está en lib/drafts.ts.
 import { onRemote, reload } from './hooks';
-import type { DayLog } from './lib/cycle';
-import { parseDrafts, rebase, sameDraft, withDraft, type Draft } from './lib/drafts';
+import { same, type DayLog } from './lib/cycle';
+import { parseDrafts, rebase, sameDraft, undoDraft, withDraft, type Draft } from './lib/drafts';
 
 const DRAFTS_KEY = 'panda-rojo:borradores';
 
@@ -73,6 +73,23 @@ export function rebaseDrafts(old: DayLog[], now: DayLog[]) {
     const next = saving.includes(date) ? draft : rebase(draft, on(old, date), on(now, date));
     if (next !== draft) setDraftFor(date, next);
   }
+}
+
+/** Los borradores al importar. Devuelve cómo ponerlos al deshacer, cuando los registros pasan de `now` a `to`: vuelven los de antes, con lo escrito después. */
+export function importDrafts(before: DayLog[], after: DayLog[]) {
+  syncDrafts();
+  const saved = new Map(drafts);
+  rebaseDrafts(before, after);
+  const left = new Map(drafts);
+  const on = (logs: DayLog[], date: string) => logs.find((l) => l.date === date);
+  return (now: DayLog[], to: DayLog[]) => {
+    syncDrafts();
+    const back = [...saved]
+      .filter(([date]) => !same(on(before, date), on(after, date)))
+      .map(([date, draft]) => [date, undoDraft(draft, left.get(date), drafts.get(date), on(after, date), on(now, date), on(to, date))] as const);
+    rebaseDrafts(now, to);
+    for (const [date, draft] of back) setDraftFor(date, draft);
+  };
 }
 
 onRemote('logs', rebaseDrafts);
