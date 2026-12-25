@@ -192,7 +192,7 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .fix { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin: 8px 0 -10px; font-size: 0.875rem; }
 .fix span { flex: 1 1 10rem; }
 .fix .link { font-weight: 600; }
-.fix + .table { margin-top: 14px; }
+.fix + .row { margin-top: 14px; }
 
 /* Respuestas nativas, con la fila entera como zona táctil. */
 .opts { min-width: 0; margin: 14px 0 0; padding: 0; border: 0; }
@@ -200,7 +200,7 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .opts:disabled { opacity: 0.5; }
 .opt { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; line-height: 1.35; cursor: pointer; }
 .opt span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.opt small, .table small { display: block; font-size: 0.875rem; color: var(--muted); }
+.opt small, .row small { display: block; font-size: 0.875rem; color: var(--muted); }
 summary { padding: 12px 0; color: var(--accent); font-size: 0.875rem; line-height: 1.45; cursor: pointer; }
 /* Se llega aquí desde un enlace: un marco que se ve un momento. */
 .opt--switch, .is-new { position: relative; }
@@ -516,11 +516,17 @@ dialog .btn { flex: 1; }
 .table th, .table td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); }
 .list li:last-child, .table tr:last-child td { border-bottom: 0; }
 .table th:last-child, .table td:last-child { text-align: right; }
-.table--fix td { padding: 0 4px; }
-.table--fix td:first-child { width: 50%; overflow-wrap: anywhere; }
-.table--fix .link { white-space: normal; text-align: left; }
-.table--fix small { margin: min(0px, 2rem - 40px) 0 8px; }
-.table--fix small + small { margin-top: -4px; }
+/* Historial: la fila entera se toca, de borde a borde de la tarjeta. */
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li + li { border-top: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 20px; align-items: center; gap: 0 8px; width: calc(100% + 32px); min-height: 44px; margin: 0 -16px; padding: 8px 12px 8px 16px; border: 0; background: none; font-size: 0.875rem; line-height: 1.35; text-align: left; cursor: pointer; }
+.row > :first-child { overflow-wrap: anywhere; }
+.row:active { transform: none; background: var(--soft); }
+.row:focus-visible { outline-offset: -2px; border-radius: 12px; }
+.row--head { min-height: 0; font-size: 0.75rem; font-weight: 600; color: var(--muted); cursor: default; }
+.row--head + .rows { border-top: 1px solid var(--line); }
+.row > :nth-child(3) { text-align: right; }
+.row .signo { margin: 0 -2px; color: var(--muted); opacity: 0.7; }
 .table th { color: var(--muted); font-weight: 600; font-size: 0.75rem; }
 /* De cinco en cinco: los 10 que se ven llenan dos filas, sin hueco a la derecha. */
 .collection { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
@@ -528,11 +534,9 @@ dialog .btn { flex: 1; }
 .collection span { display: grid; background: var(--soft); border: 1.5px solid transparent; border-radius: 14px; }
 .collection .is-milestone { border-color: var(--accent); }
 .collection :not(:first-child) > .pandito, .collection :not(:first-child) > .pandito * { animation: none; }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: 8px; text-align: center; }
-.stats + .muted { margin-top: 12px; }
-.stats + .alone { text-align: center; }
-.stats strong { display: block; font-size: 1.3125rem; }
-.stats span { font-size: 0.75rem; color: var(--muted); }
+/* La media, el dato de la pantalla: el único texto más grande que un título. */
+.sum { margin: 0; line-height: 1; }
+.sum strong { margin-right: 2px; font-size: 2.5rem; letter-spacing: -1px; }
 
 .report { display: none; }
 
