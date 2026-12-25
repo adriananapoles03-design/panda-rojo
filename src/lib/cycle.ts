@@ -1,6 +1,6 @@
 // Lógica del ciclo. Funciones puras: sin DOM, sin base de datos, fáciles de probar.
 // Cada regla, su porqué y su referencia están en docs/rigor.md: si cambias un cálculo, actualízalo.
-import { addDays, diffDays, shortDate, toISO } from './dates';
+import { addDays, diffDays, shortDate, shortRange, toISO } from './dates';
 import { moveMonth, shownMonth, type Month } from './day';
 import { activePause, touches, type Pause } from './pause';
 
@@ -609,6 +609,12 @@ export function basisText({ cyclesUsed, recent, skipped }: Prediction): string {
 export const dueUntil = (pred: Prediction | null, today: string, date = today) =>
   pred && date === today && today >= pred.from && today <= pred.to ? `hasta el ${shortDate(pred.to)}` : null;
 
+/** Con un margen que no orienta: primero que no se puede afinar, y después entre qué días. */
+export function wideText(pred: Prediction, today: string, date = today): string {
+  const due = dueUntil(pred, today, date);
+  return `Tus ciclos varían mucho; aún no puedo afinar. Podría llegar ${due ? `estos días, ${due}` : `entre el ${shortRange(pred.from, pred.to).join(' y el ')}`}.`;
+}
+
 /** Las fechas que el calendario marca. Caducadas o demasiado amplias, llenarían el mes sin orientar. */
 export const markedDates = ({ pred }: Overview, today: string) => (pred && !pred.wide && today <= pred.to ? pred : null);
 
@@ -887,7 +893,7 @@ export function adviceSeen({ cycles }: Overview, now: string | null, seen?: Advi
 export const unsureCycles = ({ cycles, rest }: Overview): Cycle[] =>
   rest === 'paused' || cycles.some((c) => c.length && c.counts) ? [] : cycles.filter((c) => c.length! > MAX_CYCLE_DAY && c.said === undefined && !c.paused);
 
-/** Qué decir cuando no hay predicción. */
+/** Qué decir cuando no hay predicción. Nada si se pregunta por un sangrado: hablaría de la próxima regla con esta en duda. */
 export function waitText(view: Overview): string {
   const { rest, cycles, stale } = view;
   if (rest === 'paused') return 'Tu diario sigue aquí para lo que quieras anotar.';
@@ -895,6 +901,7 @@ export function waitText(view: Overview): string {
   if (!cycles.length) return 'Anota el sangrado de cada día. Con dos reglas podré estimar la siguiente.';
   const unsure = unsureCycles(view).map((c) => c.length!);
   if (unsure.length) return `${gapText(unsure)} Puedes añadirla o decirme que fue así.`;
+  if (view.asking) return '';
   if (stale) return `Hace ${MAX_CYCLE_DAY} días o más de tu última regla anotada. Con la próxima vuelvo a contar.`;
   return cycles.length > 1
     ? 'Aún no hay ningún ciclo que cuente para estimar. Con tu próxima regla lo intento otra vez.'

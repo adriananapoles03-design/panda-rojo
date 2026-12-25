@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, diffDays, toISO, parseISO } from './dates';
+import { addDays, diffDays, parseISO, shortRange, toISO } from './dates';
 import {
   adviceSeen,
   alikeText,
@@ -49,6 +49,7 @@ import {
   savedText,
   settle,
   waitText,
+  wideText,
   type DayLog,
   type DayPhase,
   type Overview,
@@ -680,6 +681,24 @@ describe('sin predicción', () => {
   it('dice qué falta para estimar', () => {
     expect(waitText(overview([], [], '2026-01-12'))).toContain('dos reglas');
     expect(waitText(overview(logs, [], '2026-01-12'))).toBe('Con tu próxima regla sabré cuánto dura tu ciclo y podré estimar fechas.');
+  });
+
+  it('mientras pregunta si un sangrado es la regla, no habla de la próxima', () => {
+    const doubt = overview([...bleed('2026-01-05', 4), ...bleed('2026-01-19', 1)], [], '2026-01-19');
+    expect(doubt.asking?.start).toBe('2026-01-19');
+    expect(waitText(doubt)).toBe('');
+    // Al tercer día de sangrado ya no pregunta.
+    expect(overview([...bleed('2026-01-05', 4), ...bleed('2026-01-19', 3)], [], '2026-01-21').asking).toBeUndefined();
+  });
+
+  it('con un margen muy amplio dice primero que no puede afinar, y después entre qué días', () => {
+    const { pred } = overview(['2025-12-06', '2025-12-30', '2026-02-02', '2026-02-24', '2026-03-31'].flatMap((s) => bleed(s, 4)), [], '2026-04-06');
+    const [from, to] = shortRange(pred!.from, pred!.to);
+    expect(pred!.wide).toBe(true);
+    expect(wideText(pred!, '2026-04-06')).toBe(`Tus ciclos varían mucho; aún no puedo afinar. Podría llegar entre el ${from} y el ${to}.`);
+    // Ya dentro de esas fechas, hasta cuándo; al mirar otro día, el rango.
+    expect(wideText(pred!, pred!.from)).toBe(`Tus ciclos varían mucho; aún no puedo afinar. Podría llegar estos días, hasta el ${to}.`);
+    expect(wideText(pred!, pred!.from, addDays(pred!.from, 1))).toContain(`entre el ${from}`);
   });
 
   it('si el último inicio es muy antiguo deja de contar días, y lo dice sin culpar', () => {

@@ -28,6 +28,8 @@ import {
   overview,
   pastNote,
   savedText,
+  waitText,
+  wideText,
   type Advice,
   type DayLog,
   type DayPhase,
@@ -522,15 +524,15 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             </p>
           ) : note !== undefined ? (
             note && <p class="muted">{note}</p>
+          ) : pred?.wide ? (
+            <p class="muted">{wideText(pred, today, date)}</p>
           ) : pred ? (
             <p class="muted">
               {due ? 'Puede llegar estos días' : 'Próxima regla'}
               <strong>{due ?? <Fechas from={pred.from} to={pred.to} />}</strong>
-              {explained
-                ? <button class="link hero__why" aria-label={`${basisText(pred)}. ¿Cómo lo calculo?`} onClick={() => onGuide('why')}>{basisText(pred)}</button>
-                : 'Tus ciclos varían mucho; aún no puedo afinar.'}
+              <button class="link hero__why" aria-label={`${basisText(pred)}. ¿Cómo lo calculo?`} onClick={() => onGuide('why')}>{basisText(pred)}</button>
             </p>
-          ) : (
+          ) : (ask || waitText(view)) && (
             <p class="muted">{ask ? 'Con el día en que empezó ya puedo contar tu ciclo.' : <Espera view={view} onCycles={onCycles} />}</p>
           )}
         </div>
