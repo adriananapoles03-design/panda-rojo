@@ -866,8 +866,7 @@ function Scale({ label, value, faces, onPick }: { label: string; value?: number;
           </button>
         ))}
       </div>
-      {/* Explican la escala antes de tocarla; después lo dice el rótulo. Su hueco se queda. */}
-      {!faces && <div class={`ends ${value ? 'unset--off' : ''}`} aria-hidden="true"><span>Baja</span><span>Alta</span></div>}
+      {!faces && <div class="ends" aria-hidden="true"><span>Baja</span><span>Alta</span></div>}
     </div>
   );
 }
