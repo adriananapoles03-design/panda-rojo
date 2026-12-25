@@ -59,7 +59,9 @@ export function buildReport(all: DayLog[], view: Overview, today: string, months
   const cycles = view.cycles
     .filter((c) => c.start >= from)
     .map(({ start, length, days, atLeast, counts, fixed }) => {
-      const own = <T extends { date: string }>(xs: T[]) => xs.filter((l) => l.date >= start && (!length || l.date < addDays(start, length)));
+      // Lo anotado desde un sangrado en duda no se sabe de qué ciclo es: no suma en ninguna fila.
+      const end = length ? addDays(start, length) : asking?.start;
+      const own = <T extends { date: string }>(xs: T[]) => xs.filter((l) => l.date >= start && (!end || l.date < end));
       const pains = own(past).flatMap((l) => l.pain ?? []);
       return {
         start,

@@ -67,6 +67,14 @@ describe('informe', () => {
     expect(report(undefined, all.slice(0, -2)).asking).toBeUndefined();
   });
 
+  it('lo anotado desde un sangrado en duda no suma en la fila de la regla anterior', () => {
+    const start = addDays(today, -1);
+    const before = ['2026-02-02', '2026-03-02', '2026-03-26'].flatMap((s) => bleed(s, REGLA));
+    const r = report(undefined, [...before, day(start, { flow: 'heavy', pain: 9 }), day(today, { flow: 'none', pain: 8 })]);
+    expect(r.asking).toBe(start);
+    expect(r.cycles).toEqual(report(undefined, before).cycles);
+  });
+
   it('no cuenta días futuros y sin datos no falla', () => {
     expect(report(undefined, [...logs, day('2026-05-01', { flow: 'heavy' })]).days).toBe(logs.length);
     expect(report(undefined, [])).toMatchObject({ from: today, cycles: [], days: 0, span: 1, summary: null });
