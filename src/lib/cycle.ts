@@ -1,6 +1,7 @@
 // Lógica del ciclo. Funciones puras: sin DOM, sin base de datos, fáciles de probar.
 // Cada regla, su porqué y su referencia están en docs/rigor.md: si cambias un cálculo, actualízalo.
-import { addDays, diffDays, shortDate } from './dates';
+import { addDays, diffDays, shortDate, toISO } from './dates';
+import { moveMonth, shownMonth, type Month } from './day';
 import { activePause, touches, type Pause } from './pause';
 
 /** 'some': hubo regla, sin decir cuánta. No es «leve» ni ninguna otra intensidad. */
@@ -607,6 +608,21 @@ export function basisText({ cyclesUsed, recent, skipped }: Prediction): string {
 /** Hoy, ya dentro de las fechas esperadas, hasta cuándo puede llegar; si no, o al mirar otro día, nada. */
 export const dueUntil = (pred: Prediction | null, today: string, date = today) =>
   pred && date === today && today >= pred.from && today <= pred.to ? `hasta el ${shortDate(pred.to)}` : null;
+
+/** Las fechas que el calendario marca. Caducadas o demasiado amplias, llenarían el mes sin orientar. */
+export const markedDates = ({ pred }: Overview, today: string) => (pred && !pred.wide && today <= pred.to ? pred : null);
+
+/** La próxima regla, si no asoma en el mes que se ve: sus fechas, o hasta cuándo puede llegar, y el mes al que ir. */
+export function nextAway(view: Overview, month: Month, today: string): { from: string; to: string; due: string | null; month: Month } | null {
+  const dates = markedDates(view, today);
+  if (!dates) return null;
+  const { from, to } = dates;
+  const { y, m } = shownMonth(month, today);
+  const seen = toISO(new Date(y, m, 1)).slice(0, 7);
+  if (seen >= from.slice(0, 7) && seen <= to.slice(0, 7)) return null;
+  const due = dueUntil(dates, today);
+  return { from, to, due, month: due ? null : moveMonth(shownMonth(null, from), 0, today) };
+}
 
 /** Una prueba negativa muy pronto no es definitiva: por eso no se promete que sea fiable ya. */
 export const TEST_ADVICE =

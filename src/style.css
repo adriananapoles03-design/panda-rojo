@@ -346,6 +346,8 @@ textarea { resize: vertical; }
 .cal-nav .btn { min-width: 44px; }
 .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
 .wk { text-align: center; font-size: 0.75rem; color: var(--muted); padding: 4px 0; }
+/* La próxima regla, si cae en otro mes. */
+.next { display: block; margin: 4px 10px -8px; white-space: normal; text-align: left; }
 /* Cuadrada, y más alta que ancha si la letra crece: número y marcas no se pisan. */
 .cell { position: relative; min-height: max(2.75rem, min((100vw - 54px) / 7, 66px)); border: 1px solid transparent; border-radius: 10px; background: var(--field); color: var(--ink); cursor: pointer; font-size: 0.875rem; display: grid; place-items: center; padding: 0; }
 .cell--empty { background: transparent; cursor: default; }

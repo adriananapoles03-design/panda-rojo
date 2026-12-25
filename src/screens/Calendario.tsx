@@ -1,10 +1,12 @@
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { db, loadPauses } from '../db';
 import { useAsync } from '../hooks';
 import { drafts } from '../borradores';
 import { Espera } from '../components/Espera';
+import { Fechas } from '../components/Fechas';
 import { Mes } from '../components/Mes';
 import { FLOWS } from './Hoy';
-import { dueUntil, isBleeding, overview, type DayLog } from '../lib/cycle';
+import { dueUntil, isBleeding, markedDates, nextAway, overview, type DayLog } from '../lib/cycle';
 import { monthGrid, shownMonth, type Month } from '../lib/day';
 import { hasOther, pendingDrafts } from '../lib/drafts';
 import type { Pause } from '../lib/pause';
@@ -23,8 +25,15 @@ export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
 
   const view = overview(logs, pauses, today);
   const { pred } = view;
-  // Caducada o demasiado amplia, marcarla llenaría el mes sin orientar.
-  const dates = pred && !pred.wide && today <= pred.to ? pred : null;
+  const dates = markedDates(view, today);
+  const next = nextAway(view, month, today);
+  // Al ir a ese mes, el enlace desaparece: el foco pasa al primer día previsto.
+  const page = useRef<HTMLElement>(null);
+  const going = useRef(false);
+  useLayoutEffect(() => {
+    if (going.current) page.current!.querySelector<HTMLElement>('.cell--pred')?.focus();
+    going.current = false;
+  }, [month]);
   const unsaved = pendingDrafts(drafts, logs, today);
   const byDate = new Map(logs.map((l) => [l.date, l]));
   const { y, m } = shownMonth(month, today);
@@ -76,7 +85,7 @@ export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
   };
 
   return (
-    <section class="screen">
+    <section ref={page} class="screen">
       <header class="screen__head">
         <h1 class="title">Calendario</h1>
       </header>
@@ -100,6 +109,11 @@ export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
         </ul>
         {shows((d) => d.info.fertile) && (
           <p class="warn">La ventana fértil es una estimación por calendario: no sirve para evitar un embarazo.</p>
+        )}
+        {next && (
+          <button class="link next" onClick={() => { going.current = true; onMonth(next.month); }}>
+            {next.due ? <>Puede llegar estos días, {next.due}</> : <>Próxima regla: <strong><Fechas from={next.from} to={next.to} /></strong></>}
+          </button>
         )}
         {dueUntil(dates, today) && shows((d) => d.inPred) && <p class="muted small">Puede llegar estos días, {dueUntil(dates, today)}.</p>}
         {(view.rest || (!pred && view.cycles.length > 0)) && (
