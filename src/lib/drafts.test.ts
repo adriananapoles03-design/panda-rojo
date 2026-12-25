@@ -41,6 +41,16 @@ describe('borradores', () => {
     expect(sameDraft(read.get('2026-12-22')!, draft)).toBe(true);
   });
 
+  it('recuerdan de qué día partían, y la versión publicada los lee igual', () => {
+    const from = toDraft(log('2026-12-22', { flow: 'some', notes: 'antes' }));
+    const text = withDraft(null, '2026-12-22', { ...from, pain: 3 }, from)!;
+    expect(parseDrafts(text).get('2026-12-22')).toEqual({ ...from, pain: 3 });
+    expect(parseDrafts(text, 'from').get('2026-12-22')).toEqual(from);
+    // Al tocar otro día, este no olvida el suyo; al seguir escribiendo, tampoco.
+    const more = withDraft(withDraft(text, '2026-12-21', from), '2026-12-22', { ...from, pain: 4 })!;
+    expect(parseDrafts(more, 'from')).toEqual(new Map([['2026-12-22', from]]));
+  });
+
   it('un texto dañado o ausente no rompe nada', () => {
     for (const text of [null, '', '{mal', 'null', '7', '"hola"', '[1,null]', '{"2026-12-22":null}'])
       expect(parseDrafts(text).size).toBe(0);
