@@ -455,6 +455,8 @@ dialog .btn { flex: 1; }
 .guia { width: 100%; max-width: 520px; height: 100dvh; max-height: none; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 18px 0; border: 0; border-radius: 0; background: var(--bg); line-height: 1.5; }
 .guia::backdrop { background: none; }
 .guia .h2 { font-size: 1.3125rem; }
+/* Sentado en la primera tarjeta, en el hueco junto al título. */
+.guia > .pandito { display: block; margin: -51px 12px -5px auto; }
 .guia h3 { margin: 28px 0 8px; font-size: 1.125rem; scroll-margin-top: 16px; }
 .guia h4 { margin: 0 0 8px; font-size: 1rem; }
 .guia p { margin: 0 0 10px; }

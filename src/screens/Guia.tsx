@@ -1,6 +1,7 @@
 // Guía sin conexión. Cada afirmación sale de docs/rigor.md: si cambias una, cámbiala allí también.
 import { useEffect, useRef } from 'preact/hooks';
 import { Hoja } from '../components/Hoja';
+import { Pandito } from '../components/Pandito';
 import { TEST_ADVICE } from '../lib/cycle';
 
 const PHASES = [
@@ -84,6 +85,7 @@ export function Guia({ at, onPause, onClose }: { at?: Part; onPause: () => void;
   }, []);
   return (
     <Hoja title="Guía" class="guia" onClose={onClose}>
+      <Pandito size={64} label="" />
       <button class="guia__jump" onClick={() => jump(visit.current!)}>
         <strong>¿Algo te preocupa?</strong> Ve a cuándo consultar
       </button>
