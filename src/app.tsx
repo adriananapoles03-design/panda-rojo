@@ -93,7 +93,7 @@ export function App() {
         {tab === 'hoy' && <Hoy date={date} today={today} onDate={openDay} onStep={step} onGuide={setGuide} onPause={openPause} onCollection={() => go('ciclos', true)} onCycles={() => go('ciclos')} />}
         {tab === 'calendario' && <Calendario month={month} onMonth={(m) => { setMonth(m); remember({ month: m }); }} today={today} onPick={openDay} onCycles={() => go('ciclos')} />}
         {tab === 'ciclos' && <Ciclos today={today} aim={!!aim} />}
-        {tab === 'ajustes' && <Ajustes aim={aim} onGuide={() => setGuide('top')} />}
+        {tab === 'ajustes' && <Ajustes aim={aim} onGuide={() => setGuide('top')} onDay={openDay} />}
       </main>
 
       {tab !== 'hoy' && <Aviso tab={tab} />}

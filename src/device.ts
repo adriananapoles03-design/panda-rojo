@@ -1,9 +1,11 @@
 // Lo que depende del navegador: protección del historial y salida de la copia. Las reglas están en lib/care.ts.
+import { drafts } from './borradores';
 import { db, loadPauses } from './db';
 import { refresh } from './hooks';
 import { makeBackup } from './lib/backup';
-import { copied, parseCare, shouldAsk, type Care } from './lib/care';
+import { copied, copyText, parseCare, shouldAsk, wrote, type Care } from './lib/care';
 import { todayISO } from './lib/dates';
+import { pendingDrafts } from './lib/drafts';
 
 const CARE_KEY = 'panda-rojo:cuidado';
 
@@ -77,18 +79,28 @@ async function send(file: File): Promise<boolean> {
 const STUCK = 3000;
 let copying = 0; // cuándo empezó la que está en marcha
 
+/** Lo que hay que decir tras una copia y los días que no van dentro por estar sin guardar. */
+export interface Said {
+  text: string;
+  days?: string[];
+}
+
 /** Hace la copia y devuelve lo que hay que decir; nada si ya hay otra en marcha. */
-export async function makeCopy(): Promise<string | undefined> {
+export async function makeCopy(): Promise<Said | undefined> {
   if (copying && performance.now() - copying < STUCK) return;
   const mine = (copying = performance.now());
-  const say = (text: string) => (copying === mine ? text : undefined); // una abandonada ya no opina
+  const say = (text: string, days?: string[]) => (copying === mine ? { text, days } : undefined); // una abandonada ya no opina
   try {
-    const backup = makeBackup(await db.logs.toArray(), await db.symptoms.toArray(), await loadPauses());
+    const at = Date.now();
     const today = todayISO();
+    const logs = await db.logs.toArray();
+    // Lo que se está escribiendo no va en la copia: se dice, pero no se guarda por ella.
+    const days = pendingDrafts(drafts, logs, today);
+    const backup = makeBackup(logs, await db.symptoms.toArray(), await loadPauses(), new Date(at));
     const file = new File([JSON.stringify(backup, null, 2)], `panda-rojo-${today}.json`, { type: 'application/json' });
     if (!(await send(file))) return say('No se ha hecho ninguna copia. Puedes hacerla cuando quieras.');
-    updateCare((care) => copied(care, today, today));
-    return say('Copia hecha. Guárdala donde solo tú la veas.');
+    updateCare((care) => wrote(copied(care, today, today, days.length ? { at, days } : undefined), backup.exportedAt));
+    return say(copyText(days, today), days);
   } catch {
     return say('No se pudo hacer la copia. Tus datos siguen aquí: prueba otra vez.');
   } finally {

@@ -78,7 +78,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   // Con años de datos son las cuentas más largas de la app: abrir una hoja no las repite.
   const logs = useMemo(() => untilToday(all, today), [all, today]);
   const view = useMemo(() => overview(all, pauses, today), [all, pauses, today]);
-  const report = useMemo(() => buildReport(all, view, today, months), [view, months]);
+  const report = useMemo(() => buildReport(all, view, today, months, symptoms), [view, months, symptoms]);
   const pattern = useMemo(() => sleepPainInsight(logs), [logs]);
   const { lengths, said } = view;
   const rows = view.cycles.slice(allRows ? 0 : -ROWS).map((c) => ({ ...c, unnoted: hasUnnoted(logs, c.start), vague: vagueDays(logs, c), tags: cycleTags(c), doubt: ['short', 'near'].includes(doubtOn(c.start, view)?.kind ?? '') })).reverse();
@@ -102,18 +102,22 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   const unsure = unsureCycles(view).map((c) => c.start);
   const one = unsure.length === 1;
   const count = (counts?: boolean) => correct(unsure.map((start) => [start, { counts }])).then(() => refresh('logs'));
+  // Las dos respuestas, juntas: faltaba una o fue así.
   const confirm = (
-    <button
-      class="btn"
-      onClick={() =>
-        count(true).then(
-          () => avisar({ text: one ? 'Ese ciclo ya cuenta.' : 'Esos ciclos ya cuentan.', undo: () => count() }),
-          () => avisar({ text: 'No se pudo guardar. Prueba otra vez.' }),
-        )
-      }
-    >
-      {one ? 'Contar este ciclo' : 'Contar estos ciclos'}
-    </button>
+    <div class="tabs-inline">
+      <button class="btn" onClick={() => setAdding(true)}>{one ? 'Añadir la regla' : 'Añadir una regla'}</button>
+      <button
+        class="btn"
+        onClick={() =>
+          count(true).then(
+            () => avisar({ text: one ? 'Ese ciclo ya cuenta.' : 'Esos ciclos ya cuentan.', undo: () => count() }),
+            () => avisar({ text: 'No se pudo guardar. Prueba otra vez.' }),
+          )
+        }
+      >
+        {one ? 'Contar este ciclo' : 'Contar estos ciclos'}
+      </button>
+    </div>
   );
 
   return (
@@ -158,7 +162,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
               <div><strong>{average === null ? '–' : Math.round(average)}</strong><span>días de media</span></div>
               <div>
                 <strong>{used.length ? [...new Set([Math.min(...used), Math.max(...used)])].join(' a ') : '–'}</strong>
-                <span>días cada uno</span>
+                <span>{Math.min(...used) < Math.max(...used) ? 'del más corto al más largo' : 'días cada uno'}</span>
               </div>
             </div>
             {(alike ?? variation) && <p class={`muted small ${missed || apart ? '' : 'alone'}`}>{alike ?? variation}</p>}
@@ -252,11 +256,11 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
           <div class="collection">
             {lengths.map((_, i) => {
               const n = lengths.length - i;
-              const { mood, wears, milestone } = outfit(n);
+              const { mood, wears, turn, back, milestone } = outfit(n);
               return (
                 (everyone || i < FEW) && (
-                  <span key={n} class={`${milestone ? 'is-milestone' : ''} ${i ? '' : isNew}`} tabIndex={i === FEW || (fresh && !i) ? -1 : undefined}>
-                    <Pandito mood={mood} size={58} accessory={wears} label={`Pandito del ciclo ${n}${milestone ? ', especial' : ''}`} />
+                  <span key={n} class={`${milestone ? 'is-milestone' : ''} ${i ? '' : isNew}`} style={{ background: `${back}33` }} tabIndex={i === FEW || (fresh && !i) ? -1 : undefined}>
+                    <Pandito mood={mood} size={58} accessory={wears} turn={turn} label={`Pandito del ciclo ${n}${milestone ? ', especial' : ''}`} />
                   </span>
                 )
               );
@@ -291,11 +295,11 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
           </label>
           <form method="dialog" class="tabs-inline">
             <button class="btn">Cancelar</button>
-            <button type="button" class="btn btn--primary" onClick={(e) => { sent.current = true; e.currentTarget.closest('dialog')!.close(); }}>Imprimir</button>
+            <button type="button" class="btn btn--primary" onClick={(e) => { sent.current = true; e.currentTarget.closest('dialog')!.close(); }}>Imprimir o PDF</button>
           </form>
         </Hoja>
       )}
-      <Informe report={report} symptoms={symptoms} notes={notes} paused={view.rest === 'paused'} />
+      <Informe report={report} notes={notes} paused={view.rest === 'paused'} />
     </section>
   );
 }

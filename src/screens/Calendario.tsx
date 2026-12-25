@@ -6,7 +6,7 @@ import { Espera } from '../components/Espera';
 import { Fechas } from '../components/Fechas';
 import { Mes } from '../components/Mes';
 import { FLOWS } from './Hoy';
-import { dueUntil, isBleeding, markedDates, nextAway, overview, type DayLog } from '../lib/cycle';
+import { dueUntil, isBleeding, markedDates, nextAway, overview, waitText, wideText, type DayLog } from '../lib/cycle';
 import { monthGrid, shownMonth, type Month } from '../lib/day';
 import { hasOther, pendingDrafts } from '../lib/drafts';
 import type { Pause } from '../lib/pause';
@@ -116,7 +116,7 @@ export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
           </button>
         )}
         {dueUntil(dates, today) && shows((d) => d.inPred) && <p class="muted small">Puede llegar estos días, {dueUntil(dates, today)}.</p>}
-        {(view.rest || (!pred && view.cycles.length > 0)) && (
+        {(view.rest || (!pred && view.cycles.length > 0)) && waitText(view) && (
           <p class="muted small">{view.rest === 'paused' && 'Sin estimaciones por ahora. '}<Espera view={view} onCycles={onCycles} /></p>
         )}
         {!view.cycles.length && <p class="muted small">Toca cualquier día pasado para anotarlo.</p>}
@@ -124,7 +124,7 @@ export function Calendario({ month, onMonth, today, onPick, onCycles }: Props) {
           <p class="muted small">
             {today > pred.to
               ? 'La regla no llegó en las fechas que esperaba. Cuando la anotes, volveré a marcar la próxima.'
-              : 'Tus ciclos varían mucho; aún no puedo afinar, así que no marco la próxima regla.'}
+              : `${wideText(pred, today)} Por eso no marco ningún día.`}
           </p>
         )}
       </div>

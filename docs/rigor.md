@@ -78,7 +78,7 @@ Los números [n] remiten a las referencias del final. «Decisión nuestra» quie
 
 | Regla | Valor | Por qué | Respaldo |
 |---|---|---|---|
-| Qué lleva | Por ciclo: inicio, duración, días de regla, días de sangrado abundante, peor dolor y días de sangrado fuera de la regla. Además, síntomas por intensidad y días con cada medicamento. Sin fases, patrones ni conclusiones. | ACOG aconseja llevar anotadas fechas, duración y tipo de sangrado [3]. | El resto de la lista es **decisión nuestra**. |
+| Qué lleva | Por ciclo: inicio, duración, días de regla, días de sangrado abundante, peor dolor y días de sangrado fuera de la regla. Además, síntomas por intensidad y días con cada medicamento. Los síntomas que se llaman igual son uno: cada día cuenta una vez, con la intensidad mayor. Sin fases, patrones ni conclusiones. | ACOG aconseja llevar anotadas fechas, duración y tipo de sangrado [3]. | El resto de la lista es **decisión nuestra**. |
 | Periodo | 3, 6 o 12 meses, o todo. Entran los ciclos que empiezan en él, enteros. | | **Decisión nuestra.** |
 | Duración y media | Solo de los ciclos del periodo que cuentan en la app. Puede no coincidir con la de Ciclos, que mira todo el historial. | | **Decisión nuestra.** |
 | Manchado pegado a la regla | El de justo antes o después va aparte, no como sangrado fuera de la regla. | Contarlo parecería un sangrado entre reglas en casi cada ciclo. | **Decisión nuestra.** |
@@ -149,7 +149,7 @@ Los umbrales discrepan. Compresa empapada: cada hora según ACOG [3], cada 1 o 2
 - **No es un anticonceptivo ni un diagnóstico.**
 - **Adolescencia:** hasta 3 años tras la primera regla, los ciclos de hasta 45 días entran en lo esperable [2][4]. La app no pregunta la edad y usa 21 a 35.
 - **Anticoncepción hormonal, embarazo, posparto, lactancia y perimenopausia:** las estimaciones pueden no valer. La app no lo detecta: hay que elegir «Ahora no estimar».
-- **La versión publicada antes de existir las correcciones y las pausas** abre la misma base y la misma copia, pero no las aplica: vuelve a estimar. Si allí se guarda un día corregido, pierde su corrección. **Las copias hechas en esa versión no llevan pausas**, y tampoco las correcciones que se hayan perdido allí: al importarlas aquí, las pausas de este dispositivo siguen, y un día importado solo sustituye al que había, con su corrección, si se guardó más tarde.
+- **La versión publicada antes de existir las correcciones y las pausas** abre la misma base y la misma copia, pero no las aplica: vuelve a estimar. Si allí se guarda un día corregido, pierde su corrección. **Las copias hechas en esa versión no llevan pausas**, y tampoco las correcciones que se hayan perdido allí: al importarlas aquí, las pausas de este dispositivo siguen, y un día importado solo sustituye lo que ya decía el de aquí, con su corrección, si se guardó más tarde; lo que uno de los dos no trae se toma del otro.
 - **Un «no contar» cambiado en esa versión** puede conservar la marca `gap` de una respuesta anterior: si allí se pide contar el ciclo y luego no contarlo por otra razón, aquí parece que fue por una regla que faltaba, y al partirlo vuelve a contar. No se puede distinguir; se cambia en Ciclos tocando su fecha.
 - **Una regla sin detallar que se guarda de nuevo en la versión publicada** pasa a ser «Leve»: allí no existe la marca. Los demás días la conservan.
 - **Una regla recordada puede tener el inicio mal** por varios días, y con pocos ciclos eso mueve la estimación. El margen de partida (±6) absorbe parte; se corrige en Ciclos.

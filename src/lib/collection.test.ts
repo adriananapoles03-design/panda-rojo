@@ -1,23 +1,49 @@
 import { describe, expect, it } from 'vitest';
-import { award, awaited, newPandas, outfit } from './collection';
+import { award, awaited, newPandas, outfit, tint } from './collection';
 import { overview, type DayLog } from './cycle';
 import { addDays } from './dates';
 
 describe('colección', () => {
   it('los accesorios se turnan y cada tres ciclos cambia la expresión', () => {
-    expect([1, 2, 3].map(outfit)).toEqual([
+    expect([1, 2, 3].map(outfit)).toMatchObject([
       { mood: 'happy', wears: ['flor'] },
       { mood: 'happy', wears: ['bufanda'] },
       { mood: 'happy', wears: ['gorro'] },
     ]);
-    expect(outfit(4)).toEqual({ mood: 'calm', wears: ['flor'] });
+    expect(outfit(4)).toMatchObject({ mood: 'calm', wears: ['flor'] });
   });
 
   it('cada 6 ciclos hay un conjunto especial, y el de cada 12 es otro', () => {
-    expect(outfit(6)).toEqual({ mood: 'happy', wears: ['bufanda', 'flor'], milestone: true });
-    expect(outfit(12)).toEqual({ mood: 'happy', wears: ['bufanda', 'gorro'], milestone: true });
-    expect(outfit(18)).toEqual(outfit(6));
+    expect(outfit(6)).toMatchObject({ mood: 'happy', wears: ['bufanda', 'flor'], milestone: true });
+    expect(outfit(12)).toMatchObject({ mood: 'happy', wears: ['bufanda', 'gorro'], milestone: true });
+    expect(outfit(18).wears).toEqual(outfit(6).wears);
     expect([1, 5, 7, 13].some((n) => outfit(n).milestone)).toBe(false);
+  });
+
+  /** Lo que se ve de cada uno, menos la expresión, que se nota menos. */
+  const look = (n: number) => {
+    const { wears, turn, back } = outfit(n);
+    return [...wears.map((a) => a + tint(a, turn)), back].join(' ');
+  };
+
+  it('los tres primeros y el primer conjunto llevan los colores de siempre', () => {
+    const colors = (n: number) => outfit(n).wears.map((a) => tint(a, outfit(n).turn));
+    expect([1, 2, 3, 6].map(colors)).toEqual([['#ff9fb0'], ['#3b7d6b'], ['#5a3b8c'], ['#3b7d6b', '#ff9fb0']]);
+  });
+
+  it('en los 24 primeros no se repite ninguno', () => {
+    expect(new Set(Array.from({ length: 24 }, (_, i) => look(i + 1))).size).toBe(24);
+  });
+
+  it('cada ciclo da siempre el suyo: estos no pueden cambiar', () => {
+    expect([1, 4, 6, 24].map(look)).toEqual(['flor#ff9fb0 #3b7d6b', 'flor#3b7d6b #5a3b8c', 'bufanda#3b7d6b flor#ff9fb0 #f6b93b', 'bufanda#ff9fb0 gorro#3b7d6b #5a3b8c']);
+  });
+
+  it('el fondo nunca es del color de lo que lleva puesto', () => {
+    for (let n = 1; n <= 72; n++) {
+      const { wears, turn, back } = outfit(n);
+      expect(wears.map((a) => tint(a, turn)), `ciclo ${n}`).not.toContain(back);
+    }
   });
 });
 

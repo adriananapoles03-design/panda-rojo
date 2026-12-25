@@ -6,7 +6,7 @@ import { draftToLog, toDraft } from './lib/drafts';
 import { mergeCopy, undoLogs, undoPauses, undoSymptoms, type Merge } from './lib/merge';
 import { pastPeriod, type Kept } from './lib/past';
 import { readPauses, type Pause } from './lib/pause';
-import { addByName, DEFAULT_SYMPTOMS, restoreList, type Symptom } from './lib/symptoms';
+import { addByName, DEFAULT_SYMPTOMS, nameKey, restoreList, type Symptom } from './lib/symptoms';
 
 /** Días modificados que aún no se han enviado al servidor. */
 export interface OutboxItem {
@@ -54,11 +54,11 @@ export async function seedSymptoms(database: PandaDB = db): Promise<void> {
   }
 }
 
-/** Deja de ofrecer un síntoma, sin borrarlo. Devuelve cómo estaba, para poder deshacerlo. */
+/** Deja de ofrecer un síntoma, y los que se llamen igual, sin borrarlos. Devuelve cómo estaba, para poder deshacerlo. */
 export const hideSymptom = (id: string, database: PandaDB = db) =>
   database.transaction('rw', database.symptoms, async () => {
     const before = await database.symptoms.get(id);
-    await database.symptoms.update(id, { hidden: true });
+    if (before) await database.symptoms.filter((s) => nameKey(s.name) === nameKey(before.name)).modify({ hidden: true });
     return before;
   });
 
@@ -106,10 +106,10 @@ export interface Imported {
 }
 
 /** Mezcla una copia con lo que haya guardado en este momento (ver `mergeCopy`). O entra todo, o nada. */
-export const importBackup = (backup: Backup, database: PandaDB = db): Promise<Imported> =>
+export const importBackup = (backup: Backup, database: PandaDB = db, own = false): Promise<Imported> =>
   database.transaction('rw', database.logs, database.symptoms, database.meta, database.outbox, async () => {
     const before = await snapshot(database);
-    const merge = mergeCopy({ ...before, pauses: readPauses(before.pauses?.value) }, backup);
+    const merge = mergeCopy({ ...before, pauses: readPauses(before.pauses?.value) }, backup, Date.now(), own);
     await database.logs.bulkPut(merge.logs.map(writeLog));
     if (merge.listed) await database.symptoms.bulkPut(merge.symptoms);
     if (merge.paused) await database.meta.put({ key: PAUSES, value: merge.pauses });

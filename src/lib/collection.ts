@@ -5,16 +5,34 @@ import { doubtOn, type Overview } from './cycle';
 
 export const ACCESSORIES: Accessory[] = ['flor', 'bufanda', 'gorro'];
 
+/** Los colores de los objetos: el de siempre de cada accesorio, en el mismo orden, y uno más. */
+export const PINK = '#ff9fb0';
+export const GOLD = '#f6b93b';
+const TINTS = [PINK, '#3b7d6b', '#5a3b8c', GOLD];
+
+/** El color de un accesorio: el suyo y, en cada vuelta, el siguiente. */
+export const tint = (a: Accessory, turn = 0) => TINTS[(ACCESSORIES.indexOf(a) + turn) % 4];
+
 export interface Outfit {
   mood: Mood;
   wears: Accessory[];
+  turn: number; // la vuelta, que decide los colores
+  back: string; // color del fondo, que se pinta muy suave
   milestone?: boolean;
 }
 
-/** Del ciclo `n`, desde 1. Los accesorios se turnan y cada 6 ciclos hay un conjunto. */
+/**
+ * Del ciclo `n`, desde 1. Los accesorios se turnan y cada 6 ciclos hay un conjunto. En cada vuelta cambian de color, con un
+ * fondo que nunca es el suyo. Sale solo de `n`: el mismo ciclo da siempre el mismo.
+ */
 export function outfit(n: number): Outfit {
-  if (n % 6 === 0) return { mood: 'happy', wears: ['bufanda', n % 12 ? 'flor' : 'gorro'], milestone: true };
-  return { mood: Math.floor((n - 1) / 3) % 2 ? 'calm' : 'happy', wears: [ACCESSORIES[(n - 1) % 3]] };
+  if (n % 6 === 0) {
+    const turn = n / 6 - 1;
+    return { mood: 'happy', wears: ['bufanda', n % 12 ? 'flor' : 'gorro'], turn, back: TINTS[(turn + 3) % 4], milestone: true };
+  }
+  const turn = Math.floor((n - 1) / 3);
+  const kind = (n - 1) % 3;
+  return { mood: turn % 2 ? 'calm' : 'happy', wears: [ACCESSORIES[kind]], turn, back: TINTS[(kind + turn + 1 + (Math.floor(turn / 4) % 3)) % 4] };
 }
 
 /**

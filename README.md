@@ -13,6 +13,7 @@ Se publica sola con cada `push` a `main` (ver `.github/workflows/pages.yml`).
 - `npm run dev`: desarrollo local.
 - `npm test`: pruebas de la lógica del ciclo, patrones, copia de seguridad, base local y sincronización.
 - `npm run build`: comprueba tipos, construye y genera `dist/sw.js` con la lista de archivos para uso sin conexión.
+- `node scripts/actualizacion.mjs`: tras el build, comprueba en Chromium que la app abre siempre, también con una actualización a medias.
 - `node scripts/simulacion.mjs`: prueba las estimaciones con datos simulados.
 - `npx vite preview`: sirve el build para probarlo como PWA.
 

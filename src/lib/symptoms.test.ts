@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addByName, DEFAULT_SYMPTOMS, isDefaultList, knowsTaps, mergeSymptoms, restoreList, symptomsFor, type Symptom } from './symptoms';
+import { addByName, DEFAULT_SYMPTOMS, isDefaultList, keyIn, knowsTaps, nameIn, mergeSymptoms, restoreList, symptomsFor, type Symptom } from './symptoms';
 
 const own: Symptom = { id: 'c-1', name: 'Migraña', order: 8 };
 const list = [...DEFAULT_SYMPTOMS, own];
@@ -22,6 +22,24 @@ describe('symptomsFor', () => {
     const shown = symptomsFor(DEFAULT_SYMPTOMS, ['c-9', 's-1']);
     expect(shown).toHaveLength(9);
     expect(shown[8]).toMatchObject({ id: 'c-9', name: 'Síntoma quitado' });
+  });
+});
+
+describe('el mismo síntoma creado en dos móviles', () => {
+  const twins = [...list, { ...own, id: 'c-2', name: ' migrana', order: 9 }];
+
+  it('se ofrece una sola vez, y en su día se ve el que ese día tiene', () => {
+    expect(names(symptomsFor(twins, []))).toEqual(names(list));
+    expect(symptomsFor(twins, ['c-2']).filter((s) => s.id.startsWith('c-')).map((s) => s.id)).toEqual(['c-2']);
+  });
+
+  it('se reconoce por el nombre; sin nombre, por el id', () => {
+    const key = keyIn(twins);
+    expect(key('c-1')).toBe(key('c-2'));
+    expect(key('c-8')).not.toBe(key('c-9'));
+    expect(keyIn([])('s-1')).toBe(key('s-1')); // los de fábrica no se pierden
+    expect(nameIn(hide('c-1', twins), 'c-1')).toBe(' migrana'); // antes el que se ve
+    expect([nameIn(list, 'c-9'), nameIn([], 's-1')]).toEqual(['Síntoma quitado', 'Cólicos']);
   });
 });
 

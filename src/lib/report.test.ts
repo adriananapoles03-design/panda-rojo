@@ -37,9 +37,24 @@ describe('informe', () => {
   });
 
   it('cuenta síntomas con su intensidad y medicación sin distinguir mayúsculas', () => {
-    expect(report().symptoms).toEqual([{ id: 's-1', days: 2, levels: [1, 0, 1] }, { id: 's-2', days: 1, levels: [0, 1, 0] }]);
+    expect(report().symptoms).toEqual([{ name: 'Cólicos', days: 2, levels: [1, 0, 1] }, { name: 'Dolor de cabeza', days: 1, levels: [0, 1, 0] }]);
     expect(report().medication).toEqual([{ name: 'ibuprofeno', days: 2 }, { name: 'Hierro', days: 1 }]);
     expect(report().notes).toEqual([{ date: '2026-03-10', text: 'privado' }]);
+  });
+
+  it('un síntoma con el mismo nombre en dos móviles es uno: cada día cuenta una vez, con la intensidad mayor', () => {
+    const list = [{ id: 'c-1', name: 'Migraña', order: 8 }, { id: 'c-2', name: 'migrana', order: 9, hidden: true }];
+    const all = [
+      day('2026-04-01', { symptoms: [{ id: 'c-1', severity: 1 }, { id: 'c-2', severity: 3 }] }),
+      day('2026-04-02', { symptoms: [{ id: 'c-2', severity: 2 }] }),
+      day('2026-04-03', { symptoms: [{ id: 'c-7', severity: 1 }, { id: 'c-8', severity: 1 }] }),
+    ];
+    expect(buildReport(all, overview(all, [], today), today, undefined, list).symptoms).toEqual([
+      { name: 'Migraña', days: 2, levels: [0, 1, 1] },
+      // De estos no se sabe si eran el mismo.
+      { name: 'Síntoma quitado', days: 1, levels: [1, 0, 0] },
+      { name: 'Síntoma quitado', days: 1, levels: [1, 0, 0] },
+    ]);
   });
 
   it('respeta lo corregido y las pausas', () => {

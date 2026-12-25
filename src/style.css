@@ -274,16 +274,17 @@ textarea { resize: vertical; }
 /* Síntomas */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .field .chips { margin: 0; }
-.chip { border: 1px solid var(--line); background: var(--field); border-radius: 22px; padding: 8px 12px; cursor: pointer; font-size: 0.875rem; max-width: 100%; overflow-wrap: anywhere; }
+.chip { border: 1px solid var(--line); background: var(--field); border-radius: 22px; padding: 10px 12px; cursor: pointer; font-size: 0.875rem; max-width: 100%; overflow-wrap: anywhere; position: relative; }
 /* Lo elegido lleva 2px, uno por dentro: así la píldora no cambia de medida. */
 .chip.is-on { background: var(--soft); border-color: var(--rust); box-shadow: inset 0 0 0 1px var(--rust); }
 /* En Ajustes, un toque pregunta y otro quita. La pregunta ocupa lo mismo que el nombre: nada se mueve bajo el dedo. */
-.chip--quit { position: relative; min-width: 5.5rem; }
+.chip--quit { min-width: 5.5rem; }
 .chip--quit b { position: absolute; inset: 0; display: grid; place-items: center; }
 .chip.is-asking { background: var(--rust); border-color: var(--rust); color: var(--on); }
 .chip.is-asking span { visibility: hidden; }
-.sev { display: inline-flex; gap: 3px; margin-left: 8px; vertical-align: 2px; }
-.sev i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+/* La intensidad, solo al elegir: va en el relleno, bajo el nombre, y así nada cambia de sitio. */
+.sev { position: absolute; bottom: 4px; left: calc(50% - 11px); display: flex; gap: 3px; }
+.sev i { width: 5px; height: 5px; border-radius: 50%; background: var(--edge); }
 .sev .is-on { background: var(--accent); animation: pop 0.28s var(--spring); }
 @keyframes pop { from { transform: scale(0); } }
 
@@ -367,8 +368,8 @@ textarea { resize: vertical; }
 /* Algo anotado: tres puntos. */
 .cell__dots { position: absolute; bottom: 6px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: currentColor; color: var(--rust); box-shadow: -6px 0, 6px 0; }
 [class*='flow--'] .cell__dots { color: inherit; }
-/* «Ninguno»: un punto tenue (3,4:1 o más con la celda) en la esquina del sangrado. Sin anotar, la esquina queda vacía. */
-.cell__none { position: absolute; top: 5px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); opacity: 0.75; }
+/* «Ninguno»: un punto muy tenue (2:1 con la celda), para que mande la regla, en la esquina del sangrado. Sin anotar, la esquina queda vacía. */
+.cell__none { position: absolute; top: 5px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); opacity: 0.45; }
 /* Corregido a mano: un rombo lleno en esa misma esquina. */
 .cell__fixed { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; background: currentColor; transform: rotate(45deg); }
 /* Cambios sin guardar: un aro hueco en la otra esquina. */
@@ -487,7 +488,8 @@ dialog .btn { flex: 1; }
 .empty { display: grid; justify-items: center; text-align: center; padding: 28px 20px; }
 .empty .h2 { margin: 16px 0 0; font-size: 1.125rem; text-wrap: balance; }
 .card.empty > .btn--ghost { padding-left: 16px; }
-.card.empty > .muted + .btn:not(.btn--ghost) { margin-top: 14px; }
+.card.empty .tabs-inline { justify-self: stretch; }
+.card.empty .tabs-inline .btn { flex: 1 1 auto; }
 .empty .muted { text-wrap: pretty; }
 .is-new:focus { outline: none; }
 

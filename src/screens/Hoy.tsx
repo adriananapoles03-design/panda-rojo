@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
 import { drafts, latestDraft, saving, setDraftFor } from '../borradores';
-import { getCare, makeCopy, protect, updateCare } from '../device';
+import { getCare, makeCopy, protect, updateCare, type Said } from '../device';
 import { arrowKeys, refresh, useAsync, useConfirm, useSlide } from '../hooks';
 import { whenSeen } from '../visto';
 import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
@@ -28,6 +28,8 @@ import {
   overview,
   pastNote,
   savedText,
+  waitText,
+  wideText,
   type Advice,
   type DayLog,
   type DayPhase,
@@ -279,7 +281,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   /** Lo que tapan la franja y las pestañas, en px. */
   const covered = () => Math.ceil(innerHeight - bar.current!.getBoundingClientRect().top);
   // Va al final: solo cuenta como visto si se llega hasta él y no lo tapan la franja ni las pestañas.
-  const [copyMsg, setCopyMsg] = useState('');
+  const [copyMsg, setCopyMsg] = useState<Said>();
+  const out = copyMsg?.days?.filter((d) => d !== date).pop();
   const reminder = useRef<HTMLDivElement>(null);
   const remind = date === today && (!!copyMsg || remindCopy(getCare(), logs, today));
   useEffect(() => {
@@ -305,6 +308,14 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   useEffect(() => {
     if (offer) return whenSeen(today, () => updateCare((care) => shown(care, today)));
   }, [offer, today]);
+
+  /** Con algo de otro día sin guardar, el aviso lleva a él. */
+  const sayCopy = ({ text, days }: Said) => {
+    const day = days?.filter((d) => d !== date).pop();
+    avisar({ text, ...(day && { tag: `copia ${day}`, label: 'Ver día', undo: async () => onDate(day) }) });
+    if (!day) focusBar();
+  };
+  useEffect(() => void retirarAviso(`copia ${date}`), [date]);
 
   /** El dedo se apoyó en un botón y, al levantarlo, hay otro en su sitio: ese toque no cuenta. */
   const pressed = useRef<Element | null>(null);
@@ -419,6 +430,10 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     // Guardado lo nuevo, deshacer lo de antes ya no viene a cuento.
     retirarAviso(`borrado ${date}`);
     retirarAviso(`cambios ${date}`);
+    // El de la copia ya se leyó: no puede tapar «Guardado».
+    const read = !!notice?.tag?.startsWith('copia ');
+    if (read) retirarAviso(notice!.tag!);
+    const busy = !!notice && !read;
     setError('');
     protect();
     if (drafts.has(date)) return setDone(undefined);
@@ -429,10 +444,10 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     const line = page.current?.querySelector('.fix')?.getBoundingClientRect();
     const middle = line ? (line.top + line.bottom) / 2 : -1;
     const hidden = here && (middle < 0 || middle > innerHeight - covered());
-    const doubt = newDoubt({ now: askedOn(date, after), was: asked, hidden, waiting: unsaid.current === date, busy: !!notice });
+    const doubt = newDoubt({ now: askedOn(date, after), was: asked, hidden, waiting: unsaid.current === date, busy });
     // El pandito nuevo espera también si está la tarjeta del consejo.
     const advised = adviceSeen(after, lateAdvice(after, today, date), told);
-    const { known: met, won } = award(count, after, date, known, !here || !!notice || doubt.ask || !!advised);
+    const { known: met, won } = award(count, after, date, known, !here || busy || doubt.ask || !!advised);
     if (!won) updateCare((care) => (countNoted(after) > met ? waiting(collected(care, met), today) : collected(care, met)));
     if (!here) return;
     unsaid.current = doubt.waiting ? date : '';
@@ -509,15 +524,15 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             </p>
           ) : note !== undefined ? (
             note && <p class="muted">{note}</p>
+          ) : pred?.wide ? (
+            <p class="muted">{wideText(pred, today, date)}</p>
           ) : pred ? (
             <p class="muted">
               {due ? 'Puede llegar estos días' : 'Próxima regla'}
               <strong>{due ?? <Fechas from={pred.from} to={pred.to} />}</strong>
-              {explained
-                ? <button class="link hero__why" aria-label={`${basisText(pred)}. ¿Cómo lo calculo?`} onClick={() => onGuide('why')}>{basisText(pred)}</button>
-                : 'Tus ciclos varían mucho; aún no puedo afinar.'}
+              <button class="link hero__why" aria-label={`${basisText(pred)}. ¿Cómo lo calculo?`} onClick={() => onGuide('why')}>{basisText(pred)}</button>
             </p>
-          ) : (
+          ) : (ask || waitText(view)) && (
             <p class="muted">{ask ? 'Con el día en que empezó ya puedo contar tu ciclo.' : <Espera view={view} onCycles={onCycles} />}</p>
           )}
         </div>
@@ -683,11 +698,13 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                     aria-label={`${s.name}${entry ? `, ${SEVERITY[entry.severity - 1]}` : ''}`}
                   >
                     {s.name}
-                    <span class="sev" aria-hidden="true">
-                      {[1, 2, 3].map((n) => (
-                        <i key={n} class={entry && n <= entry.severity ? 'is-on' : ''} />
-                      ))}
-                    </span>
+                    {entry && (
+                      <span class="sev" aria-hidden="true">
+                        {[1, 2, 3].map((n) => (
+                          <i key={n} class={n <= entry.severity ? 'is-on' : ''} />
+                        ))}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -737,8 +754,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           {remind && (
             <div ref={reminder} class="card remind">
               <p role="status">
-                {copyMsg ||
-                  `${lastCopy}. El archivo lleva datos de salud sin cifrar.`}
+                {copyMsg?.text ?? `${lastCopy}. El archivo lleva datos de salud sin cifrar.`}
+                {out && <> <button class="link link--in" onClick={() => onDate(out)}>Abrir el {shortDate(out)}</button></>}
               </p>
               {!copyMsg && (
                 <div class="remind__row">
@@ -795,7 +812,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                 <>
                   <button key="won" class="btn btn--ghost" aria-label={done!.news! > 1 ? 'Ver tus panditos nuevos' : 'Ver tu pandito nuevo'} onClick={onCollection}>Ver</button>
                   <div class="savebar__won" role="status">
-                    <Pandito mood={mood === 'comfort' ? mood : won.mood} accessory={won.wears} size={40} label="" />
+                    <Pandito mood={mood === 'comfort' ? mood : won.mood} accessory={won.wears} turn={won.turn} size={40} label="" />
                     <span><strong>{newPandas(done!.news!)}</strong>{done!.opened ? `Ya ${done!.news! > 1 ? 'están' : 'está'} en Ciclos` : `Guardado${info.cycleDay ? ` · Día ${info.cycleDay}` : ''}`}</span>
                   </div>
                 </>
@@ -805,7 +822,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                   <button
                     key="copy"
                     class="btn btn--ghost savebar__copy"
-                    onClick={async () => { const said = await makeCopy(); if (said) { avisar({ text: said }); focusBar(); } }}
+                    onClick={async () => { const said = await makeCopy(); if (said) sayCopy(said); }}
                   >
                     Hacer copia
                   </button>
@@ -851,7 +868,8 @@ function Scale({ label, value, faces, onPick }: { label: string; value?: number;
           </button>
         ))}
       </div>
-      {!faces && <div class="ends" aria-hidden="true"><span>Baja</span><span>Alta</span></div>}
+      {/* Explican la escala antes de tocarla; después lo dice el rótulo. Su hueco se queda. */}
+      {!faces && <div class={`ends ${value ? 'unset--off' : ''}`} aria-hidden="true"><span>Baja</span><span>Alta</span></div>}
     </div>
   );
 }
