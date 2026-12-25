@@ -6,7 +6,7 @@ import { draftToLog, toDraft } from './lib/drafts';
 import { mergeCopy, undoLogs, undoPauses, undoSymptoms, type Merge } from './lib/merge';
 import { pastPeriod, type Kept } from './lib/past';
 import { readPauses, type Pause } from './lib/pause';
-import { addByName, DEFAULT_SYMPTOMS, restoreList, type Symptom } from './lib/symptoms';
+import { addByName, DEFAULT_SYMPTOMS, nameKey, restoreList, type Symptom } from './lib/symptoms';
 
 /** Días modificados que aún no se han enviado al servidor. */
 export interface OutboxItem {
@@ -54,11 +54,11 @@ export async function seedSymptoms(database: PandaDB = db): Promise<void> {
   }
 }
 
-/** Deja de ofrecer un síntoma, sin borrarlo. Devuelve cómo estaba, para poder deshacerlo. */
+/** Deja de ofrecer un síntoma, y los que se llamen igual, sin borrarlos. Devuelve cómo estaba, para poder deshacerlo. */
 export const hideSymptom = (id: string, database: PandaDB = db) =>
   database.transaction('rw', database.symptoms, async () => {
     const before = await database.symptoms.get(id);
-    await database.symptoms.update(id, { hidden: true });
+    if (before) await database.symptoms.filter((s) => nameKey(s.name) === nameKey(before.name)).modify({ hidden: true });
     return before;
   });
 

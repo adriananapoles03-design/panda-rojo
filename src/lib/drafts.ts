@@ -39,6 +39,15 @@ export function draftToLog(date: string, { medication, notes, ...rest }: Draft):
 /** ¿Hay algo que el calendario no diría con el sangrado? Síntomas, una nota, o lo que sea en un día sin sangrado anotado. */
 export const hasOther = (log?: DayLog): boolean => !!log && (log.symptoms.length > 0 || !!log.notes?.trim() || (!log.flow && !!draftToLog(log.date, toDraft(log))));
 
+/** Dos notas en una, sin perder ni repetir nada, también si ya se unieron antes o en otro orden. */
+export function joinNotes(base: string, after: string): string {
+  if (!after.trim() || base.includes(after.trim())) return base;
+  if (after.includes(base.trim())) return after;
+  const lines = base.split('\n').map((l) => l.trim());
+  const fresh = after.split('\n').filter((l) => !l.trim() || !lines.includes(l.trim())).join('\n');
+  return fresh.trim() ? `${base}\n${fresh}` : base;
+}
+
 /**
  * Lo recuperado al deshacer (`base`) más lo que cambió desde entonces, de `from` a `after`. Lo nuevo gana en su
  * campo; síntomas, medicación y nota se suman para no perder nada de lo escrito.
@@ -50,10 +59,7 @@ export function mergeDraft(base: Draft, after: Draft, from: Draft): Draft {
   const ids = [...new Set([...base.symptoms, ...after.symptoms].map((s) => s.id))];
   const gone = splitMedication(from.medication).filter((m) => !hasMedication(after.medication, m));
   const added = splitMedication(after.medication).filter((m) => !hasMedication(from.medication, m));
-  const written = after.notes !== from.notes && after.notes.trim();
-  const notes = !written || !base.notes || base.notes === from.notes ? pick('notes')
-    : base.notes.includes(written) ? base.notes
-    : written.includes(base.notes.trim()) ? after.notes : `${base.notes}\n${after.notes}`;
+  const notes = after.notes === from.notes || !after.notes.trim() || base.notes === from.notes ? pick('notes') : joinNotes(base.notes, after.notes);
   return {
     flow: pick('flow'),
     pain: pick('pain'),

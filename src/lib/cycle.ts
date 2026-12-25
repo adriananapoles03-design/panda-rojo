@@ -123,9 +123,9 @@ type Answer = (typeof ANSWERS)[number];
 
 /** ¿Dicen lo mismo? Sin mirar cuándo se guardaron, el orden de los campos ni los que están vacíos. */
 export const same = (a: unknown, b: unknown) => a === b || plain(a) === plain(b);
-const plain = (value: unknown) =>
+export const plain = (value: unknown) =>
   JSON.stringify(value, (key, v) =>
-    key === 'updatedAt' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v);
+    key === 'updatedAt' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v);
 
 const within = (date: string, p: Period) => date >= p.start && date < addDays(p.start, p.days);
 

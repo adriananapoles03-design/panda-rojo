@@ -35,9 +35,22 @@ export function symptomsFor(list: Symptom[], used: string[]): Symptom[] {
   // Las versiones anteriores los borraban: los de fábrica recuperan su nombre; el de los propios se perdió.
   const lost = used.map((id) => ({ id, name: 'Síntoma quitado', order: 0 }));
   const all = withHidden(withHidden(list, DEFAULT_SYMPTOMS), lost);
-  // Si el día ya tiene uno con ese nombre, no se ofrece otro igual.
+  // De cada nombre se ofrece uno, y ninguno si el día ya lo tiene.
   const taken = all.filter((s) => used.includes(s.id)).map((s) => nameKey(s.name));
-  return all.filter((s) => used.includes(s.id) || (!s.hidden && !taken.includes(nameKey(s.name))));
+  return all.filter((s) => used.includes(s.id) || (!s.hidden && !taken.includes(nameKey(s.name)) && taken.push(nameKey(s.name))));
+}
+
+/** Con qué se reconoce un síntoma: su nombre, que en otro móvil pudo llevar otro id. Si se perdió, su id. */
+export function keyIn(list: Symptom[]): (id: string) => string {
+  const names = new Map([...DEFAULT_SYMPTOMS, ...list].map((s) => [s.id, nameKey(s.name)]));
+  return (id) => names.get(id) ?? id;
+}
+
+/** Cómo se llama; si hay varios iguales, como el que está a la vista. */
+export function nameIn(list: Symptom[], id: string): string {
+  const key = keyIn(list);
+  const same = [...list, ...DEFAULT_SYMPTOMS].filter((s) => key(s.id) === key(id));
+  return (same.find((s) => !s.hidden) ?? same[0])?.name ?? 'Síntoma quitado';
 }
 
 /** Síntoma que hay que guardar al añadir un nombre: nuevo, recuperado o el que ya estaba a la vista. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayLog } from './cycle';
-import { draftToLog, hasOther, keepDraft, mergeDraft, parseDrafts, pendingDrafts, rebase, sameDraft, stringifyDrafts, toDraft, withDraft, undoDraft } from './drafts';
+import { draftToLog, hasOther, joinNotes, keepDraft, mergeDraft, parseDrafts, pendingDrafts, rebase, sameDraft, stringifyDrafts, toDraft, withDraft, undoDraft } from './drafts';
 
 const log = (date: string, extra: Partial<DayLog> = {}): DayLog => ({ date, flow: 'none', symptoms: [], updatedAt: 0, ...extra });
 
@@ -182,6 +182,13 @@ describe('notas de dos sitios', () => {
     const once = mergeDraft(note('fuera'), note('aquí'), note(''));
     expect(once.notes).toBe('fuera\naquí');
     expect(mergeDraft(note('fuera'), once, note('')).notes).toBe('fuera\naquí');
+  });
+
+  it('unidas en otro orden, o con un trozo en común, no crecen ni repiten', () => {
+    const join = (a: string, b: string) => mergeDraft(note(a), note(b), note('')).notes;
+    expect(join('uno\ndos', 'dos\nuno')).toBe('uno\ndos');
+    expect(join('uno\ndos', 'dos\n\ntres')).toBe('uno\ndos\n\ntres');
+    expect(joinNotes('uno', ' ')).toBe('uno');
   });
 });
 
