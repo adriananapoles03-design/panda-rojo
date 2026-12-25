@@ -144,7 +144,7 @@ describe('una copia hecha en este mismo dispositivo', () => {
     const plan = mergeCopy(mine, copy, NOW, true);
     expect(plan.logs).toEqual([day(c, 100, { mood: 2 })]);
     expect(plan).toMatchObject({ added: 1, updated: 0, fixed: 0, kept: 1 });
-    expect(importText(plan)).toEqual(['Vuelve 1 día que ya no está aquí.', '1 día se queda como está: lo guardaste después de hacer esta copia.']);
+    expect(importText(plan)).toEqual(['Vuelve 1 día que ya no está aquí.', '1 día se queda como está: cambió después de hacer esta copia. Si quieres el de la copia, borra antes ese día.']);
   });
 
   it('la misma copia, si no se sabe que es de aquí, se mezcla como las demás', () => {
@@ -158,7 +158,7 @@ describe('una copia hecha en este mismo dispositivo', () => {
 
   it('si no falta nada, no cambia nada', () => {
     const plan = mergeCopy(has([...mine.logs, day(c, 100, { mood: 2 })]), copy, NOW, true);
-    expect(importText(plan)).toEqual(['No cambia nada: lo que tienes aquí es igual o más reciente.']);
+    expect(importText(plan)).toEqual(['No cambia nada.', '1 día se queda como está: cambió después de hacer esta copia. Si quieres el de la copia, borra antes ese día.']);
   });
 });
 

@@ -190,14 +190,15 @@ export function importText({ added, completed, replaced, lost, kept, doubted, fi
     say(clashing, 'Una pausa de la copia no entra: coincide con la que tienes aquí.', `${clashing} pausas de la copia no entran: coinciden con lo que tienes aquí.`),
     say(doubted, '1 día de la copia parece guardado', `${doubted} días de la copia parecen guardados`) + (doubted ? ' en el futuro: mira si este móvil tiene bien la fecha.' : ''),
   ];
-  if (!changes) return [`No cambia nada: ${nothing}.`, ...rest].filter(Boolean);
+  const stay = own ? say(kept, '1 día se queda como está: cambió después de hacer esta copia. Si quieres el de la copia, borra antes ese día.', `${kept} días se quedan como están: cambiaron después de hacer esta copia. Si quieres alguno de la copia, borra antes ese día.`)
+    : say(kept, '1 día se queda como está: lo tuyo es más reciente.', `${kept} días se quedan como están: lo tuyo es más reciente.`);
+  if (!changes) return [...(own && kept ? ['No cambia nada.', stay] : [`No cambia nada: ${nothing}.`]), ...rest].filter(Boolean);
   return [
     own ? say(added, 'Vuelve 1 día que ya no está aquí.', `Vuelven ${added} días que ya no están aquí.`)
     : say(added, 'Entra 1 día que aquí no está.', `Entran ${added} días que aquí no están.`),
     say(completed, '1 día se completa con lo que le faltaba', `${completed} días se completan con lo que les faltaba`) + (completed ? ', también si lo habías quitado.' : ''),
     replaced ? `En ${plural(replaced, 'día')} la copia es más reciente y sustituye algo tuyo: ${[lost.slice(0, -1).join(', '), ...lost.slice(-1)].filter(Boolean).join(' y ')}. Lo demás se queda.` : '',
-    own ? say(kept, '1 día se queda como está: lo guardaste después de hacer esta copia.', `${kept} días se quedan como están: los guardaste después de hacer esta copia.`)
-    : say(kept, '1 día se queda como está: lo tuyo es más reciente.', `${kept} días se quedan como están: lo tuyo es más reciente.`),
+    stay,
     fixed ? `Lo que dijiste de tu regla se ajusta en ${plural(fixed, 'día')}, para que encaje con la copia.` : '',
     paused === 1 && pausing ? 'Las estimaciones quedarán en pausa, como en la copia.'
     : say(paused, 'Entra 1 pausa', `Entran ${paused} pausas`) + (pausing ? ', y las estimaciones quedarán en pausa.' : paused ? '.' : ''),
