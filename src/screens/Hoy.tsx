@@ -63,6 +63,9 @@ const BREATH = 1000;
 
 const SEVERITY = ['leve', 'moderado', 'intenso'];
 
+/** La energía con palabras, de 1 a 5. */
+const ENERGIES = ['muy baja', 'baja', 'media', 'alta', 'muy alta'];
+
 interface Props {
   date: string;
   today: string;
@@ -825,11 +828,12 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   );
 }
 
-/** Escala de 1 a 5: con números, o con caritas y palabras para el ánimo. */
+/** Escala de 1 a 5, con números o con caritas para el ánimo. Lo elegido se dice con palabras junto al rótulo. */
 function Scale({ label, value, faces, onPick }: { label: string; value?: number; faces?: boolean; onPick: (v: number) => void }) {
+  const words = faces ? FEELINGS : ENERGIES;
   return (
     <div class="field">
-      <span>{label}{faces && value && <span class="unset"> · {FEELINGS[value - 1]}</span>}</span>
+      <span>{label}{value && <span class="unset"> · {words[value - 1]}</span>}</span>
       <div class="scale" role="radiogroup" aria-label={label} onKeyDown={arrowKeys}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
@@ -838,7 +842,7 @@ function Scale({ label, value, faces, onPick }: { label: string; value?: number;
             role="radio"
             aria-checked={value === n}
             tabIndex={n === (value ?? 1) ? 0 : -1}
-            aria-label={`${label}: ${faces ? FEELINGS[n - 1] : `${n} de 5`}`}
+            aria-label={`${label}: ${faces ? '' : `${n} de 5, `}${words[n - 1]}`}
             onClick={() => onPick(n)}
           >
             {faces ? <Carita level={n} /> : n}

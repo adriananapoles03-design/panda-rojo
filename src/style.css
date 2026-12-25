@@ -221,6 +221,8 @@ summary { padding: 12px 0; color: var(--accent); font-size: 0.875rem; line-heigh
 .field > span, .field > label { margin-bottom: -4px; font-size: 1rem; font-weight: 700; line-height: 1.25rem; }
 .field > .field__head { margin: 0; }
 .field--row > label { margin: -2px 0; }
+/* Aire entre grupos: así «Baja» y «Alta» son de Energía y no de Ánimo. */
+.field + .field { margin-top: 18px; }
 /* En Ajustes, un dato que depende de lo de arriba. */
 .field--sub > label { font-size: 0.875rem; font-weight: 400; color: var(--muted); }
 .field__head { display: flex; justify-content: space-between; }
