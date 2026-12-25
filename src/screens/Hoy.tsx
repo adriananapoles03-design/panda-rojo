@@ -13,7 +13,7 @@ import { ReglaPasada } from '../components/ReglaPasada';
 import type { Part } from './Guia';
 import {
   adviceSeen,
-  askNote,
+  askedOn,
   basisText,
   countCycles,
   countNoted,
@@ -21,9 +21,9 @@ import {
   dayDetail,
   dayTitle,
   dueUntil,
-  fixNote,
   isBleeding,
   lateAdvice,
+  lineOn,
   overview,
   pastNote,
   savedText,
@@ -73,8 +73,10 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const [logs, reloadLogs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
-  // Tras guardar: cómo estaba el día, para decir qué cambió, y el número del pandito nuevo si toca enseñarlo.
-  const [done, setDone] = useState<{ was: DayPhase; won?: number }>();
+  // Tras guardar: cómo estaba el día, para decir qué cambió; si ha nacido una duda que no se ve, y el número del pandito nuevo si toca enseñarlo.
+  const [done, setDone] = useState<{ was: DayPhase; ask?: boolean; won?: number }>();
+  // El día con una duda que aún no se ha podido decir, porque la franja estaba ocupada.
+  const unsaid = useRef('');
   // Después, si toca, la franja ofrece hacer una copia.
   const [offering, setOffering] = useState(false);
   const [error, setError] = useState('');
@@ -142,7 +144,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const ask = date === today && !view.cycles.length && view.rest !== 'paused' && !getCare().forgot;
   const [fixing, setFixing] = useState(''); // el día de la hoja abierta: no cambia aunque pase la medianoche
   // Si el titular pregunta, se contesta en cualquiera de esos días, también en los que no sangró.
-  const fix = future ? null : info.doubt && date !== view.asking!.start ? askNote(view) : fixNote(current, view);
+  const fix = future ? null : lineOn(date, current, view);
+  const asked = askedOn(date, view);
   // La estimación caducó: también al mirar un día futuro.
   const late = pred && info.late && today > pred.to;
   const due = dueUntil(pred, today, date);
@@ -161,8 +164,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const cheer = mood === 'comfort' ? mood : 'happy';
   const count = countNoted(view);
   useEffect(() => updateCare((care) => met(care, count)), []);
-  // Si ese ciclo ya no está, porque se corrigió o se borró en otra ventana, la franja vuelve a su estado normal.
-  const lost = !!done?.won && done.won > count;
+  // Si ese ciclo o esa duda ya no están, porque se corrigió o se borró en otra ventana, la franja vuelve a su estado normal.
+  const lost = !!done && ((done.won ?? 0) > count || (!!done.ask && !asked));
   const won = done?.won && !lost ? outfit(done.won) : undefined;
   // Hasta que no se ve, sigue pendiente: si la app se cierra con la pantalla apagada, sale en otro guardado.
   const prize = won && done?.won;
@@ -206,25 +209,44 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   });
   useLayoutEffect(() => () => render(null, document.getElementById('pending')!), []);
 
+  // Al ver la duda bajo el sangrado, la franja la suelta: se contesta en un solo sitio.
+  useEffect(() => {
+    const line = asked && document.querySelector('.fix');
+    if (!line) return;
+    const seen = new IntersectionObserver(
+      (all) => {
+        if (!all.pop()!.isIntersecting) return;
+        unsaid.current = '';
+        if (!done?.ask) return;
+        if (bar.current?.contains(document.activeElement)) focusBar();
+        hush();
+      },
+      { threshold: 0.5, rootMargin: `0px 0px -${covered()}px` },
+    );
+    seen.observe(line);
+    return () => seen.disconnect();
+  }, [asked, done?.ask, date]);
+
   /** Cuando el control tocado desaparece, el foco sigue en la franja. */
   const focusBar = () => bar.current?.focus({ preventScroll: true });
 
   const lastCopy = getCare().last ? `Tu última copia es de ${copyAge(getCare().last, today)}` : 'Aún no tienes ninguna copia';
   const [, repaint] = useState({});
+  /** Lo que tapan la franja y las pestañas, en px. */
+  const covered = () => Math.ceil(innerHeight - bar.current!.getBoundingClientRect().top);
   // Va al final: solo cuenta como visto si se llega hasta él y no lo tapan la franja ni las pestañas.
   const [copyMsg, setCopyMsg] = useState('');
   const reminder = useRef<HTMLDivElement>(null);
   const remind = date === today && (!!copyMsg || remindCopy(getCare(), logs, today));
   useEffect(() => {
     if (!remind || !reminder.current || !bar.current) return;
-    const covered = Math.ceil(innerHeight - bar.current.getBoundingClientRect().top);
     let stop: (() => void) | undefined;
     const seen = new IntersectionObserver(
       ([e]) => {
         stop?.();
         stop = e.isIntersecting ? whenSeen(today, () => updateCare((care) => shown(care, today))) : undefined;
       },
-      { threshold: 0.5, rootMargin: `0px 0px -${covered}px` },
+      { threshold: 0.5, rootMargin: `0px 0px -${covered()}px` },
     );
     seen.observe(reminder.current);
     return () => {
@@ -357,14 +379,21 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     if (drafts.has(date)) return setDone(undefined);
     // Guardar ya ha desaparecido: si tenía el foco, sigue en la barra, salvo que ya esté en otra parte.
     if (held && (document.activeElement === document.body || bar.current?.contains(document.activeElement))) focusBar();
-    // Con el consejo a la vista, el pandito nuevo espera a otro guardado.
+    // Una cosa cada vez: «Deshacer», la duda nueva que no se ve y, si tampoco está el consejo, el pandito nuevo.
+    const now = askedOn(date, after);
+    const line = document.querySelector('.fix')?.getBoundingClientRect();
+    const middle = line ? (line.top + line.bottom) / 2 : -1;
+    const hidden = middle < 0 || middle > innerHeight - covered();
+    const news = !!now && hidden && (now !== asked || unsaid.current === date);
+    const tell = news && !notice;
+    unsaid.current = news && !tell ? date : '';
     const advised = adviceSeen(after, lateAdvice(after, today, date), told);
-    const { known: met, won } = award(count, after, date, known, !!notice || !!advised);
+    const { known: met, won } = award(count, after, date, known, !!notice || tell || !!advised);
     if (!won) updateCare((care) => collected(care, met));
-    setDone({ was: info, won });
+    setDone({ was: info, ask: tell, won });
     navigator.vibrate?.(12);
     // Lo que lleva un botón no se va solo: nada cambia bajo el dedo.
-    if (won) return;
+    if (won || tell) return;
     timer.current = window.setTimeout(() => {
       setDone(undefined);
       setOffering(copyDue);
@@ -707,6 +736,15 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                   <button key="save" class="btn btn--primary" onClick={save}>Guardar</button>
                 </>
               )}
+              {done?.ask && !lost && !dirty && !notice && (
+                <>
+                  <button key="ask" class="btn btn--ghost savebar__ask" onClick={openFix}>Responder</button>
+                  <div class="savebar__won" role="status">
+                    <Pandito mood={mood} size={38} label="" />
+                    <span>Guardado<strong>{asked}</strong></span>
+                  </div>
+                </>
+              )}
               {won && !dirty && !notice && (
                 <>
                   <button key="won" class="btn btn--ghost" aria-label="Ver tu pandito nuevo" onClick={onCollection}>Ver</button>
@@ -729,7 +767,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                 </>
               )}
             </div>
-            {!dirty && !notice && !offer && !won && (
+            {!dirty && !notice && !offer && !won && !(done?.ask && !lost) && (
               done && !lost ? (
                 <div class="savebar__done" role="status">
                   <Pandito mood={cheer} size={38} label="" />

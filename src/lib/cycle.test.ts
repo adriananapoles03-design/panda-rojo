@@ -5,6 +5,7 @@ import {
   alikeText,
   apartText,
   applyFix,
+  askedOn,
   askNote,
   carryFix,
   basisText,
@@ -23,6 +24,7 @@ import {
   MAX_CYCLE_DAY,
   isOutside,
   lateAdvice,
+  lineOn,
   likelyMissed,
   longBefore,
   lookAlike,
@@ -1214,6 +1216,31 @@ describe('un sangrado que llega muy pronto y aún no se sabe si es regla', () =>
       expect(facts(view, dates)).toEqual(facts(overview(rest, pauses, today), dates));
     }
     expect(asked).toBeGreaterThan(50);
+  });
+});
+
+describe('una duda, un solo sitio para contestar', () => {
+  const logs = ['2026-01-05', '2026-02-02', '2026-03-02'].flatMap((s) => bleed(s, 4));
+  const START = '2026-03-16';
+  const seen = (all: DayLog[], date: string, today = date) => {
+    const view = overview(all, [], today);
+    return { asked: askedOn(date, view), line: lineOn(date, all.find((l) => l.date === date), view) };
+  };
+
+  it('si lo pregunta el titular, la línea bajo el sangrado solo responde, también al día siguiente', () => {
+    const early = [...logs, ...bleed(START, 1)];
+    expect(seen(early, START)).toEqual({ asked: '¿Es una regla?', line: { text: 'Han pasado 14 días desde tu regla anterior.', action: 'Responder' } });
+    expect(seen(early, '2026-03-17')).toEqual({ asked: '¿Es una regla?', line: { text: 'El sangrado del 16 mar llegó 14 días después de tu regla anterior.', action: 'Responder' } });
+  });
+
+  it('si el titular no pregunta, lo hace la línea', () => {
+    expect(seen([...logs, ...bleed(START, 4)], START, '2026-03-20')).toMatchObject({ asked: '¿Es una regla?', line: { action: '¿Es una regla?' } });
+    expect(seen([...logs, ...bleed('2026-05-04', 1)], '2026-05-04')).toMatchObject({ asked: '¿Faltó alguna?', line: { action: '¿Faltó alguna?' } });
+  });
+
+  it('sin duda, o ya contestada, no se pregunta nada', () => {
+    expect(seen(logs, '2026-03-02')).toEqual({ asked: undefined, line: null });
+    expect(seen([...logs, { ...bleed(START, 1)[0], period: false }], START)).toMatchObject({ asked: undefined, line: { action: 'Cambiar' } });
   });
 });
 

@@ -947,6 +947,18 @@ export function doubtOn(date: string, view: Overview): Doubt | null {
 export const askNote = ({ asking }: Overview) =>
   asking ? { text: `El sangrado del ${shortDate(asking.start)} llegó ${asking.after} días después de tu regla anterior.`, action: '¿Es una regla?' } : null;
 
+/** Lo que se pregunta ese día, si hay alguna duda. */
+export function askedOn(date: string, view: Overview): string | undefined {
+  const kind = view.day(date).doubt ? 'short' : doubtOn(date, view)?.kind;
+  return kind && (kind === 'long' ? '¿Faltó alguna?' : '¿Es una regla?');
+}
+
+/** La línea bajo el sangrado. Si el titular ya pregunta, y lo hace en todos esos días, aquí solo se responde. */
+export function lineOn(date: string, log: DayLog | undefined, view: Overview): ReturnType<typeof fixNote> {
+  if (!view.day(date).doubt) return fixNote(log, view);
+  return { ...(date === view.asking!.start ? fixNote(log, view) : askNote(view))!, action: 'Responder' };
+}
+
 /** Lo que se dice en el propio día: una duda, o lo que se corrigió. Con el texto del botón que lo abre. */
 export function fixNote(log: DayLog | undefined, view: Overview): { text: string; action: string } | null {
   if (!log || !isBleeding(log)) return null;

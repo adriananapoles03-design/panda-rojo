@@ -288,6 +288,7 @@ textarea { resize: vertical; }
 .savebar__face { display: grid; justify-self: center; }
 .savebar__face .pandito, .savebar__face .pandito * { animation: none; }
 .savebar__copy { font-size: 0.8125em; }
+.savebar__ask { font-size: 0.9375em; } /* cabe a 320 px */
 .savebar__note { font-size: 0.8125em; line-height: 1.35; color: var(--muted); }
 .savebar__copy + .savebar__note { grid-column: 2 / -1; }
 .savebar__idle { margin: 0; text-align: center; font-size: 0.875em; color: var(--muted); }
