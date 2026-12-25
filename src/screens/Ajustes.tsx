@@ -4,7 +4,7 @@ import { drafts, importDrafts } from '../borradores';
 import { getCare, isProtected, makeCopy, updateCare, type Said } from '../device';
 import { avisar, focusOn, retirarAviso } from '../components/Aviso';
 import { Hoja, Opciones } from '../components/Hoja';
-import { refresh, useAsync, useConfirm } from '../hooks';
+import { prime, refresh, useAsync, useConfirm } from '../hooks';
 import { parseBackup, type Backup } from '../lib/backup';
 import { collected, copyAge, imported, isOwn, leftOut, undoCare, without } from '../lib/care';
 import { countCycles, type DayLog } from '../lib/cycle';
@@ -13,6 +13,7 @@ import { pendingDrafts } from '../lib/drafts';
 import { importedText, importText, mergeCopy, undoneText } from '../lib/merge';
 import { activePause, changePause, endPause, FIRST_DAY, REASONS, restorePause, startPause, type Pause, type Reason } from '../lib/pause';
 import { isDefaultList, symptomsFor, type Symptom } from '../lib/symptoms';
+import { inTurn } from '../lib/turns';
 
 /** `aim`: las veces que se ha pedido, desde Hoy o la guía, pausar las estimaciones o volver a ellas. */
 export function Ajustes({ aim, onGuide, onDay }: { aim: number; onGuide: () => void; onDay: (date: string) => void }) {
@@ -121,14 +122,19 @@ export function Ajustes({ aim, onGuide, onDay }: { aim: number; onGuide: () => v
   const importData = async () => {
     if (!backup) return;
     let done: Imported;
+    let undoDrafts: ReturnType<typeof importDrafts>;
     try {
-      done = await importBackup(backup, db, isOwn(getCare(), backup));
+      [done, undoDrafts] = await inTurn(async () => {
+        const all = await importBackup(backup, db, isOwn(getCare(), backup));
+        const undoDrafts = importDrafts(all.before.logs, all.after.logs);
+        prime('logs', all.after.logs);
+        return [all, undoDrafts] as const;
+      });
     } catch {
       return setMsg({ text: 'No se pudo importar. Tus datos siguen como estaban: prueba otra vez.' });
     }
     const { merge, before, after } = done;
     const all = ['symptoms', 'logs', 'pauses'];
-    const undoDrafts = importDrafts(before.logs, after.logs);
     const known = getCare();
     updateCare((care) => collected(imported(care, backup, !before.logs.length, todayISO()), countCycles(after.logs, todayISO())));
     const mine = getCare();
@@ -140,9 +146,14 @@ export function Ajustes({ aim, onGuide, onDay }: { aim: number; onGuide: () => v
       tag: 'importar',
       stays: 'ajustes',
       undo: async () => {
-        const old = await db.logs.toArray();
-        const { days, pause } = await undoImport(done, [...drafts.values()].flatMap((d) => d.symptoms.map((s) => s.id)));
-        undoDrafts(old, await db.logs.toArray());
+        const { days, pause } = await inTurn(async () => {
+          const old = await db.logs.toArray();
+          const undone = await undoImport(done, [...drafts.values()].flatMap((d) => d.symptoms.map((s) => s.id)));
+          const now = await db.logs.toArray();
+          undoDrafts(old, now);
+          prime('logs', now);
+          return undone;
+        });
         updateCare((care) => undoCare(care, known, mine));
         await Promise.all(all.map((key) => refresh(key, true))).catch(() => undefined);
         return undoneText(days, todayISO(), pause);

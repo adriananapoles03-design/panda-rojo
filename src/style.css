@@ -307,6 +307,8 @@ textarea { resize: vertical; }
 .savebar__note { font-size: 0.8125em; line-height: 1.35; color: var(--muted); }
 .savebar__copy + .savebar__note { grid-column: 2 / -1; }
 .savebar__idle { margin: 0; text-align: center; font-size: 0.875em; color: var(--muted); }
+/* Casi siempre se guarda antes de que dé tiempo a leerlo: solo sale si tarda. */
+.savebar__idle.is-going { animation: appear 0.2s 0.4s ease-out backwards; }
 .savebar__done { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-weight: 600; }
 .savebar__done .pandito { animation: hop 0.5s var(--spring); }
 /* Pandito nuevo: «Ver» va donde nunca están Descartar ni Guardar. */
@@ -324,6 +326,8 @@ textarea { resize: vertical; }
 .aviso.is-staying { position: sticky; margin: 0 14px; }
 .aviso.is-empty { opacity: 0; pointer-events: none; }
 .aviso__text { flex: 1 1 8rem; min-width: 0; padding: 3px 0; line-height: 1.35; overflow-wrap: anywhere; hyphens: auto; }
+/* Sin botones, el margen lo pone el texto. */
+.aviso:not(.aviso--inline) .aviso__text:last-child { padding-right: 12px; }
 .aviso:not(.aviso--inline) .btn { min-width: 44px; padding: 0 12px; }
 .aviso--inline { display: contents; font-size: inherit; }
 .aviso--inline .aviso__text { grid-column: 1 / -1; font-size: 0.875em; }
@@ -336,6 +340,7 @@ textarea { resize: vertical; }
 .remind__row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .copyage { margin: 10px 0 0; }
 
+@keyframes appear { from { opacity: 0; } }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 @keyframes hop { from { transform: translateY(14px) scale(0.6); opacity: 0; } }
 .status { font-size: 0.875rem; color: var(--muted); }

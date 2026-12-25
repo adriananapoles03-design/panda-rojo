@@ -1,11 +1,12 @@
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { db, deleteLog, loadPauses, restoreLog, saveDraft } from '../db';
-import { bases, drafts, latestDraft, saving, setDraftFor } from '../borradores';
+import { db, loadPauses } from '../db';
+import { drafts, latestDraft, setDraftFor } from '../borradores';
+import { discard as discardDay, inQueue, removeDay, restoreDay, saveDay, write } from '../dia';
 import { getCare, makeCopy, protect, updateCare, type Said } from '../device';
-import { arrowKeys, prime, refresh, useAsync, useConfirm, useSlide } from '../hooks';
+import { arrowKeys, useAsync, useConfirm, useSlide, useSlow } from '../hooks';
 import { whenSeen } from '../visto';
-import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
+import { avisar, Aviso, retirarAviso, retirarTexto, useAviso, zanjar } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
 import { Espera } from '../components/Espera';
 import { Fechas } from '../components/Fechas';
@@ -39,7 +40,7 @@ import {
 import { collected, copyAge, met, offerCopy, postponed, remindCopy, shown, waiting } from '../lib/care';
 import { award, awaited, newPandas, outfit } from '../lib/collection';
 import { addDays, formatDate, shortDate, shortRange, todayISO } from '../lib/dates';
-import { draftToLog, keepDraft, mergeDraft, pendingDrafts, rebase, sameDraft, toDraft, type Draft } from '../lib/drafts';
+import { draftToLog, pendingDrafts, sameDraft, toDraft, type Draft } from '../lib/drafts';
 import { parseSleep, showSleep, stepSleep, toggle, usualSleep } from '../lib/fields';
 import { hasMedication, joinTyped, recentMedications, splitTyped, toggleMedication, type Typed } from '../lib/medication';
 import { panditoMood } from '../lib/mood';
@@ -80,7 +81,7 @@ interface Props {
 }
 
 export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollection, onCycles }: Props) {
-  const [logs, reloadLogs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
+  const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   const [pauses] = useAsync('pauses', loadPauses, [] as Pause[]);
   const [symptoms] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
   // Tras guardar: cómo estaba el día, para decir qué cambió; si ha nacido una duda que no se ve, y el número del
@@ -90,7 +91,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const unsaid = useRef('');
   // Después, si toca, la franja ofrece hacer una copia.
   const [offering, setOffering] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(''); // o cualquier cosa que haya que explicar en la franja
+  const slow = useSlow();
   const notice = useAviso();
   const noticed = useRef(notice);
   noticed.current = notice;
@@ -146,7 +148,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     setDone(undefined);
     setOffering(false);
   };
-  useEffect(() => hush, [date]);
+  useEffect(() => () => { hush(); setError(''); }, [date]);
 
   const view = overview(logs, pauses, today);
   const { pred } = view;
@@ -202,7 +204,9 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const meds = typedMeds && joinTyped(typedMeds) === draft.medication ? typedMeds : splitTyped(draft.medication, usual);
   const [taps] = useState(() => !knowsTaps(logs));
   const picked = draft.flow === 'some' ? undefined : draft.flow;
-  const dirty = !sameDraft(draft, toDraft(current));
+  // Lo que ya mandó guardar no está pendiente de ella: Guardar responde al toque, no a la base.
+  const going = inQueue(date);
+  const dirty = !sameDraft(draft, going ?? toDraft(current));
 
   const pending = pendingDrafts(drafts, logs, today).filter((d) => d !== date);
   const last = pending[pending.length - 1];
@@ -322,9 +326,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const buttonOf = (e: Event) => (e.target as Element).closest('button');
 
   const setField = <K extends keyof Draft>(key: K, value: Draft[K]) => {
-    const next = { ...(latestDraft(date) ?? draft), [key]: value };
-    setDraftFor(date, !saving.includes(date) && sameDraft(next, toDraft(current)) ? undefined : next, bases.get(date) ?? toDraft(current));
-    setDraft(next);
+    setDraft(write(date, draft, key, value));
     retirarTexto();
     hush();
     setError('');
@@ -342,119 +344,100 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     setField('symptoms', next);
   };
 
-  /** Recupera un borrador sin perder lo anotado desde entonces, que partía de `from`. */
-  const recover = (saved: Draft, from: Draft, log?: DayLog) => {
-    const merged = mergeDraft(saved, latestDraft(date) ?? from, from);
-    setDraftFor(date, sameDraft(merged, toDraft(log)) ? undefined : merged, toDraft(log));
-    return refresh('logs');
-  };
-
   const discard = () => {
-    setDraftFor(date);
-    setDraft(toDraft(current));
+    const [was, back] = discardDay(date, draft);
+    setDraft(was);
     setTyped(undefined);
     hush();
     setError('');
     // Lo borrado importa más que lo anotado después: su aviso sigue, con el tiempo a cero.
     if (notice?.undo && notice.tag === `borrado ${date}`) return avisar({ ...notice });
-    avisar({ text: `Cambios del ${shortDate(date)} descartados.`, tag: `cambios ${date}`, undo: () => recover(draft, toDraft(current), current) });
+    avisar({ text: `Cambios del ${shortDate(date)} descartados.`, tag: `cambios ${date}`, undo: async () => back() });
   };
 
-  /** Borra el día. Deshacer devuelve el registro exacto, los cambios sin guardar que tuviera y lo anotado después. */
-  const remove = async (text: string, unsaved?: Draft, from?: Draft) => {
-    if (removing.current) return;
-    removing.current = true;
-    let before: DayLog | undefined;
-    try {
-      before = await deleteLog(date, db, from);
-    } catch {
-      return setError('No se pudo borrar. Todo sigue como estaba.');
-    } finally {
-      removing.current = false;
-    }
-    // Otra copia abierta de la app ya lo había borrado, o le había añadido algo: basta con ponerse al día.
-    if (!before) return refresh('logs');
-    const log = before;
-    setDraftFor(date);
+  /** Pudo irse a otra pestaña o a otro día sin esperar. */
+  const isHere = () => !!bar.current && seen.current.date === date;
+
+  /** Lo que no salió bien se dice donde esté. Si ya pidió otra cosa de este día, esa lo dirá. */
+  const failed = (here: string, away: string) => {
+    if (inQueue(date)) return;
+    if (isHere()) setError(here);
+    else avisar({ text: away });
+  };
+
+  /** Dice que un día se ha borrado. Deshacer devuelve el registro exacto, los cambios sin guardar que tuviera y lo anotado después. */
+  const removed = (log: DayLog, all: DayLog[], text: string, unsaved?: Draft) => {
     hush();
     setTyped(undefined);
-    measure();
-    await refresh('logs');
     // Quitar un día puede partir un ciclo en dos: eso no gana otro pandito.
-    const now = countCycles(await db.logs.toArray().catch(() => {
-      // Borrado sí está: lo último leído ya no vale para este día.
-      const left = logs.filter((l) => l.date !== date);
-      prime('logs', left);
-      return left;
-    }), today);
+    const now = countCycles(all, today);
     if (now > count) updateCare((care) => collected(care, now));
     avisar({
       text,
       tag: `borrado ${date}`,
       undo: async () => {
-        if (await restoreLog(log)) return recover(unsaved ?? toDraft(log), toDraft(undefined), log);
-        await refresh('logs');
-        return `El ${shortDate(date)} ya tiene algo nuevo guardado y lo he dejado como está.`;
+        if (!(await restoreDay(log, unsaved))) return `El ${shortDate(date)} ya tiene algo nuevo guardado y lo he dejado como está.`;
       },
     });
   };
 
+  const remove = async () => {
+    if (removing.current) return;
+    removing.current = true;
+    const unsaved = dirty ? draft : undefined;
+    try {
+      const turn = removeDay(date, draft, measure);
+      setDraft(toDraft(undefined));
+      const [log, all] = await turn;
+      // Si no, ya lo había borrado otra copia abierta de la app: basta con ponerse al día.
+      if (log) removed(log, all, `Borrado el ${shortDate(date)}.`, unsaved);
+    } catch {
+      failed('No se pudo borrar. Todo sigue como estaba.', `No se pudo borrar el ${shortDate(date)}. Todo sigue como estaba.`);
+    } finally {
+      removing.current = false;
+    }
+  };
+
   const save = async () => {
-    // Juntos: otra ventana pudo cambiar los dos sin que aquí se haya pintado aún.
+    // Otra ventana pudo cambiarlo sin que aquí se haya pintado aún.
     const sent = latestDraft(date) ?? draft;
-    const from = bases.get(date) ?? toDraft(current);
-    const next = draftToLog(date, sent);
+    const going = inQueue(date);
+    if (going && sameDraft(going, sent)) return; // un doble toque
+    const empty = !draftToLog(date, sent);
     hush();
-    if (!next) {
-      if (current) return remove(`El ${shortDate(date)} quedó vacío y lo he quitado.`, undefined, from);
+    setError('');
+    if (empty && !current && !going) {
       setDraftFor(date);
       setDraft(toDraft(undefined));
       focusBar();
       return avisar({ text: 'Aún no hay nada que guardar.' });
     }
-    // Si algo cambia mientras se guarda, ese cambio sigue pendiente.
-    const settle = (log?: DayLog) => {
-      const left = keepDraft(latestDraft(date), sent, log);
-      setDraftFor(date, left && rebase(left, { ...next, updatedAt: 0 }, log), toDraft(log));
-    };
-    const held = !!bar.current?.contains(document.activeElement);
     const known = getCare().pandas ?? count;
-    let after = view;
-    let copyDue = false;
-    saving.push(date);
+    // Guardar desaparece ya: si tenía el foco, sigue en la barra.
+    if (bar.current?.contains(document.activeElement)) focusBar();
+    const turn = saveDay(date, sent, measure);
+    setDraft(sent);
+    repaint({});
+    let result: Awaited<typeof turn>;
     try {
-      const log = await saveDraft(date, sent, from);
-      settle(log);
-      measure();
-      await reloadLogs();
-      const all = await db.logs.toArray().catch(() => undefined);
-      if (all) {
-        after = overview(all, pauses, today);
-        copyDue = offerCopy(getCare(), all, today);
-      } else if (log) {
-        // Guardado está: que no se vea lo de antes.
-        prime('logs', [...logs.filter((l) => l.date !== date), { ...current, ...log }].sort((a, b) => (a.date < b.date ? -1 : 1)));
-      }
-      settle(log);
+      result = await turn;
     } catch {
-      return setError('No se pudo guardar. Tus cambios siguen aquí: prueba otra vez.');
-    } finally {
-      saving.splice(saving.indexOf(date), 1);
+      return failed('No se pudo guardar. Tus cambios siguen aquí: prueba otra vez.', `No se pudo guardar el ${shortDate(date)}. Tus cambios siguen en ese día.`);
     }
-    // Guardado lo nuevo, deshacer lo de antes ya no viene a cuento.
-    retirarAviso(`borrado ${date}`);
-    retirarAviso(`cambios ${date}`);
-    // El de la copia ya se leyó: no puede tapar «Guardado».
-    const read = !!notice?.tag?.startsWith('copia ');
-    if (read) retirarAviso(notice!.tag!);
-    const busy = !!notice && !read;
-    setError('');
+    // Si ya ha pedido otra cosa de este día, lo que haya que decir se dice al terminar esa.
+    if (inQueue(date)) return;
+    const [{ log, gone }, all] = result;
+    // Guardado lo nuevo, deshacer lo de antes ya no viene a cuento; y el de la copia ya se leyó: no puede tapar «Guardado».
+    const spent = !!notice && [`borrado ${date}`, `cambios ${date}`].includes(notice.tag ?? '') || !!notice?.tag?.startsWith('copia ');
+    const busy = !!noticed.current && !(spent && noticed.current === notice);
+    if (spent) zanjar(notice!);
     protect();
-    if (drafts.has(date)) return setDone(undefined);
-    // Guardar ya ha desaparecido: si tenía el foco, sigue en la barra, salvo que ya esté en otra parte.
-    if (held && (document.activeElement === document.body || bar.current?.contains(document.activeElement))) focusBar();
-    // Pudo irse a otra pestaña o a otro día sin esperar: entonces aquí no hay nada que decir.
-    const here = !!bar.current && seen.current.date === date;
+    if (gone) return removed(gone, all, `El ${shortDate(date)} quedó vacío y lo he quitado.`);
+    const here = isHere();
+    if (empty && log && here) setError('Este día tenía algo que aún no habías visto, y por eso sigue aquí.');
+    if (!log || empty || drafts.has(date)) return setDone(undefined);
+    const after = overview(all, pauses, today);
+    const copyDue = offerCopy(getCare(), all, today);
     const line = page.current?.querySelector('.fix')?.getBoundingClientRect();
     const middle = line ? (line.top + line.bottom) / 2 : -1;
     const hidden = here && (middle < 0 || middle > innerHeight - covered());
@@ -789,7 +772,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             {current && (
               <button
                 class={`btn btn--ghost delete delete--day ${asking === date ? 'is-asking' : ''}`}
-                onClick={() => confirm(date) && remove(`Borrado el ${shortDate(date)}.`, dirty ? draft : undefined)}
+                onClick={() => confirm(date) && remove()}
               >
                 {asking === date ? '¿Borrar todo lo de este día?' : 'Borrar este día'}
               </button>
@@ -803,7 +786,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             onPointerDownCapture={(e) => (pressed.current = buttonOf(e))}
             onClickCapture={(e) => e.detail > 0 && buttonOf(e) !== pressed.current && e.stopPropagation()}
           >
-            {error && <p class="savebar__error" role="alert">{error}</p>}
+            {error ? <p class="savebar__error" role="alert">{error}</p> : slow && <p class="savebar__error" role="status">Está tardando en guardarse. Tus cambios siguen aquí: si no avanza, cierra la app y vuelve a abrirla.</p>}
             <div class="savebar__row">
               {/* La tarjeta ya no se ve al llegar a Ánimo: aquí se ve reaccionar al pandito. Mientras se vea, este se esconde. */}
               <Aviso day={date} busy={dirty}><Pandito mood={mood} size={36} label="" live /></Aviso>
@@ -850,7 +833,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                 {savedText(done!.was, info)}
               </div>
             )}
-            {shows === 'idle' && <p class="savebar__idle">{current ? 'Todo guardado.' : 'Anota solo lo que quieras.'}</p>}
+            {shows === 'idle' && <p class={`savebar__idle ${going ? 'is-going' : ''}`}>{going ? 'Un momento…' : current ? 'Todo guardado.' : 'Anota solo lo que quieras.'}</p>}
           </div>
         </>
       )}

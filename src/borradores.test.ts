@@ -74,7 +74,7 @@ describe('borradores entre ventanas', () => {
 
   it('el que nació sin haber leído el día se une a lo guardado al abrir, sin perder nada', async () => {
     const blind = await open();
-    blind.setDraftFor(DAY, draft({ mood: 2, notes: 'Cansada' }), toDraft(undefined));
+    blind.setDraftFor(DAY, draft({ mood: 2, notes: 'Cansada' }), [toDraft(undefined)]);
     const mine = await open();
     mine.rebaseDrafts([full], [full]);
     expect(mine.drafts.get(DAY)).toEqual({ ...toDraft(full), mood: 2, notes: 'Nota importante\nCansada' });
@@ -86,7 +86,7 @@ describe('borradores entre ventanas', () => {
 
   it('lo que quitó a propósito sigue quitado al abrir de nuevo', async () => {
     const own = draft({ flow: 'light' });
-    (await open()).setDraftFor(DAY, own, toDraft(full));
+    (await open()).setDraftFor(DAY, own, [toDraft(full)]);
     const mine = await open();
     mine.rebaseDrafts([full], [full]);
     expect(mine.drafts.get(DAY)).toEqual(own);
@@ -98,11 +98,11 @@ describe('borradores entre ventanas', () => {
     mine.rebaseDrafts([full], [full]);
     expect(mine.drafts.get(DAY)).toEqual(draft({ flow: 'light' }));
     // Desde ahora sí se sabe.
-    expect(mine.bases.get(DAY)).toEqual(toDraft(full));
+    expect(mine.bases.get(DAY)).toEqual([toDraft(full)]);
   });
 
   it('si el día cambió con la app cerrada, conserva solo lo que ella cambió', async () => {
-    (await open()).setDraftFor(DAY, draft({ pain: 2, energy: 4 }), draft({ pain: 2 }));
+    (await open()).setDraftFor(DAY, draft({ pain: 2, energy: 4 }), [draft({ pain: 2 })]);
     const mine = await open();
     const now = log({ pain: 6, notes: 'de otra ventana' });
     mine.rebaseDrafts([now], [now]);

@@ -15,7 +15,7 @@ async function preload() {
   prime('pauses', pauses);
   prime('protected', safe);
   // Un borrador escrito sin poder leer su día, o antes de que cambiara, se une a lo guardado.
-  rebaseDrafts(logs, logs);
+  rebaseDrafts(logs, logs, true);
 }
 
 // Sin leer el diario no se pinta nada: vacía, parecería que se ha perdido. El fallo llega a index.html, que enseña su

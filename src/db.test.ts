@@ -22,24 +22,36 @@ describe('base local', () => {
     const database = createDb('test-draft');
     const from = toDraft(await saveLog({ date: '2026-05-01', flow: 'light', pain: 2, symptoms: [] }, database));
     // Sin cambios por debajo, entra tal cual, también lo que quitó.
-    expect(await saveDraft('2026-05-01', { ...from, pain: undefined, mood: 3 }, from, database)).toMatchObject({ flow: 'light', pain: undefined, mood: 3 });
+    expect((await saveDraft('2026-05-01', { ...from, pain: undefined, mood: 3 }, [from], database)).log).toMatchObject({ flow: 'light', pain: undefined, mood: 3 });
     // Esta seguía viendo lo de antes.
-    await saveDraft('2026-05-01', { ...from, energy: 4 }, from, database);
+    await saveDraft('2026-05-01', { ...from, energy: 4 }, [from], database);
     const back = await database.logs.get('2026-05-01');
     expect(back).toMatchObject({ flow: 'light', mood: 3, energy: 4 });
     expect(back!.pain).toBeUndefined();
     await database.delete();
   });
 
-  it('un día vaciado no se borra si guarda algo que ella no ha visto', async () => {
+  it('un día vaciado se borra; si guarda algo que ella no ha visto, solo se quita lo que veía', async () => {
     const database = createDb('test-draft-empty');
     const from = toDraft(await saveLog({ date: '2026-05-01', pain: 2, symptoms: [] }, database));
     await saveLog({ date: '2026-05-01', pain: 2, symptoms: [], notes: 'nueva' }, database);
-    expect(await deleteLog('2026-05-01', database, from)).toBeUndefined();
+    expect((await saveDraft('2026-05-01', toDraft(undefined), [from], database)).log).toMatchObject({ pain: undefined, notes: 'nueva' });
     const now = await database.logs.get('2026-05-01');
-    expect(now?.notes).toBe('nueva');
-    expect(await deleteLog('2026-05-01', database, toDraft(now))).toEqual(now);
+    expect(await saveDraft('2026-05-01', toDraft(undefined), [toDraft(now)], database)).toEqual({ gone: now });
     expect(await database.logs.count()).toBe(0);
+    expect(await database.outbox.count()).toBe(0);
+    await database.delete();
+  });
+
+  it('si al unir no queda nada, el día se borra y se puede recuperar', async () => {
+    const database = createDb('test-draft-nothing');
+    const from = toDraft(await saveLog({ date: '2026-05-01', pain: 2, mood: 3, symptoms: [] }, database));
+    const other = await saveLog({ date: '2026-05-01', mood: 3, symptoms: [] }, database); // otra ventana quitó el dolor
+    // Ella quita el ánimo, y no ha tocado el dolor que aún ve.
+    const { gone } = await saveDraft('2026-05-01', { ...from, mood: undefined }, [from], database);
+    expect(gone).toMatchObject({ mood: 3, updatedAt: other.updatedAt });
+    expect(await database.logs.count()).toBe(0);
+    expect(await restoreLog(gone!, database)).toBe(true);
     await database.delete();
   });
 

@@ -1,14 +1,26 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { insist } from './lib/insist';
+import { isSlow, onSlow } from './lib/turns';
 
 const cache = new Map<string, unknown>();
 const loaders = new Map<string, () => Promise<unknown>>();
 const views = new Map<string, Set<(value: unknown) => void>>();
+const changes = new Map<string, number>(); // cuántas veces han cambiado
 
 /** Pone unos datos en pantalla. Antes de pintar, los deja listos para que nada aparezca vacío y luego salte. */
 export function prime(key: string, value: unknown) {
   cache.set(key, value);
+  changes.set(key, (changes.get(key) ?? 0) + 1);
   views.get(key)?.forEach((show) => show(value));
+}
+
+/** Lo último que se sabe de unos datos. */
+export const latest = <T>(key: string) => cache.get(key) as T | undefined;
+
+/** Pone en pantalla lo que se acaba de guardar, sin volver a leerlo, y avisa a las demás ventanas. */
+export function publish(key: string, value: unknown) {
+  others?.postMessage(key);
+  prime(key, value);
 }
 
 /** Las demás ventanas abiertas de la app: cuando una cambia unos datos, las otras los vuelven a leer. */
@@ -20,11 +32,11 @@ others?.addEventListener('message', ({ data }) => {
   else void reload(data, placed.delete(data));
 });
 
-const remote = new Map<string, (old: unknown, now: unknown) => void>();
+const remote = new Map<string, (old: unknown, now: unknown) => unknown>();
 
 /** Qué hacer, antes de pintarlos, al volver a leer unos datos: otra ventana pudo cambiarlos. */
-export function onRemote<T>(key: string, change: (old: T, now: T) => void) {
-  remote.set(key, change as (old: unknown, now: unknown) => void);
+export function onRemote<T>(key: string, change: (old: T, now: T) => unknown) {
+  remote.set(key, change as (old: unknown, now: unknown) => unknown);
 }
 
 /** Vuelve a cargar unos datos tras cambiarlos y actualiza la pantalla que los muestra, sea la que sea. `done`: los borradores ya están colocados. */
@@ -40,12 +52,17 @@ export async function reload(key: string, done = false): Promise<void> {
   const load = loaders.get(key);
   if (!load) return;
   let value: unknown;
+  let since: number | undefined;
   try {
-    value = await insist(load);
+    // Lo que se empezó a leer antes del último cambio puede ser anterior a él: se lee otra vez.
+    do {
+      since = changes.get(key);
+      value = await insist(load);
+      if (!done && cache.has(key)) await remote.get(key)?.(cache.get(key), value);
+    } while (since !== changes.get(key));
   } catch {
     return document.addEventListener('visibilitychange', () => void reload(key), { once: true });
   }
-  if (!done && cache.has(key)) remote.get(key)?.(cache.get(key), value);
   prime(key, value);
 }
 
@@ -63,6 +80,16 @@ export function useAsync<T>(key: string, load: () => Promise<T>, initial: T): [T
   }, []);
   return [value, () => refresh(key)];
 }
+
+/** true si algo está tardando demasiado en guardarse. */
+export function useSlow(): boolean {
+  const [slow, setSlow] = useState(isSlow);
+  useEffect(() => onSlow(() => setSlow(isSlow())), []);
+  return slow;
+}
+
+/** Lo que se dice entonces fuera de Hoy, donde lo que falta por guardar no tiene borrador. */
+export const SLOW_TEXT = 'Está tardando en guardarse. Si no avanza, cierra la app y vuelve a abrirla.';
 
 /** Acciones que piden un segundo toque. La pregunta se retira al tocar fuera o a los 8 s. */
 export function useConfirm(): [string, (id: string) => boolean] {

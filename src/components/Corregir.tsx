@@ -1,11 +1,12 @@
 // Corregir una regla o un ciclo. Se abre igual desde el día y desde el historial, y se aplica al tocar.
 import { useState } from 'preact/hooks';
-import { correct, db } from '../db';
+import { andLogs, correct } from '../db';
 import { updateCare } from '../device';
-import { refresh } from '../hooks';
+import { publish, refresh, SLOW_TEXT, useSlow } from '../hooks';
 import { recounted } from '../lib/care';
 import { countCycles, countNoted, cycleOf, doubtOn, isBleeding, longBefore, MIN_CYCLE_DAYS, plural, type DayLog, type Fix, type Overview } from '../lib/cycle';
 import { diffDays, shortDate, todayISO } from '../lib/dates';
+import { inTurn } from '../lib/turns';
 import { Hoja, Opciones } from './Hoja';
 
 interface Props {
@@ -18,6 +19,7 @@ interface Props {
 
 export function Corregir({ date, logs, view, back, onClose }: Props) {
   const [error, setError] = useState('');
+  const slow = useSlow();
   const log = logs.find((l) => l.date === date);
   const cycle = view.cycles.find((c) => c.start === date);
   const inside = !cycle && cycleOf(date, view);
@@ -40,14 +42,14 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
 
   const fix = async (...changes: [string, Fix][]) => {
     try {
-      await correct(changes);
-      const now = countCycles(await db.logs.toArray().catch(() => logs), todayISO());
-      updateCare((care) => recounted(care, countNoted(view), now));
+      const [, all] = await inTurn(() => andLogs(() => correct(changes)));
+      updateCare((care) => recounted(care, countNoted(view), countCycles(all, todayISO())));
+      publish('logs', all);
       setError('');
     } catch {
       setError('No se pudo corregir. Todo sigue como estaba: prueba otra vez.');
+      void refresh('logs');
     }
-    await refresh('logs').catch(() => undefined);
   };
 
   return (
@@ -92,7 +94,7 @@ export function Corregir({ date, logs, view, back, onClose }: Props) {
           options={[{ value: true, label: 'Sí, cuéntalo' }, { value: false, label: 'No contar este ciclo' }]}
         />
       )}
-      {error && <p class="status" role="alert">{error}</p>}
+      {error ? <p class="status" role="alert">{error}</p> : slow && <p class="status" role="status">{SLOW_TEXT}</p>}
       <form method="dialog" class="tabs-inline">
         <button
           type="button"

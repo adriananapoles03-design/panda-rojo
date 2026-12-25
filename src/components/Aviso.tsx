@@ -2,6 +2,7 @@
 // En Hoy va dentro de la franja de Guardar; en las demás pantallas flota al pie y se puede cerrar.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import { SLOW_TEXT, useSlow } from '../hooks';
 
 interface Notice {
   text: string;
@@ -27,6 +28,7 @@ let since = 0; // desde cuándo corre el tiempo
 let paused = false; // en Hoy, con cambios sin guardar, o en la pestaña de `stays`
 let timer: number | undefined;
 let fresh = false; // aún no ha recibido el foco
+let undoing: Notice | undefined; // el que ya se está deshaciendo: un segundo toque no lo repite
 const views = new Set<() => void>();
 
 // Un toque da un clic con `detail` 1 o más; el teclado y muchos lectores de pantalla, 0.
@@ -71,6 +73,9 @@ export function avisar(notice?: Notice) {
 
 export const retirarAviso = (tag: string) => current?.tag === tag && avisar();
 
+/** Retira ese aviso en concreto, no el que lo haya sustituido. */
+export const zanjar = (notice: Notice) => current === notice && avisar();
+
 /** Lo que solo informa se va en cuanto se sigue con otra cosa; «Deshacer» se queda. */
 export const retirarTexto = () => current && !current.undo && avisar();
 
@@ -93,7 +98,10 @@ export function useAviso(): Notice | undefined {
  */
 export function Aviso({ day, busy, tab, children }: { day?: string; busy?: boolean; tab?: string; children?: ComponentChildren }) {
   const inline = !!day;
-  const latest = useAviso();
+  const shown = useAviso();
+  // Fuera de Hoy no hay franja: si algo tarda en guardarse, se dice aquí, y el aviso que hubiera vuelve al terminar.
+  const slow = useSlow() && !inline;
+  const latest = slow ? { text: SLOW_TEXT } : shown;
   const waits = !!busy && !!latest?.undo && !latest.tag?.endsWith(day!);
   const notice = waits ? undefined : latest;
   const stays = !!tab && notice?.stays === tab;
@@ -115,13 +123,16 @@ export function Aviso({ day, busy, tab, children }: { day?: string; busy?: boole
 
   const undo = async () => {
     // El segundo toque de un doble toque en Guardar o Borrar no deshace lo que acaba de pasar.
-    if (!notice?.undo || performance.now() - shownAt < 400) return;
+    if (!notice?.undo || undoing === notice || performance.now() - shownAt < 400) return;
+    undoing = notice;
     try {
       const said = await notice.undo();
       avisar(said ? { text: said } : undefined);
       focusOn(notice.back?.());
     } catch {
       avisar({ ...notice, text: 'No se pudo deshacer. Prueba otra vez.' });
+    } finally {
+      undoing = undefined;
     }
   };
 
@@ -134,7 +145,7 @@ export function Aviso({ day, busy, tab, children }: { day?: string; busy?: boole
       {notice?.undo && (
         <button class="btn btn--ghost aviso__undo" aria-label={busy ? `${notice.label ?? 'Deshacer'}. ${notice.text}` : undefined} onPointerDown={() => (since = performance.now())} onClick={undo}>{notice.label ?? 'Deshacer'}</button>
       )}
-      {notice && !inline && <button class="btn btn--ghost aviso__close" aria-label="Cerrar aviso" onClick={() => close(true)}>×</button>}
+      {notice && !inline && !slow && <button class="btn btn--ghost aviso__close" aria-label="Cerrar aviso" onClick={() => close(true)}>×</button>}
     </div>
   );
 }

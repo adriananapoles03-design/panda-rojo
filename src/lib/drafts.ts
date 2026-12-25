@@ -106,14 +106,18 @@ export function mergeDraft(base: Draft, after: Draft, from: Draft): Draft {
 export const sameDraft = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
 
 /** El borrador cuando el registro cambia por debajo, de `from` a `to`: conserva solo lo que ella cambió. Nada, si ya no cambia nada. */
-export const rebase = (draft: Draft, from?: DayLog, to?: DayLog) => rebaseOn(draft, toDraft(from), toDraft(to));
-
-/** Lo mismo, sabiendo solo de qué partía el borrador. */
-export function rebaseOn(draft: Draft, from: Draft, to: Draft): Draft | undefined {
-  if (sameDraft(from, to)) return draft;
-  const next = mergeDraft(to, draft, from);
-  return sameDraft(next, to) ? undefined : next;
+export function rebase(draft: Draft, from?: DayLog, to?: DayLog): Draft | undefined {
+  if (sameDraft(toDraft(from), toDraft(to))) return draft;
+  const next = rebaseOn(draft, [toDraft(from)], toDraft(to));
+  return sameDraft(next, toDraft(to)) ? undefined : next;
 }
+
+/**
+ * Lo mismo, sabiendo solo de qué partía. `from` son el día tal como estaba y, detrás, lo que mandó guardar desde entonces
+ * sin saber aún si llegó: así cuenta como suyo lo que cambió respecto a cualquiera, también si vuelve a como estaba.
+ */
+export const rebaseOn = (draft: Draft, from: Draft[], to: Draft): Draft =>
+  from.length === 1 && sameDraft(from[0], to) ? draft : from.reduce((day, base) => mergeDraft(day, draft, base), to);
 
 /**
  * El borrador de un día al deshacer una importación: el que había (`saved`), más lo que ella escribió después. `left` es
@@ -128,51 +132,57 @@ export function undoDraft(saved: Draft, left: Draft | undefined, draft: Draft | 
 /** «Sin detallar» lleva la misma marca que en la base: la versión publicada no perdería el sangrado. */
 const stored = (d: Draft) => (d.flow === 'some' ? { ...d, flow: 'light', flowSome: true } : d);
 
-/** `bases`: cómo estaba cada día al empezar su borrador. Va en `from`, que la versión publicada no lee. */
-export const stringifyDrafts = (drafts: Map<string, Draft>, bases = new Map<string, Draft>()) =>
-  JSON.stringify(Object.fromEntries([...drafts].map(([date, d]) => [date, { ...stored(d), from: bases.has(date) ? stored(bases.get(date)!) : undefined }])));
+/** `bases`: de qué partía cada borrador (ver `rebaseOn`). Va en `from`, que la versión publicada no lee. */
+export const stringifyDrafts = (drafts: Map<string, Draft>, bases = new Map<string, Draft[]>()) =>
+  JSON.stringify(Object.fromEntries([...drafts].map(([date, d]) => [date, { ...stored(d), from: bases.get(date)?.map(stored) }])));
 
-/** Lee los borradores guardados o, con `from`, de qué partían los que lo dicen. De los datos dañados conserva lo que se entiende. */
-export function parseDrafts(text: string | null, part?: 'from'): Map<string, Draft> {
-  const drafts = new Map<string, Draft>();
+/** De los datos dañados conserva lo que se entiende. */
+function readDraft(d: any): Draft {
+  const scale = (v: unknown, min: number, max: number) => (inRange(v, min, max) ? (v as number) : undefined);
+  return {
+    flow: d.flowSome && d.flow === 'light' ? 'some' : FLOWS.includes(d.flow) ? d.flow : undefined,
+    pain: scale(d.pain, 0, 10),
+    energy: scale(d.energy, 1, 5),
+    mood: scale(d.mood, 1, 5),
+    // Se escribe a mano: se conserva tal cual, aunque esté a medias.
+    sleepHours: typeof d.sleepHours === 'number' ? d.sleepHours : undefined,
+    symptoms: Array.isArray(d.symptoms) ? d.symptoms.filter(validSymptomEntry) : [],
+    medication: typeof d.medication === 'string' ? d.medication : '',
+    notes: typeof d.notes === 'string' ? d.notes : '',
+  };
+}
+
+function readEntries<T>(text: string | null, read: (entry: any) => T | undefined): Map<string, T> {
+  const all = new Map<string, T>();
   let data: unknown;
   try {
     data = JSON.parse(text ?? '');
   } catch {
-    return drafts;
+    return all;
   }
   for (const [date, entry] of Object.entries(data ?? {})) {
-    const d = part ? entry?.[part] : entry;
-    if (!isISODate(date) || !d) continue;
-    const scale = (v: unknown, min: number, max: number) => (inRange(v, min, max) ? (v as number) : undefined);
-    drafts.set(date, {
-      flow: d.flowSome && d.flow === 'light' ? 'some' : FLOWS.includes(d.flow) ? d.flow : undefined,
-      pain: scale(d.pain, 0, 10),
-      energy: scale(d.energy, 1, 5),
-      mood: scale(d.mood, 1, 5),
-      // Se escribe a mano: se conserva tal cual, aunque esté a medias.
-      sleepHours: typeof d.sleepHours === 'number' ? d.sleepHours : undefined,
-      symptoms: Array.isArray(d.symptoms) ? d.symptoms.filter(validSymptomEntry) : [],
-      medication: typeof d.medication === 'string' ? d.medication : '',
-      notes: typeof d.notes === 'string' ? d.notes : '',
-    });
+    const value = isISODate(date) && entry ? read(entry) : undefined;
+    if (value) all.set(date, value);
   }
-  return drafts;
+  return all;
 }
 
+/** Lee los borradores guardados. */
+export const parseDrafts = (text: string | null) => readEntries(text, readDraft);
+
+/** De qué partían, los que lo dicen. */
+export const parseBases = (text: string | null) =>
+  readEntries(text, ({ from }) => (Array.isArray(from) && from.length && from.every(Boolean) ? from.map(readDraft) : undefined));
+
 /** Texto que hay que almacenar tras cambiar o quitar un solo día; null si no queda ninguno. Sin `from`, parte de lo mismo que antes. */
-export function withDraft(text: string | null, date: string, draft?: Draft, from?: Draft): string | null {
+export function withDraft(text: string | null, date: string, draft?: Draft, from?: Draft[]): string | null {
   const drafts = parseDrafts(text);
-  const bases = parseDrafts(text, 'from');
+  const bases = parseBases(text);
   if (from) bases.set(date, from);
   if (draft) drafts.set(date, draft);
   else drafts.delete(date);
   return drafts.size ? stringifyDrafts(drafts, bases) : null;
 }
-
-/** Lo que sigue sin guardar de `now` después de guardar `sent` como `log`. */
-export const keepDraft = (now: Draft | undefined, sent: Draft, log: DayLog | undefined): Draft | undefined =>
-  now && now !== sent && !sameDraft(now, toDraft(log)) ? now : undefined;
 
 /** Días con cambios sin guardar que se pueden abrir, del más antiguo al más reciente. */
 export function pendingDrafts(drafts: Map<string, Draft>, logs: DayLog[], today: string): string[] {

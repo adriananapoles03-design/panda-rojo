@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { correct, db, loadPauses } from '../db';
-import { refresh, useAsync } from '../hooks';
+import { andLogs, correct, db, loadPauses } from '../db';
+import { publish, useAsync } from '../hooks';
 import { avisar } from '../components/Aviso';
 import { Corregir } from '../components/Corregir';
 import { Hoja, Opciones } from '../components/Hoja';
@@ -9,6 +9,7 @@ import { Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
 import { alikeText, apartText, askNote, CHARTED, counted, cycleTags, doubtOn, hasUnnoted, isBleeding, isUsual, lookAlike, meanLength, missedText, overview, plural, unsureCycles, untilToday, vagueDays, variationText, waitText, type DayLog } from '../lib/cycle';
 import { outfit } from '../lib/collection';
+import { inTurn } from '../lib/turns';
 import { shortDate } from '../lib/dates';
 import { sleepPainInsight } from '../lib/insights';
 import type { Pause } from '../lib/pause';
@@ -101,7 +102,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
 
   const unsure = unsureCycles(view).map((c) => c.start);
   const one = unsure.length === 1;
-  const count = (counts?: boolean) => correct(unsure.map((start) => [start, { counts }])).then(() => refresh('logs'));
+  const count = (counts?: boolean) => inTurn(() => andLogs(() => correct(unsure.map((start) => [start, { counts }])))).then(([, logs]) => publish('logs', logs));
   // Las dos respuestas, juntas: faltaba una o fue así.
   const confirm = (
     <div class="tabs-inline">
