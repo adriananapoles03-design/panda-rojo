@@ -63,7 +63,7 @@ const V = {
 };
 
 // ── Servidor ───────────────────────────────────────────────────────────────
-const net = { dir: '', down: false, cutJs: false, slowJs: 0, age: 600 };
+const net = { dir: '', down: false, cutJs: false, slowJs: 0, age: 600, noSw: false };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.tsx': 'application/octet-stream' };
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, URL_).pathname;
@@ -71,7 +71,7 @@ const server = createServer(async (req, res) => {
   if (js && net.slowJs) await wait(net.slowJs);
   if (net.down || (net.cutJs && js)) return req.socket.destroy();
   const file = path.startsWith('/panda-rojo/') && join(net.dir, path.slice('/panda-rojo/'.length) || 'index.html');
-  const found = file && extname(file) && existsSync(file);
+  const found = file && extname(file) && existsSync(file) && !(net.noSw && path.endsWith('/sw.js'));
   res.writeHead(found ? 200 : 404, { 'content-type': found ? (TYPES[extname(file)] ?? 'text/plain') : 'text/html', 'cache-control': `max-age=${net.age}` });
   res.end(found ? readFileSync(file) : '<!doctype html><title>404</title>');
 }).listen(PORT);
@@ -175,7 +175,7 @@ const check = (name, seen, ok) => {
   console.log(`${ok ? '  bien ' : '  MAL  '} ${name}${ok ? '' : '  ' + JSON.stringify(seen)}`);
 };
 const opens = (name, seen, js) => check(`${name}: abre${js ? ' ' + js : ''}`, seen, seen.app && !seen.avisado && (!js || seen.js === js));
-const serve = (dir, more = {}) => Object.assign(net, { dir, down: false, cutJs: false, slowJs: 0, age: 600 }, more);
+const serve = (dir, more = {}) => Object.assign(net, { dir, down: false, cutJs: false, slowJs: 0, age: 600, noSw: false }, more);
 const scene = async (name, body) => {
   console.log(name);
   const p = await phone();
@@ -294,6 +294,24 @@ await scene('Desde la versión publicada, sana', async (p) => {
   opens('sin red, la siguiente', await p.offline(), 'B');
 });
 
+await scene('Desde la versión publicada, con otra ventana en la que está escribiendo', async (p) => {
+  await withOld(p);
+  const writing = await p.open();
+  const before = await writing.until((x) => x.app);
+  serve(V.A);
+  const page = await p.open();
+  await page.until((x) => x.app);
+  await wait(3000);
+  opens('la otra sigue sin recargarse', await writing.state(), 'viejaA');
+  check('es la misma página', before, (await writing.state()).marca === before.marca);
+  await writing.reload();
+  await wait(500);
+  opens('al recargarla', await writing.until((x) => x.app), 'A');
+  await writing.close();
+  await page.close();
+  opens('sin red', await p.offline(), 'A');
+});
+
 for (const [what, dirty] of [['un index.html sin su JS', () => serve(V.viejaB, { cutJs: true })], ['el repo sin compilar', () => serve(V.repoViejo)], ['el repo de esta versión', () => serve(V.repo)]]) {
   await scene(`Desde la versión publicada, con la caché contaminada con ${what}`, async (p) => {
     await withOld(p);
@@ -360,6 +378,44 @@ await scene('Una versión que falla al arrancar', async (p) => {
   opens('sin red', await p.offline(), 'B');
 });
 
+for (const [what, now] of [['sin red', () => (net.down = true)], ['con el repo sin compilar publicado', () => serve(V.repo)]]) {
+  await scene(`Una versión que falla, con la buena ya esperando y ${what}`, async (p) => {
+    await withA(p);
+    serve(V.rota);
+    await p.visit();
+    const page = await p.open();
+    await page.until((x) => x.aviso);
+    serve(V.B);
+    await page.reload();
+    await wait(2500);
+    const seen = await page.until((x) => x.aviso);
+    check('la buena espera', seen, seen.aviso && (await page.ev('navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)')));
+    now();
+    await page.ev("document.querySelector('#no-arranca button').click()");
+    opens('Reintentar', await page.until((x) => x.app), 'B');
+    await page.close();
+    opens('sin red', await p.offline(), 'B');
+  });
+}
+
+await scene('El navegador borra las cachés', async (p) => {
+  const wipe = async () => {
+    const page = await p.open();
+    await page.until((x) => x.app);
+    await page.ev('caches.keys().then(k=>Promise.all(k.map(n=>caches.delete(n))))');
+    await page.close();
+  };
+  serve(V.A, { age: 0 });
+  await p.visit();
+  await wipe();
+  opens('con red', await p.visit(), 'A');
+  opens('sin red', await p.offline(), 'A');
+  await wipe();
+  serve(V.B, { age: 0 });
+  opens('con otra versión ya publicada', await p.visit());
+  opens('sin red', await p.offline(), 'B');
+});
+
 await scene('Falla al pintar, o la base no contesta', async (p) => {
   serve(V.sinPintar);
   const one = await p.open();
@@ -384,7 +440,7 @@ await scene('A la versión instalada le falta el JS', async (p) => {
   // La caché HTTP del navegador puede salvarla: solo interesa que no quede en blanco.
   const seen = await page.until((x) => x.app || x.aviso);
   check('abre o sale el mensaje', seen, seen.app || seen.aviso);
-  serve(V.A);
+  serve(V.A, { noSw: true }); // tampoco si no se puede buscar una nueva
   const { marca } = await page.state();
   await page.ev('void reintentar(document.querySelector("#no-arranca button"))');
   opens('Reintentar', await page.until((x) => x.app && x.marca !== marca, 10000), 'A');

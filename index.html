@@ -35,15 +35,16 @@
       // Una descarga lenta no cuenta: al llegar aquí ya está todo, y diez segundos después algo se ha quedado parado.
       addEventListener('load', () => setTimeout(avisar, 10000));
 
-      // Busca una versión nueva o repara la instalada, y recarga. Sin red, o si algo tarda, recarga igual.
+      // Usa la versión que espera, busca una nueva o repara la instalada, y recarga. Si algo tarda, recarga igual.
       async function reintentar(boton) {
         boton.disabled = true;
         boton.textContent = 'Abriendo…';
         setTimeout(() => location.reload(), 8000);
         try {
           const reg = await navigator.serviceWorker.getRegistration();
-          await reg.update();
-          const nueva = reg.installing || reg.waiting;
+          // Si ya hay una esperando, se usa sin preguntar a la web: puede no haber red, o estar a medio publicar.
+          if (!reg.waiting) await reg.update().catch(() => undefined);
+          const nueva = reg.waiting || reg.installing;
           await new Promise((listo) => {
             if (nueva) {
               nueva.onstatechange = () => /activated|redundant/.test(nueva.state) && listo();
@@ -55,7 +56,7 @@
             }
           });
         } catch {
-          // Sin red o sin service worker: basta con recargar.
+          // Sin service worker basta con recargar.
         }
         location.reload();
       }
