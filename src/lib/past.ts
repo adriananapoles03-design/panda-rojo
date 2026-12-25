@@ -106,10 +106,11 @@ export function addedText(before: Overview, after: Overview, today: string): str
   const n = after.lengths.length;
   const day = after.day(today).cycleDay;
   if (after.rest === 'paused') return 'Regla anotada en tu historial.';
-  return `Regla anotada. ${
+  const next =
     !before.pred && after.pred && today <= after.pred.to ? 'Ya puedo estimar la próxima.'
     : n > before.lengths.length && !unsureCycles(after).length ? `Ya tienes ${n === 1 ? 'un ciclo completo' : `${n} ciclos completos`}.`
+    : after.asking ? '' // el titular pregunta: aquí tampoco se dice el día
     : day ? `Hoy es el día ${day} del ciclo.`
-    : 'Con la próxima empiezo a contar.'
-  }`;
+    : 'Con la próxima empiezo a contar.';
+  return `Regla anotada. ${next}`.trim();
 }
