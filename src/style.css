@@ -285,7 +285,8 @@ textarea { resize: vertical; }
 .savebar__row .btn { min-width: 0; padding: 0 2px; white-space: nowrap; }
 .savebar__row > .btn:not(.savebar__copy) { animation: rise 0.28s var(--spring); }
 /* Quieto junto a los botones: solo cambia de expresión. */
-.savebar__face { display: grid; justify-self: center; }
+.savebar__face { display: grid; justify-self: center; transition: opacity 0.25s ease-out; }
+.sees-hero .savebar__face { opacity: 0; }
 .savebar__face .pandito, .savebar__face .pandito * { animation: none; }
 .savebar__copy { font-size: 0.8125em; }
 .savebar__ask { font-size: 0.9375em; } /* cabe a 320 px */

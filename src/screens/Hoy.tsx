@@ -160,8 +160,6 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   const pausing = date === today && (adviceText || view.rest === 'paused');
   const painLabel = `Peor dolor ${date === today ? 'de hoy' : 'del día'}`;
   const mood = panditoMood(draft);
-  // Con dolor o mal ánimo, ni al confirmar está contento.
-  const cheer = mood === 'comfort' ? mood : 'happy';
   const count = countNoted(view);
   useEffect(() => updateCare((care) => met(care, count)), []);
   // Si ese ciclo o esa duda ya no están, porque se corrigió o se borró en otra ventana, la franja vuelve a su estado normal.
@@ -226,6 +224,13 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
     seen.observe(line);
     return () => seen.disconnect();
   }, [asked, done?.ask, date]);
+
+  // Con el pandito de la tarjeta a la vista, el que hay junto a Guardar diría lo mismo dos veces.
+  useEffect(() => {
+    const seen = new IntersectionObserver((all) => page.current?.classList.toggle('sees-hero', all.pop()!.isIntersecting), { threshold: 0.5 });
+    seen.observe(page.current!.querySelector('.hero .pandito')!);
+    return () => seen.disconnect();
+  }, []);
 
   /** Cuando el control tocado desaparece, el foco sigue en la franja. */
   const focusBar = () => bar.current?.focus({ preventScroll: true });
@@ -728,7 +733,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           >
             {error && <p class="savebar__error" role="alert">{error}</p>}
             <div class="savebar__row">
-              {/* La tarjeta ya no se ve al llegar a Ánimo: aquí se ve reaccionar al pandito. */}
+              {/* La tarjeta ya no se ve al llegar a Ánimo: aquí se ve reaccionar al pandito. Mientras se vea, este se esconde. */}
               <Aviso day={date} busy={dirty}><Pandito mood={mood} size={36} label="" live /></Aviso>
               {dirty && (
                 <>
@@ -770,7 +775,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             {!dirty && !notice && !offer && !won && !(done?.ask && !lost) && (
               done && !lost ? (
                 <div class="savebar__done" role="status">
-                  <Pandito mood={cheer} size={38} label="" />
+                  <Pandito mood={mood} size={38} label="" />
                   {savedText(done.was, info)}
                 </div>
               ) : (
