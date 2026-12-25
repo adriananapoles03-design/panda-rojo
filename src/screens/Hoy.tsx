@@ -808,7 +808,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                 <>
                   <button key="won" class="btn btn--ghost" aria-label={done!.news! > 1 ? 'Ver tus panditos nuevos' : 'Ver tu pandito nuevo'} onClick={onCollection}>Ver</button>
                   <div class="savebar__won" role="status">
-                    <Pandito mood={mood === 'comfort' ? mood : won.mood} accessory={won.wears} size={40} label="" />
+                    <Pandito mood={mood === 'comfort' ? mood : won.mood} accessory={won.wears} turn={won.turn} size={40} label="" />
                     <span><strong>{newPandas(done!.news!)}</strong>{done!.opened ? `Ya ${done!.news! > 1 ? 'están' : 'está'} en Ciclos` : `Guardado${info.cycleDay ? ` · Día ${info.cycleDay}` : ''}`}</span>
                   </div>
                 </>

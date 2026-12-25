@@ -252,11 +252,11 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
           <div class="collection">
             {lengths.map((_, i) => {
               const n = lengths.length - i;
-              const { mood, wears, milestone } = outfit(n);
+              const { mood, wears, turn, back, milestone } = outfit(n);
               return (
                 (everyone || i < FEW) && (
-                  <span key={n} class={`${milestone ? 'is-milestone' : ''} ${i ? '' : isNew}`} tabIndex={i === FEW || (fresh && !i) ? -1 : undefined}>
-                    <Pandito mood={mood} size={58} accessory={wears} label={`Pandito del ciclo ${n}${milestone ? ', especial' : ''}`} />
+                  <span key={n} class={`${milestone ? 'is-milestone' : ''} ${i ? '' : isNew}`} style={{ background: `${back}33` }} tabIndex={i === FEW || (fresh && !i) ? -1 : undefined}>
+                    <Pandito mood={mood} size={58} accessory={wears} turn={turn} label={`Pandito del ciclo ${n}${milestone ? ', especial' : ''}`} />
                   </span>
                 )
               );

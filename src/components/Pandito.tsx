@@ -1,4 +1,6 @@
 // El pandito rojo. Dibujado en SVG para que pese poco y escale sin pérdida.
+import { GOLD, PINK, tint } from '../lib/collection';
+
 export type Mood = 'calm' | 'happy' | 'tired' | 'comfort';
 const MOODS: Mood[] = ['calm', 'happy', 'tired', 'comfort'];
 export type Accessory = 'none' | 'flor' | 'bufanda' | 'gorro';
@@ -12,8 +14,10 @@ const CREAM = '#fff3e4';
 const PAW = '#5c2a1d';
 const INK = '#3b1f17';
 const BLUSH = '#ff8a7a';
-const GOLD = '#f6b93b';
 const TAIL = 'M122 169C160 174 184 156 176 118';
+
+/** El color de un detalle, o su suplente si se perdería sobre el mismo. */
+const other = (on: string, color: string, spare: string) => (on === color ? spare : color);
 
 /** Orejas, cabeza, marcas y nariz: lo común al pandito entero y a las caritas. */
 const Head = () => (
@@ -62,12 +66,14 @@ interface Props {
   mood?: Mood;
   size?: number;
   accessory?: Accessory | Accessory[];
+  /** La vuelta de la colección: cambia el color de los accesorios. */
+  turn?: number;
   label?: string;
   /** Lleva dentro todas las expresiones, para pasar de una a otra con un fundido. */
   live?: boolean;
 }
 
-export function Pandito({ mood = 'calm', size = 180, accessory = 'none', label, live }: Props) {
+export function Pandito({ mood = 'calm', size = 180, accessory = 'none', turn, label, live }: Props) {
   const wears = [accessory].flat();
   const moods = live ? MOODS : [mood];
   const face = (m: Mood) => `pandito__face ${m === mood ? 'is-on' : ''}`;
@@ -97,7 +103,7 @@ export function Pandito({ mood = 'calm', size = 180, accessory = 'none', label, 
         <ellipse cx="125" cy="180" rx="7" ry="4.5" />
       </g>
       {wears.includes('bufanda') && (
-        <g fill="#3b7d6b">
+        <g fill={tint('bufanda', turn)}>
           <path d="M112 146L130 142L136 170Q127 175 118 173Z" />
           <path d="M60 126Q100 146 140 126L143 143Q100 166 57 143Z" />
           <path d="M117 164L134.5 161M118 169L135.5 166" stroke={CREAM} stroke-width="2" />
@@ -148,20 +154,21 @@ export function Pandito({ mood = 'calm', size = 180, accessory = 'none', label, 
       </g>
 
       {wears.includes('flor') && (
-        <g fill="#ff9fb0">
+        <g fill={tint('flor', turn)}>
           <circle cx="50" cy="35" r="7.5" />
           <circle cx="59.5" cy="42" r="7.5" />
           <circle cx="56" cy="53" r="7.5" />
           <circle cx="44" cy="53" r="7.5" />
           <circle cx="40.5" cy="42" r="7.5" />
-          <circle cx="50" cy="45" r="5.5" fill={GOLD} />
+          <circle cx="50" cy="45" r="5.5" fill={other(tint('flor', turn), GOLD, PINK)} />
         </g>
       )}
       {wears.includes('gorro') && (
-        <g fill="#5a3b8c">
+        <g fill={tint('gorro', turn)}>
           <path d="M60 46C62 6 138 6 140 46Q100 30 60 46Z" />
-          <path d="M60 46Q100 31 140 46" fill="none" stroke="#7d5fb0" stroke-width="12" stroke-linecap="round" />
-          <circle cx="100" cy="12" r="10" fill="#ff9fb0" />
+          {/* La vuelta, del mismo color aclarado. */}
+          {[tint('gorro', turn), '#ffffff38'].map((c) => <path key={c} d="M60 46Q100 31 140 46" fill="none" stroke={c} stroke-width="12" stroke-linecap="round" />)}
+          <circle cx="100" cy="12" r="10" fill={other(tint('gorro', turn), PINK, GOLD)} />
         </g>
       )}
     </svg>
