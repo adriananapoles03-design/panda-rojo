@@ -69,7 +69,7 @@ interface Change<T> {
  * Cambia un día cuando acabe lo que pidió antes. Lo que se guarda es lo que se ve ahora, aunque mientras espera cambie de
  * día o de pestaña. Hasta entonces va en el borrador: si se cierra la app, no se pierde.
  */
-function change<T>(date: string, { sent, shown = sent, now = sent, make, back = (left) => left, ready }: Change<T>): Promise<[T, DayLog[]]> {
+function change<T>(date: string, { sent, shown = sent, now = sent, make, back, ready }: Change<T>): Promise<[T, DayLog[]]> {
   const mine = { date, sent, from: start(date, shown) };
   queue.push(mine);
   // Lo que escriba a partir de aquí cambia respecto a esto, llegue a guardarse o no.
@@ -88,7 +88,9 @@ function change<T>(date: string, { sent, shown = sent, now = sent, make, back = 
       queue.splice(queue.indexOf(mine), 1);
       others().forEach((q) => (q.from = without(q.from, false)));
       const left = latestDraft(date);
-      if (left) keep(date, back(left), on(logsNow(), date), without(bases.get(date) ?? [on(logsNow(), date)], false));
+      // Lo que devuelve `back` parte de lo que había al pedirlo, aunque otra ventana haya recolocado el borrador entretanto.
+      if (left && back) keep(date, back(left), on(logsNow(), date), [...mine.from, ...others().map((q) => q.sent)]);
+      else if (left) keep(date, left, on(logsNow(), date), without(bases.get(date) ?? [on(logsNow(), date)], false));
       prime('logs', [...logsNow()]);
       void reload('logs');
       throw err;

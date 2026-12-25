@@ -259,7 +259,12 @@ describe('guardados que se solapan', () => {
     const win = await open();
     const [log] = await win.remove();
     await put({ pain: 1, sleepHours: 7 }); // otra ventana
-    expect(await win.dia.restoreDay(log!)).toBe(false);
+    const other = await open();
+    world.slow = () => 30;
+    const back = win.dia.restoreDay(log!);
+    world.slow = () => 0;
+    other.drafts.rebaseDrafts(other.logs, other.logs); // y recoloca el borrador mientras tanto
+    expect(await back).toBe(false);
     await win.hooks.reload('logs');
     expect(win.draft).toMatchObject({ pain: 1, sleepHours: 7, notes: '' });
     expect(win.dirty()).toBe(false);
