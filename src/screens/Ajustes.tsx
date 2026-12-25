@@ -1,24 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addSymptom, changePauses, db, hideSymptom, importBackup, loadPauses, restoreSymptom, restoreSymptoms, undoImport, type Imported } from '../db';
 import { drafts, importDrafts } from '../borradores';
-import { getCare, isProtected, makeCopy, updateCare } from '../device';
+import { getCare, isProtected, makeCopy, updateCare, type Said } from '../device';
 import { avisar, focusOn, retirarAviso } from '../components/Aviso';
 import { Hoja, Opciones } from '../components/Hoja';
 import { refresh, useAsync, useConfirm } from '../hooks';
 import { parseBackup, type Backup } from '../lib/backup';
-import { collected, copyAge, imported, undoCare } from '../lib/care';
+import { collected, copyAge, imported, leftOut, undoCare, without } from '../lib/care';
 import { countCycles, type DayLog } from '../lib/cycle';
 import { shortDate, shortRange, todayISO } from '../lib/dates';
+import { pendingDrafts } from '../lib/drafts';
 import { importedText, importText, mergeCopy, undoneText } from '../lib/merge';
 import { activePause, changePause, endPause, FIRST_DAY, REASONS, restorePause, startPause, type Pause, type Reason } from '../lib/pause';
 import { isDefaultList, symptomsFor, type Symptom } from '../lib/symptoms';
 
 /** `aim`: las veces que se ha pedido, desde Hoy o la guía, pausar las estimaciones o volver a ellas. */
-export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) {
+export function Ajustes({ aim, onGuide, onDay }: { aim: number; onGuide: () => void; onDay: (date: string) => void }) {
   const [symptoms, reload] = useAsync('symptoms', () => db.symptoms.orderBy('order').toArray(), [] as Symptom[]);
   const [name, setName] = useState('');
   const [added, setAdded] = useState('');
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState<Said>();
   const [safe] = useAsync('protected', isProtected, false);
   // Por confirmar: un síntoma o 'restaurar'.
   const [asking, confirm] = useConfirm();
@@ -30,6 +31,7 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
   const [logs] = useAsync('logs', () => db.logs.toArray(), [] as DayLog[]);
   // Se rehace si otra ventana cambia algo: la hoja siempre dice lo que va a pasar.
   const plan = useMemo(() => backup && mergeCopy({ logs, symptoms, pauses }, backup), [backup, logs, symptoms, pauses]);
+  const left = leftOut(getCare(), logs, pendingDrafts(drafts, logs, todayISO()));
   const [pauseMsg, setPauseMsg] = useState('');
   const pause = activePause(pauses);
   const first = pauses.reduce((a, p) => (p.to && p.to > a ? p.to : a), FIRST_DAY); // sin pisar una pausa anterior
@@ -109,9 +111,9 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
     try {
       // Si no se puede ni abrir, vale el mismo mensaje que para un archivo ilegible.
       setBackup(parseBackup(await file.text().catch(() => '')));
-      setMsg('');
+      setMsg(undefined);
     } catch (err) {
-      setMsg((err as Error).message);
+      setMsg({ text: (err as Error).message });
     }
   };
 
@@ -121,7 +123,7 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
     try {
       done = await importBackup(backup);
     } catch {
-      return setMsg('No se pudo importar. Tus datos siguen como estaban: prueba otra vez.');
+      return setMsg({ text: 'No se pudo importar. Tus datos siguen como estaban: prueba otra vez.' });
     }
     const { merge, before, after } = done;
     const all = ['symptoms', 'logs', 'pauses'];
@@ -175,7 +177,7 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
             : 'Todo está solo en este dispositivo, y el navegador podría borrarlo.'}{' '}
           Guarda una copia donde solo tú la veas: va sin cifrar.
         </p>
-        <p class="copyage">Última copia: <strong>{copyAge(getCare().last, todayISO())}</strong></p>
+        <p class="copyage">Última copia: <strong>{copyAge(getCare().last, todayISO())}</strong>{left.length > 0 && `, ${without(left, todayISO())}`}</p>
         <div class="tabs-inline">
           <button class="btn btn--primary" onClick={async () => { const said = await makeCopy(); if (said) setMsg(said); }}>Hacer copia</button>
           <label class="btn">
@@ -198,7 +200,12 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
             </form>
           </Hoja>
         )}
-        {msg && <p class="status" role="status">{msg}</p>}
+        {msg && (
+          <p class="status" role="status">
+            {msg.text}
+            {msg.day && <> <button class="link link--in" onClick={() => onDay(msg.day!)}>Abrir el {shortDate(msg.day)}</button></>}
+          </p>
+        )}
       </div>
 
       <div class="card">

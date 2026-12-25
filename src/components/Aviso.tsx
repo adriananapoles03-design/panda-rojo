@@ -7,6 +7,8 @@ interface Notice {
   text: string;
   /** Si no pudo deshacerse del todo, devuelve lo que hay que decir. */
   undo?: () => Promise<string | void>;
+  /** Si el botón no deshace, lo que dice. */
+  label?: string;
   /** Dónde sigue el foco cuando el aviso se va; si no, en el título. */
   back?: () => HTMLElement | undefined;
   /** Para retirarlo si lo que se podía deshacer ya no viene a cuento. */
@@ -130,7 +132,7 @@ export function Aviso({ day, busy, tab, children }: { day?: string; busy?: boole
       {busy && !notice?.undo && <span class="savebar__face"><span class="sr">Sin guardar</span>{children}</span>}
       {/* Al apoyar el dedo el tiempo vuelve a empezar: no caduca antes de levantarlo. */}
       {notice?.undo && (
-        <button class="btn btn--ghost aviso__undo" aria-label={busy ? `Deshacer. ${notice.text}` : undefined} onPointerDown={() => (since = performance.now())} onClick={undo}>Deshacer</button>
+        <button class="btn btn--ghost aviso__undo" aria-label={busy ? `${notice.label ?? 'Deshacer'}. ${notice.text}` : undefined} onPointerDown={() => (since = performance.now())} onClick={undo}>{notice.label ?? 'Deshacer'}</button>
       )}
       {notice && !inline && <button class="btn btn--ghost aviso__close" aria-label="Cerrar aviso" onClick={() => close(true)}>×</button>}
     </div>

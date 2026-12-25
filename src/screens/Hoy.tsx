@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { db, deleteLog, loadPauses, restoreLog, saveLog } from '../db';
 import { drafts, latestDraft, saving, setDraftFor } from '../borradores';
-import { getCare, makeCopy, protect, updateCare } from '../device';
+import { getCare, makeCopy, protect, updateCare, type Said } from '../device';
 import { arrowKeys, refresh, useAsync, useConfirm, useSlide } from '../hooks';
 import { whenSeen } from '../visto';
 import { avisar, Aviso, retirarAviso, retirarTexto, useAviso } from '../components/Aviso';
@@ -279,7 +279,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   /** Lo que tapan la franja y las pestañas, en px. */
   const covered = () => Math.ceil(innerHeight - bar.current!.getBoundingClientRect().top);
   // Va al final: solo cuenta como visto si se llega hasta él y no lo tapan la franja ni las pestañas.
-  const [copyMsg, setCopyMsg] = useState('');
+  const [copyMsg, setCopyMsg] = useState<Said>();
   const reminder = useRef<HTMLDivElement>(null);
   const remind = date === today && (!!copyMsg || remindCopy(getCare(), logs, today));
   useEffect(() => {
@@ -305,6 +305,13 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
   useEffect(() => {
     if (offer) return whenSeen(today, () => updateCare((care) => shown(care, today)));
   }, [offer, today]);
+
+  /** Con algo de otro día sin guardar, el aviso lleva a él. */
+  const sayCopy = ({ text, day }: Said) => {
+    avisar({ text, ...(day && { tag: `copia ${day}`, label: 'Ver día', undo: async () => onDate(day) }) });
+    if (!day) focusBar();
+  };
+  useEffect(() => void retirarAviso(`copia ${date}`), [date]);
 
   /** El dedo se apoyó en un botón y, al levantarlo, hay otro en su sitio: ese toque no cuenta. */
   const pressed = useRef<Element | null>(null);
@@ -737,8 +744,8 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           {remind && (
             <div ref={reminder} class="card remind">
               <p role="status">
-                {copyMsg ||
-                  `${lastCopy}. El archivo lleva datos de salud sin cifrar.`}
+                {copyMsg?.text ?? `${lastCopy}. El archivo lleva datos de salud sin cifrar.`}
+                {copyMsg?.day && copyMsg.day !== date && <> <button class="link link--in" onClick={() => onDate(copyMsg.day!)}>Abrir el {shortDate(copyMsg.day)}</button></>}
               </p>
               {!copyMsg && (
                 <div class="remind__row">
@@ -805,7 +812,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                   <button
                     key="copy"
                     class="btn btn--ghost savebar__copy"
-                    onClick={async () => { const said = await makeCopy(); if (said) { avisar({ text: said }); focusBar(); } }}
+                    onClick={async () => { const said = await makeCopy(); if (said) sayCopy(said); }}
                   >
                     Hacer copia
                   </button>
