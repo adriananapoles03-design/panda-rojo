@@ -14,6 +14,7 @@
   --bg: #fff8f2;
   --card: #ffffff;
   --line: #f0dccd;
+  --edge: #ab8876; /* borde de los campos de texto y de la pista del dolor: 3:1 */
   --blush: #ff8a7a;
   --soft: #fde3d6;
   --on: #fff; /* texto sobre --rust */
@@ -36,6 +37,7 @@
     --card: #191e31;
     --field: #262c44;
     --line: #373e58;
+    --edge: #727a9b;
     --soft: #2b355d;
     --ink: #f6eee8;
     --muted: #aeb4c6;
@@ -236,21 +238,21 @@ summary { padding: 12px 0; color: var(--accent); font-size: 0.875rem; line-heigh
 .field--row label { flex: 1 1 6.5rem; }
 .steps { display: flex; gap: 8px; }
 .field input[type='range'] { width: 100%; height: 44px; margin: -8px 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: pan-y; }
-input[type='range']::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(var(--rust), var(--rust)) 0 / var(--v) 100% no-repeat var(--line); }
-input[type='range']::-moz-range-track { height: 8px; border-radius: 4px; background: var(--line); }
+input[type='range']::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(var(--rust), var(--rust)) 0 / var(--v) 100% no-repeat var(--line); box-shadow: inset 0 0 0 1px var(--edge); }
+input[type='range']::-moz-range-track { height: 8px; border-radius: 4px; background: var(--line); box-shadow: inset 0 0 0 1px var(--edge); }
 input[type='range']::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--rust); }
 input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; background: var(--thumb, #fff); border: 3px solid var(--rust); transition: transform 0.28s var(--spring); }
 input[type='range']::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--thumb, #fff); border: 3px solid var(--rust); }
 input[type='range']:active::-webkit-slider-thumb { transform: scale(1.2); }
 /* Sin anotar: tirador hueco y neutro. */
-.is-unset { --rust: var(--muted); --thumb: var(--card); opacity: 0.7; }
-/* El foco va en el tirador, sin atenuar: alrededor de todo el control pisaría los rótulos. */
-input[type='range']:focus-visible { outline: none; opacity: 1; }
+.is-unset { --rust: var(--edge); --thumb: var(--card); }
+/* El foco va en el tirador: alrededor de todo el control pisaría los rótulos. */
+input[type='range']:focus-visible { outline: none; }
 input[type='range']:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
 input[type='range']:focus-visible::-moz-range-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
 ::placeholder { color: var(--muted); opacity: 1; }
 textarea, .field input[type='text'], .field input[type='date'], .addrow input {
-  width: 100%; min-height: 44px; border: 1px solid var(--line); background: var(--field); border-radius: 12px; padding: 10px 12px;
+  width: 100%; min-height: 44px; border: 1px solid var(--edge); background: var(--field); border-radius: 12px; padding: 10px 12px;
 }
 .field--row input[type='date'] { flex: 0 1 11rem; }
 .field--row input.num { max-width: max(64px, 3.5rem); padding: 10px 4px; text-align: center; }
@@ -431,7 +433,8 @@ dialog .btn { flex: 1; }
 .past .grid { margin: 0 -15px; }
 .past .cell { min-height: 44px; }
 .cell:disabled { opacity: 0.4; cursor: default; }
-.cell.is-start { background: var(--rust); color: var(--on); font-weight: 700; }
+/* Borde de tinta, como en el sangrado elegido: «Medio» casi comparte color. */
+.cell.is-start { border: 2px solid var(--ink); background: var(--rust); color: var(--on); font-weight: 700; }
 .cell.is-in { box-shadow: inset 0 0 0 2px var(--rust); }
 .past__label { margin: 8px 0; font-weight: 600; font-size: 0.875rem; }
 .past .scale { grid-template-columns: repeat(6, 1fr); gap: 6px; }
