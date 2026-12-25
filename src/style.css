@@ -402,6 +402,7 @@ dialog p { margin: 0; }
 dialog .btn { flex: 1; }
 .hoja { overscroll-behavior: contain; }
 .hoja .h2:focus { outline: none; }
+.importar p + p { margin-top: 8px; }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .h3 { margin: 14px 0 0; font-size: 0.875rem; }
 
