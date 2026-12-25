@@ -4,6 +4,7 @@ import { drafts, importDrafts } from '../borradores';
 import { getCare, isProtected, makeCopy, updateCare, type Said } from '../device';
 import { avisar, focusOn, retirarAviso } from '../components/Aviso';
 import { Hoja, Opciones } from '../components/Hoja';
+import { Signo } from '../components/Signo';
 import { prime, refresh, useAsync, useConfirm } from '../hooks';
 import { parseBackup, type Backup } from '../lib/backup';
 import { collected, copyAge, imported, isOwn, leftOut, undoCare, without } from '../lib/care';
@@ -306,7 +307,7 @@ export function Ajustes({ aim, onGuide, onDay }: { aim: number; onGuide: () => v
               aria-label={asking === s.id ? `Confirmar: quitar ${s.name} de la lista` : `Quitar ${s.name}`}
               onClick={() => remove(s, i)}
             >
-              <span>{s.name}&nbsp;×</span>
+              <span>{s.name}&nbsp;<Signo d="close" /></span>
               {asking === s.id && <b>¿Quitar?</b>}
             </button>
           ))}

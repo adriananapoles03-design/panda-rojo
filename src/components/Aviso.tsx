@@ -3,6 +3,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { SLOW_TEXT, useSlow } from '../hooks';
+import { Signo } from './Signo';
 
 interface Notice {
   text: string;
@@ -145,7 +146,7 @@ export function Aviso({ day, busy, tab, children }: { day?: string; busy?: boole
       {notice?.undo && (
         <button class="btn btn--ghost aviso__undo" aria-label={busy ? `${notice.label ?? 'Deshacer'}. ${notice.text}` : undefined} onPointerDown={() => (since = performance.now())} onClick={undo}>{notice.label ?? 'Deshacer'}</button>
       )}
-      {notice && !inline && !slow && <button class="btn btn--ghost aviso__close" aria-label="Cerrar aviso" onClick={() => close(true)}>×</button>}
+      {notice && !inline && !slow && <button class="btn btn--ghost aviso__close" aria-label="Cerrar aviso" onClick={() => close(true)}><Signo d="close" /></button>}
     </div>
   );
 }

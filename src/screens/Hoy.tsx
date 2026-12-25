@@ -12,6 +12,7 @@ import { Espera } from '../components/Espera';
 import { Fechas } from '../components/Fechas';
 import { Carita, FEELINGS, Pandito } from '../components/Pandito';
 import { ReglaPasada } from '../components/ReglaPasada';
+import { Signo } from '../components/Signo';
 import type { Part } from './Guia';
 import {
   adviceSeen,
@@ -497,9 +498,9 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
           <h1 class="title" aria-live="polite"><span class="sr">{inWords({ weekday: 'long' })}, </span>{inWords({ day: 'numeric', month: 'long' })}</h1>
         </div>
         <div class="steps">
-          <button class="step" aria-label="Día anterior" onClick={() => onStep(addDays(date, -1))}>‹</button>
+          <button class="step" aria-label="Día anterior" onClick={() => onStep(addDays(date, -1))}><Signo d="prev" /></button>
           {/* En hoy se apaga sin perder el foco: hacia delante no hay nada que anotar. */}
-          <button class="step" aria-label="Día siguiente" aria-disabled={date >= today} onClick={() => date < today && onStep(addDays(date, 1))}>›</button>
+          <button class="step" aria-label="Día siguiente" aria-disabled={date >= today} onClick={() => date < today && onStep(addDays(date, 1))}><Signo d="next" /></button>
         </div>
       </header>
 
@@ -650,7 +651,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
             <div class="field field--row">
               <label for="sleep">Horas de sueño</label>
               <div class="steps">
-                <button class="step" aria-label="Media hora menos" onClick={() => step(-1)}>−</button>
+                <button class="step" aria-label="Media hora menos" onClick={() => step(-1)}><Signo d="less" /></button>
                 <input
                   id="sleep"
                   class="num"
@@ -669,7 +670,7 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                   }}
                   onBlur={() => setTyped(undefined)}
                 />
-                <button class="step" aria-label="Media hora más" onClick={() => step(1)}>+</button>
+                <button class="step" aria-label="Media hora más" onClick={() => step(1)}><Signo d="more" /></button>
               </div>
             </div>
           </div>

@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { formatDate, parseISO } from '../lib/dates';
 import { arrowDay, monthGrid, moveMonth, shownMonth, type Month } from '../lib/day';
+import { Signo } from './Signo';
 
 interface Cell {
   class?: string;
@@ -59,9 +60,9 @@ export function Mes({ month, today, until, chosen, heading: Heading = 'h2', day,
   return (
     <>
       <div class="cal-nav">
-        <button type="button" class="btn btn--ghost" aria-label="Mes anterior" onClick={() => move(-1)}>‹</button>
+        <button type="button" class="btn btn--ghost" aria-label="Mes anterior" onClick={() => move(-1)}><Signo d="prev" /></button>
         <Heading class="h2 cap" aria-live="polite">{title}</Heading>
-        <button type="button" class="btn btn--ghost" aria-label="Mes siguiente" disabled={!!until && !month} onClick={() => move(1)}>›</button>
+        <button type="button" class="btn btn--ghost" aria-label="Mes siguiente" disabled={!!until && !month} onClick={() => move(1)}><Signo d="next" /></button>
       </div>
       <div
         ref={grid}
