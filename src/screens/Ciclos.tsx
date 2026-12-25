@@ -217,7 +217,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
                     {r.doubt && <small><span class="sr">. </span>¿Es una regla?</small>}
                   </span>
                   <span><span class="sr">. Ciclo: </span>{r.length ? plural(r.length, 'día') : 'en curso'}</span>
-                  <span><span class="sr">. Regla: </span>{r.atLeast && 'al menos '}<span class="nowrap">{plural(r.days, 'día')}{r.unnoted && '*'}</span></span>
+                  <span><span class="sr">. Regla: </span>{r.atLeast && 'al menos '}{plural(r.days, 'día')}{r.unnoted && '*'}</span>
                   <Signo d="next" />
                 </button>
               </li>
@@ -291,7 +291,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
           </label>
           <form method="dialog" class="tabs-inline">
             <button class="btn">Cancelar</button>
-            <button type="button" class="btn btn--primary nowrap" onClick={(e) => { sent.current = true; e.currentTarget.closest('dialog')!.close(); }}>Imprimir o PDF</button>
+            <button type="button" class="btn btn--primary is-whole" onClick={(e) => { sent.current = true; e.currentTarget.closest('dialog')!.close(); }}>Imprimir o PDF</button>
           </form>
         </Hoja>
       )}

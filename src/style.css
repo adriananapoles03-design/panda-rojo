@@ -89,6 +89,7 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .card > .field:first-child { margin-top: 0; }
 .card > .field:last-child { margin-bottom: 0; }
 .nowrap { white-space: nowrap; }
+dialog .btn.is-whole { flex: 1 0 auto; max-width: 100%; } /* en una línea, si cabe */
 .card { background: var(--card); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); border: 1px solid var(--line); }
 .h2 { margin: 0 0 10px; font-size: 1rem; }
 /* El enlace, de 44px, se apoya en el relleno: la tarjeta no crece. */
@@ -525,7 +526,7 @@ dialog .btn { flex: 1; }
 .row:focus-visible { outline-offset: -2px; border-radius: 12px; }
 .row--head { min-height: 0; font-size: 0.75rem; font-weight: 600; color: var(--muted); cursor: default; }
 .row--head + .rows { border-top: 1px solid var(--line); }
-.row > :nth-child(3) { text-align: right; }
+.row > :nth-child(3) { text-align: right; text-wrap: balance; }
 .row .signo { margin: 0 -2px; color: var(--muted); opacity: 0.7; }
 .table th { color: var(--muted); font-weight: 600; font-size: 0.75rem; }
 /* De cinco en cinco: los 10 que se ven llenan dos filas, sin hueco a la derecha. */

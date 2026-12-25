@@ -322,6 +322,33 @@ describe('guardados que se solapan', () => {
       expect(again.dirty()).toBe(true);
     }
   });
+
+  it('al guardar lo que quedó de un cierre a medias, no sobra ningún borrador', async () => {
+    await put({ pain: 8 });
+    const win = await open();
+    world.failWrite = true;
+    win.set('pain', 3);
+    const one = win.save().catch(() => undefined);
+    const text = store.get(KEY)!;
+    await one;
+    await win.idle();
+    world.failWrite = false;
+    store.set(KEY, text);
+    const again = await open();
+    await again.save();
+    expect(await saved(again)).toMatchObject({ pain: 3 });
+    expect(store.size).toBe(0);
+  });
+
+  it('un cambio del diario entero recoloca lo que hay sin guardar', async () => {
+    await put({ pain: 2 });
+    const win = await open();
+    win.set('mood', 4);
+    await win.dia.changeLogs(async () => win.db.logs.put({ ...(await saved(win))!, flow: 'light' }));
+    expect(win.draft).toMatchObject({ pain: 2, mood: 4, flow: 'light' });
+    await win.save();
+    expect(await saved(win)).toMatchObject({ pain: 2, mood: 4, flow: 'light' });
+  });
 });
 
 describe('historias al azar', () => {

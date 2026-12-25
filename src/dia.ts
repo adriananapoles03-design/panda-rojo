@@ -101,7 +101,7 @@ function change<T>(date: string, { sent, shown = sent, now = sent, make, back, r
     const day = on(done[1], date);
     const left = latestDraft(date);
     const from = without(bases.get(date) ?? [sent], true);
-    if (left) keep(date, rebaseOn(left, from, day), day, [day, ...from.slice(1)]);
+    if (left) keep(date, rebaseOn(left, from, day), day, [day, ...from.slice(1).filter((f) => others().length > 0 || !sameDraft(f, day))]);
     ready?.();
     publish('logs', done[1]);
     return done;
