@@ -315,7 +315,7 @@ describe('ciclos en los que quizá faltó anotar una regla', () => {
   it('lo cuenta con amabilidad, solo si hay alguno', () => {
     expect(missedText([28, 29, 28])).toBeNull();
     expect(missedText([28, 28, 56])).toBe(
-      'Un ciclo de 56 días dura mucho más que los de alrededor: quizá faltó anotar una regla. Sigue en tu historial, pero no cuenta para la media, el rango ni las estimaciones.',
+      'Un ciclo de 56 días dura mucho más que los de alrededor: quizá faltó anotar una regla. Sigue en tu historial, pero no entra en estas cuentas ni en las estimaciones.',
     );
     expect(missedText([28, 28, 56, 28, 28, 28, 57])).toContain('Los ciclos de 56 y 57 días duran mucho más');
   });

@@ -157,8 +157,8 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
               <div><strong>{lengths.length}</strong><span>ciclos completos</span></div>
               <div><strong>{average === null ? '–' : Math.round(average)}</strong><span>días de media</span></div>
               <div>
-                <strong>{used.length ? `${Math.min(...used)}–${Math.max(...used)}` : '–'}</strong>
-                <span>rango (días)</span>
+                <strong>{used.length ? [...new Set([Math.min(...used), Math.max(...used)])].join(' a ') : '–'}</strong>
+                <span>días cada uno</span>
               </div>
             </div>
             {(alike ?? variation) && <p class={`muted small ${missed || apart ? '' : 'alone'}`}>{alike ?? variation}</p>}

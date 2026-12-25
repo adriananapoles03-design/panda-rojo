@@ -556,8 +556,8 @@ export function missedText(lengths: number[], said: Said = [], paused = false): 
   const one = long.length === 1;
   const which = one ? `Un ciclo de ${long[0]} días dura` : `Los ciclos de ${list(long)} días duran`;
   return `${which} mucho más que los de alrededor: quizá faltó anotar ${one ? 'una' : 'alguna'} regla. ${
-    one ? 'Sigue en tu historial, pero no cuenta' : 'Siguen en tu historial, pero no cuentan'
-  } para la media, el rango ni las estimaciones.`;
+    one ? 'Sigue en tu historial, pero no entra' : 'Siguen en tu historial, pero no entran'
+  } en estas cuentas ni en las estimaciones.`;
 }
 
 export interface Prediction {
