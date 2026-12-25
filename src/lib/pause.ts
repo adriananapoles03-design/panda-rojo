@@ -68,10 +68,7 @@ export const restorePause = (pauses: Pause[], old: Pause): Pause[] =>
   touches(pauses, old.from, old.to) ? pauses : byDate([...pauses, old]);
 
 /**
- * Suma las de una copia. Si coinciden en fechas manda la de este dispositivo; si es la misma y una de las dos ya
- * terminó, vale la terminada: importar una copia vieja no vuelve a pausar nada.
+ * Suma las de una copia. Si coinciden en fechas manda siempre la de este dispositivo: una pausa no dice cuándo se cambió,
+ * y una copia vieja no puede volver a pausar, ni quitar una pausa que se retomó después.
  */
-export function mergePauses(local: Pause[], incoming: Pause[]): Pause[] {
-  const ended = local.map((p) => (p.to ? p : (incoming.find((q) => q.from === p.from && q.to) ?? p)));
-  return incoming.reduce(restorePause, ended);
-}
+export const mergePauses = (local: Pause[], incoming: Pause[]): Pause[] => incoming.reduce(restorePause, local);

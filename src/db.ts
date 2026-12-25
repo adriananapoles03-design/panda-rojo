@@ -1,11 +1,12 @@
 // Base local en IndexedDB (Dexie). Todo se guarda en el dispositivo.
 import Dexie, { type Table } from 'dexie';
 import { readLog, writeLog, type Backup, type StoredLog } from './lib/backup';
-import { applyFix, bringBack, carryFix, isPeriodDay, settle, type DayLog, type Fix } from './lib/cycle';
+import { applyFix, bringBack, carryFix, isPeriodDay, same, type DayLog, type Fix } from './lib/cycle';
 import { draftToLog, toDraft } from './lib/drafts';
+import { mergeCopy, undoLogs, undoPauses, undoSymptoms, type Merge } from './lib/merge';
 import { pastPeriod, type Kept } from './lib/past';
-import { mergePauses, readPauses, type Pause } from './lib/pause';
-import { addByName, DEFAULT_SYMPTOMS, mergeSymptoms, restoreList, type Symptom } from './lib/symptoms';
+import { readPauses, type Pause } from './lib/pause';
+import { addByName, DEFAULT_SYMPTOMS, restoreList, type Symptom } from './lib/symptoms';
 
 /** Días modificados que aún no se han enviado al servidor. */
 export interface OutboxItem {
@@ -89,12 +90,57 @@ export const changePauses = (change: (pauses: Pause[]) => Pause[], database: Pan
     await database.meta.put({ key: PAUSES, value: change(await loadPauses(database)) });
   });
 
-export const importBackup = (backup: Backup, database: PandaDB = db) =>
-  database.transaction('rw', database.logs, database.symptoms, database.meta, async () => {
-    if (backup.pauses.length) await changePauses((pauses) => mergePauses(pauses, backup.pauses), database);
-    await database.logs.bulkPut(backup.logs.map(writeLog));
-    await database.logs.bulkPut(settle(await database.logs.toArray()).map(writeLog));
-    await database.symptoms.bulkPut(mergeSymptoms(await database.symptoms.toArray(), backup.symptoms));
+/** Todo lo que puede tocar una importación, tal como está guardado. */
+async function snapshot(database: PandaDB) {
+  const [logs, symptoms, pauses, outbox] = await Promise.all([database.logs.toArray(), database.symptoms.toArray(), database.meta.get(PAUSES), database.outbox.toArray()]);
+  return { logs, symptoms, pauses, outbox };
+}
+
+type Snapshot = Awaited<ReturnType<typeof snapshot>>;
+
+/** Lo que hizo una importación, para contarlo y para deshacerlo. */
+export interface Imported {
+  merge: Merge;
+  before: Snapshot;
+  after: Snapshot;
+}
+
+/** Mezcla una copia con lo que haya guardado en este momento (ver `mergeCopy`). O entra todo, o nada. */
+export const importBackup = (backup: Backup, database: PandaDB = db): Promise<Imported> =>
+  database.transaction('rw', database.logs, database.symptoms, database.meta, database.outbox, async () => {
+    const before = await snapshot(database);
+    const merge = mergeCopy({ ...before, pauses: readPauses(before.pauses?.value) }, backup);
+    await database.logs.bulkPut(merge.logs.map(writeLog));
+    if (merge.listed) await database.symptoms.bulkPut(merge.symptoms);
+    if (merge.paused) await database.meta.put({ key: PAUSES, value: merge.pauses });
+    return { merge, before, after: await snapshot(database) };
+  });
+
+/**
+ * Deja la base como estaba antes de importar, salvo lo que ella haya cambiado después. Devuelve los días en los que se
+ * respetó algo. `drafted`: síntomas de los borradores, que no pueden perder su nombre.
+ */
+export const undoImport = ({ before, after }: Imported, drafted: string[], database: PandaDB = db): Promise<string[]> =>
+  database.transaction('rw', database.logs, database.symptoms, database.meta, database.outbox, async () => {
+    const now = await snapshot(database);
+    const { logs, kept } = undoLogs(before.logs, after.logs, now.logs);
+    const back = logs.filter((l) => before.logs.includes(l));
+    const gone = now.logs.filter((l) => !logs.some((n) => n.date === l.date)).map((l) => l.date);
+    await database.logs.bulkDelete(gone);
+    await database.logs.bulkPut(back.map(writeLog));
+    // Lo que ya estaba pendiente de enviar lo sigue estando; lo demás de esos días, no.
+    await database.outbox.bulkDelete([...gone, ...back.map((l) => l.date)].filter((d) => !before.outbox.some((o) => o.date === d)));
+    await putLogs(logs.filter((l) => !before.logs.includes(l) && !now.logs.includes(l)), database);
+
+    const symptoms = undoSymptoms(before.symptoms, after.symptoms, now.symptoms, [...drafted, ...logs.flatMap((l) => l.symptoms.map((s) => s.id))]);
+    await database.symptoms.bulkDelete(now.symptoms.filter((s) => !symptoms.some((k) => k.id === s.id)).map((s) => s.id));
+    await database.symptoms.bulkPut(symptoms);
+
+    if (same(before.pauses, after.pauses)) return kept;
+    if (!same(now.pauses, after.pauses)) await changePauses((pauses) => undoPauses(pauses, readPauses(before.pauses?.value), readPauses(after.pauses?.value)), database);
+    else if (before.pauses) await database.meta.put(before.pauses);
+    else await database.meta.delete(PAUSES);
+    return kept;
   });
 
 /** Escribe unos registros y los deja pendientes de enviar. Va siempre dentro de una transacción. */

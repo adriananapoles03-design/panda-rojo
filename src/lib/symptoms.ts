@@ -1,4 +1,5 @@
 // Lista de síntomas. Quitar uno solo lo oculta: los días que lo tienen conservan su nombre.
+import { same } from './cycle';
 
 export interface Symptom {
   id: string;
@@ -62,5 +63,14 @@ export const knowsTaps = (logs: { symptoms: { severity: number }[] }[]) =>
 /** La lista de fábrica; los propios quedan ocultos. */
 export const restoreList = (list: Symptom[]) => withHidden(DEFAULT_SYMPTOMS, list);
 
-/** Al importar manda la lista de la copia, y lo que solo estaba en el dispositivo queda oculto. */
-export const mergeSymptoms = (local: Symptom[], copy: Symptom[]) => (copy.length ? withHidden(copy, local) : local);
+/**
+ * Al importar, con la lista de fábrica sin tocar vale la de la copia. Si ya se cambió, no se sabe cuál es más reciente:
+ * se queda la de aquí y entra lo que falte, oculto si ya hay otro con ese nombre.
+ */
+export function mergeSymptoms(local: Symptom[], copy: Symptom[]): Symptom[] {
+  if (!copy.length) return local;
+  if (same([...local].sort((a, b) => a.order - b.order), DEFAULT_SYMPTOMS)) return withHidden(copy, local);
+  const names = local.map((s) => nameKey(s.name));
+  const missing = copy.filter((c) => !local.some((s) => s.id === c.id));
+  return [...local, ...missing.map((c) => (names.includes(nameKey(c.name)) ? { ...c, hidden: true } : c))];
+}

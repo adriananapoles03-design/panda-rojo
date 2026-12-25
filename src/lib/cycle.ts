@@ -120,6 +120,12 @@ export type Fix = Partial<Pick<DayLog, 'period' | 'counts' | 'gap' | 'instead' |
 const ANSWERS = ['period', 'counts'] as const;
 type Answer = (typeof ANSWERS)[number];
 
+/** ¿Dicen lo mismo? Sin mirar cuándo se guardaron, el orden de los campos ni los que están vacíos. */
+export const same = (a: unknown, b: unknown) => a === b || plain(a) === plain(b);
+const plain = (value: unknown) =>
+  JSON.stringify(value, (key, v) =>
+    key === 'updatedAt' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v);
+
 const within = (date: string, p: Period) => date >= p.start && date < addDays(p.start, p.days);
 
 /** ¿Hay otra regla elegida tan cerca que no caben las dos? */
@@ -143,7 +149,7 @@ function given<T extends Fix>(to: T, key: Answer, answer: Fix, date: string, ori
 }
 
 type Days = Map<string, DayLog>;
-const byDay = (logs: DayLog[]): Days => new Map(logs.map((l) => [l.date, l]));
+export const byDay = (logs: DayLog[]): Days => new Map(logs.map((l) => [l.date, l]));
 const originOf = (fix: Fix, key: Answer, date: string) => fix.from?.[key] ?? date;
 
 /** Quita una respuesta de los días a los que pasó, y de los que la guardan apagada. */
@@ -164,6 +170,13 @@ const changedFrom = (logs: DayLog[], days: Days) => {
   return [...days.values()].filter((l) => old.get(l.date) !== l);
 };
 
+/** Los ciclos de los que se dijo algo y que quedan partidos con los inicios `starts`. */
+const splitBy = (found: Period[], starts: string[]) =>
+  found.filter((p, i) => {
+    const next = found[i + 1]?.start;
+    return p.said !== undefined && !!next && [p.start, next].every((s) => starts.includes(s)) && starts.some((s) => s > p.start && s < next);
+  });
+
 /**
  * Lo que cambia, sin que un ciclo que se parte deje al trozo lo que se dijo del entero: si se confirmó, era otro más
  * largo; si no contaba por si faltaba una regla, ya está. Un «no contar» por otra razón, o sin decir cuál, se queda.
@@ -171,14 +184,15 @@ const changedFrom = (logs: DayLog[], days: Days) => {
 function settled(logs: DayLog[], days: Days): DayLog[] {
   const found = periods(logs);
   if (!found.some((p) => p.said !== undefined)) return changedFrom(logs, days);
-  const starts = periodStarts([...days.values()]);
-  for (const [i, p] of found.entries()) {
-    const next = found[i + 1]?.start;
-    if (p.said === undefined || !next || ![p.start, next].every((s) => starts.includes(s)) || !starts.some((s) => s > p.start && s < next)) continue;
+  for (const p of splitBy(found, periodStarts([...days.values()]))) {
     for (const l of days.values()) if ((l.counts || l.gap) && within(l.date, p)) days.set(l.date, without(l, 'counts'));
   }
   return changedFrom(logs, days);
 }
+
+/** Si el inicio se movió, lo que se dijo del ciclo quedó en otro día: de la misma regla, o del inicio al que sustituyó. */
+const replacedBy = (date: string, p: Period, found: Period[]) =>
+  date < p.start && diffDays(date, p.start) < MIN_CYCLE_DAYS && !found.some((o) => within(date, o));
 
 /**
  * Los registros que cambian al corregir un día; con `undefined` se quita la corrección. El sangrado no se toca, y un día
@@ -213,9 +227,7 @@ export function applyFix(logs: DayLog[], date: string, change: Fix): DayLog[] {
   if ('counts' in change && own) {
     for (const { date: d, counts } of logs) {
       if (d === date || counts === undefined) continue;
-      // Si el inicio se movió, lo que se dijo del ciclo quedó en otro día: de la misma regla, o del inicio al que sustituyó.
-      const replaced = !('period' in change) && d < own.start && diffDays(d, own.start) < MIN_CYCLE_DAYS && !found.some((p) => within(d, p));
-      if (!within(d, own) && !replaced) continue;
+      if (!within(d, own) && ('period' in change || !replacedBy(d, own, found))) continue;
       recall(now, 'counts', originOf(now.get(d)!, 'counts', d)); // tampoco queda apagada en el día en que se contestó
       now.set(d, without(now.get(d)!, 'counts'));
     }
@@ -314,6 +326,67 @@ export function settle(logs: DayLog[]): DayLog[] {
       now.set(winner.date, { ...winner, instead: [...new Set([...(winner.instead ?? []), log.date])] });
       now.set(log.date, without(log, 'period'));
     }
+  }
+  return changedFrom(logs, now);
+}
+
+const newest = (logs: DayLog[]) => logs.reduce((a, b) => (b.updatedAt > a.updatedAt ? b : a));
+
+/**
+ * Los registros que cambian para que una mezcla de `sides`, dos momentos del mismo diario, no tenga respuestas repetidas
+ * ni contradictorias: de cada una vale la más reciente. Lo que ya convivía en uno de los dos no se toca.
+ */
+export function reconcile(logs: DayLog[], sides: DayLog[][]): DayLog[] {
+  const now = byDay(logs);
+  const all = () => [...now.values()];
+  const olds = sides.map(byDay);
+  const held = olds.map((old) => new Set(logs.filter((l) => same(l, old.get(l.date))).map((l) => l.date)));
+  const together = (some: DayLog[]) => held.some((dates) => some.every((l) => dates.has(l.date)));
+  if (together(logs)) return [];
+
+  for (const key of ANSWERS) {
+    const holders = (from: DayLog[], origin: string) => from.filter((l) => l[key] !== undefined && originOf(l, key, l.date) === origin);
+    // La misma respuesta en dos días: vuelve al primero, como al devolver un día borrado.
+    for (const origin of new Set(logs.filter((l) => l[key] !== undefined).map((l) => originOf(l, key, l.date)))) {
+      const twice = holders(all(), origin);
+      if (twice.length < 2 || together(twice)) continue;
+      const first = twice.reduce((a, b) => (b.date < a.date ? b : a)).date;
+      for (const l of twice) now.set(l.date, without(now.get(l.date)!, key));
+      now.set(first, given(now.get(first)!, key, newest(twice), first, origin));
+    }
+    // La que había pasado a un día que llega sin ella: el día de origen aún la guarda apagada, así que nadie la quitó.
+    for (const { date, off } of logs) {
+      if (off?.[key] === undefined) continue;
+      const origin = originOf(off, key, date);
+      if (holders(all(), origin).length) continue;
+      const moved = sides.flatMap((side, i) => (held[i].has(date) ? holders(side, origin) : []))[0];
+      const to = moved && now.get(moved.date);
+      // Si de ese ciclo ya se dijo otra cosa, manda esa.
+      if (key === 'counts' && to && periods(all()).some((p) => p.said !== undefined && within(to.date, p))) continue;
+      if (to && isBleeding(to) && to[key] === undefined) now.set(to.date, given(to, key, moved, to.date, origin));
+    }
+  }
+
+  for (const l of settle(all())) now.set(l.date, l);
+
+  // Un ciclo, una sola respuesta sobre si cuenta.
+  const found = periods(all());
+  const about = (p: Period, of: Period[]) => (l: DayLog) => within(l.date, p) || replacedBy(l.date, p, of);
+  for (const p of found) {
+    const said = all().filter((l) => l.counts !== undefined && about(p, found)(l));
+    const before = sides.some((side, i) => said.every((l) => held[i].has(l.date)) && periods(side).some((q) => q.start === p.start && said.every(about(q, periods(side)))));
+    if (said.length < 2 || before) continue;
+    const last = newest(said);
+    for (const l of said) if (l !== last) now.set(l.date, without(l, 'counts'));
+  }
+
+  // Lo que se dijo de un ciclo más largo que el que ha quedado, salvo que donde se dijo ya fuera este.
+  const starts = found.map((p) => p.start);
+  const split = sides.map((side) => splitBy(periods(side), starts));
+  for (const l of all()) {
+    if (!l.counts && !l.gap) continue;
+    const from = split.filter((_, i) => olds[i].get(l.date)?.counts === l.counts && held[i].has(l.date));
+    if (from.length && from.every((cut) => cut.some((p) => within(l.date, p)))) now.set(l.date, without(l, 'counts'));
   }
   return changedFrom(logs, now);
 }
