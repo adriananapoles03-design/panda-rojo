@@ -69,4 +69,16 @@ describe('borradores entre ventanas', () => {
     mine.setDraftFor(DAY, draft({ notes: 'aquí' }));
     expect(mine.latestDraft(DAY)?.notes).toBe('aquí');
   });
+
+  it('importar y deshacer devuelve el borrador, aunque la copia trajera lo mismo que ella iba a guardar', async () => {
+    const mine = await open();
+    const own = { ...toDraft(log({ pain: 2 })), pain: 5 };
+    mine.setDraftFor(DAY, own);
+    const [before, after] = [[log({ pain: 2 })], [log({ pain: 5, updatedAt: 2 })]];
+    const undo = mine.importDrafts(before, after);
+    expect(mine.drafts.has(DAY)).toBe(false);
+    undo(after, before);
+    expect(mine.drafts.get(DAY)).toEqual(own);
+    expect(stored()[DAY]).toMatchObject({ pain: 5 });
+  });
 });

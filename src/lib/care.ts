@@ -87,3 +87,14 @@ export function imported(care: Care, copy: { exportedAt: string; logs: unknown[]
 }
 
 export const shouldAsk = ({ asked }: Care, today: string) => !asked || diffDays(asked, today) >= COPY_DAYS;
+
+/** Al deshacer una importación, vuelve lo que tocó, de `before` a `after`, si no ha cambiado desde entonces. */
+export function undoCare(now: Care, before: Care, after: Care): Care {
+  const care: Record<string, unknown> = { ...now };
+  for (const key of Object.keys({ ...before, ...after }) as (keyof Care)[]) {
+    if (now[key] !== after[key]) continue;
+    if (before[key] === undefined) delete care[key];
+    else care[key] = before[key];
+  }
+  return care;
+}

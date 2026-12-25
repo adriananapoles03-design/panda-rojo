@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DayLog } from './cycle';
-import { draftToLog, hasOther, keepDraft, mergeDraft, parseDrafts, pendingDrafts, rebase, sameDraft, stringifyDrafts, toDraft, withDraft } from './drafts';
+import { draftToLog, hasOther, keepDraft, mergeDraft, parseDrafts, pendingDrafts, rebase, sameDraft, stringifyDrafts, toDraft, withDraft, undoDraft } from './drafts';
 
 const log = (date: string, extra: Partial<DayLog> = {}): DayLog => ({ date, flow: 'none', symptoms: [], updatedAt: 0, ...extra });
 
@@ -182,5 +182,30 @@ describe('notas de dos sitios', () => {
     const once = mergeDraft(note('fuera'), note('aquí'), note(''));
     expect(once.notes).toBe('fuera\naquí');
     expect(mergeDraft(note('fuera'), once, note('')).notes).toBe('fuera\naquí');
+  });
+});
+
+describe('un borrador al importar y deshacer', () => {
+  const log = (rest: object) => ({ date: '2026-05-01', symptoms: [], updatedAt: 1, ...rest });
+  const mine = { ...toDraft(log({ pain: 2 })), pain: 5 };
+
+  it('deshacer lo devuelve, también si la copia traía justo lo que ella iba a guardar', () => {
+    for (const brought of [log({ pain: 7, notes: 'copia' }), log({ pain: 5 })]) {
+      const left = rebase(mine, log({ pain: 2 }), brought);
+      expect(undoDraft(mine, left, left, brought, brought, log({ pain: 2 }))).toEqual(mine);
+    }
+  });
+
+  it('lo que escribió después de importar también se queda', () => {
+    const brought = log({ pain: 5 });
+    const now = { ...toDraft(brought), notes: 'más' };
+    expect(undoDraft(mine, undefined, now, brought, brought, log({ pain: 2 }))).toEqual({ ...mine, notes: 'más' });
+  });
+
+  it('si después lo guardó o lo descartó, no vuelve', () => {
+    const brought = log({ pain: 7 });
+    const saved = log({ pain: 5 });
+    expect(undoDraft(mine, mine, undefined, brought, saved, saved)).toBeUndefined();
+    expect(undoDraft(mine, mine, undefined, brought, brought, log({ pain: 2 }))).toBeUndefined();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collected, copied, copyAge, imported, joined, met, offerCopy, oldestSave, parseCare, postponed, recounted, remindCopy, shouldAsk, shown } from './care';
+import { collected, copied, copyAge, imported, joined, met, offerCopy, oldestSave, parseCare, postponed, recounted, remindCopy, shouldAsk, shown, undoCare } from './care';
 
 const TODAY = '2026-12-24';
 const at = (iso: string) => new Date(`${iso}T12:00`).getTime();
@@ -130,5 +130,15 @@ describe('reglas añadidas del pasado', () => {
     expect(parseCare('{"forgot":true}')).toEqual({ forgot: true });
     expect(parseCare('{"forgot":"x"}')).toEqual({});
     expect(copied({ forgot: true }, TODAY, TODAY).forgot).toBe(true);
+  });
+});
+
+describe('deshacer una importación', () => {
+  it('devuelve lo que tocó, salvo lo que haya cambiado después', () => {
+    const before = { seen: '2026-05-01', quiet: '2026-05-08', pandas: 1 };
+    const after = { last: '2026-05-02', pandas: 5 };
+    expect(undoCare(after, before, after)).toEqual(before);
+    expect(undoCare({ ...after, pandas: 6, asked: '2026-05-03' }, before, after)).toEqual({ ...before, pandas: 6, asked: '2026-05-03' });
+    expect(undoCare(after, {}, after)).toEqual({});
   });
 });
