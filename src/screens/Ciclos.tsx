@@ -78,7 +78,7 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
   // Con años de datos son las cuentas más largas de la app: abrir una hoja no las repite.
   const logs = useMemo(() => untilToday(all, today), [all, today]);
   const view = useMemo(() => overview(all, pauses, today), [all, pauses, today]);
-  const report = useMemo(() => buildReport(all, view, today, months), [view, months]);
+  const report = useMemo(() => buildReport(all, view, today, months, symptoms), [view, months, symptoms]);
   const pattern = useMemo(() => sleepPainInsight(logs), [logs]);
   const { lengths, said } = view;
   const rows = view.cycles.slice(allRows ? 0 : -ROWS).map((c) => ({ ...c, unnoted: hasUnnoted(logs, c.start), vague: vagueDays(logs, c), tags: cycleTags(c), doubt: ['short', 'near'].includes(doubtOn(c.start, view)?.kind ?? '') })).reverse();
@@ -291,11 +291,11 @@ export function Ciclos({ today, aim }: { today: string; aim: boolean }) {
           </label>
           <form method="dialog" class="tabs-inline">
             <button class="btn">Cancelar</button>
-            <button type="button" class="btn btn--primary" onClick={(e) => { sent.current = true; e.currentTarget.closest('dialog')!.close(); }}>Imprimir</button>
+            <button type="button" class="btn btn--primary" onClick={(e) => { sent.current = true; e.currentTarget.closest('dialog')!.close(); }}>Imprimir o PDF</button>
           </form>
         </Hoja>
       )}
-      <Informe report={report} symptoms={symptoms} notes={notes} paused={view.rest === 'paused'} />
+      <Informe report={report} notes={notes} paused={view.rest === 'paused'} />
     </section>
   );
 }

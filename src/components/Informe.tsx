@@ -2,13 +2,12 @@
 import { shortDate, shortRange } from '../lib/dates';
 import { plural, type Flow } from '../lib/cycle';
 import type { Report } from '../lib/report';
-import type { Symptom } from '../lib/symptoms';
 
 const FLOW: Record<Flow, string> = { none: 'ninguno', spotting: 'manchado', some: 'sin detallar', light: 'leve', medium: 'medio', heavy: 'abundante' };
 const LEVELS = ['leve', 'moderado', 'intenso'];
 const day = (iso: string) => shortDate(iso, true);
 
-export function Informe({ report: r, symptoms, notes, paused }: { report: Report; symptoms: Symptom[]; notes: boolean; paused: boolean }) {
+export function Informe({ report: r, notes, paused }: { report: Report; notes: boolean; paused: boolean }) {
   const some = (test: (c: Report['cycles'][number]) => boolean) => r.cycles.some(test);
   const { summary } = r;
   return (
@@ -72,8 +71,8 @@ export function Informe({ report: r, symptoms, notes, paused }: { report: Report
           <table class="table">
             <thead><tr><th>Síntoma</th><th>Días</th>{LEVELS.map((l) => <th key={l}>{l[0].toUpperCase() + l.slice(1)}</th>)}</tr></thead>
             <tbody>
-              {r.symptoms.map((s) => (
-                <tr key={s.id}><td>{symptoms.find((x) => x.id === s.id)?.name ?? 'Síntoma quitado'}</td><td>{s.days}</td>{s.levels.map((n, i) => <td key={i}>{n}</td>)}</tr>
+              {r.symptoms.map((s, i) => (
+                <tr key={i}><td>{s.name}</td><td>{s.days}</td>{s.levels.map((n, i) => <td key={i}>{n}</td>)}</tr>
               ))}
             </tbody>
           </table>

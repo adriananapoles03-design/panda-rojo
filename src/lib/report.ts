@@ -1,7 +1,8 @@
 // Informe para la consulta: solo hechos anotados, sin interpretar. Los ciclos salen de `overview`, como en la app.
-import { cycleOf, hasUnnoted, isBleeding, mean, meanLength, untilToday, vagueDays, type DayLog, type Flow, type Overview } from './cycle';
+import { cycleOf, hasUnnoted, isBleeding, mean, meanLength, untilToday, vagueDays, type DayLog, type Flow, type Overview, type SymptomEntry } from './cycle';
 import { addDays, diffDays, parseISO, toISO } from './dates';
 import { countMedications } from './medication';
+import { keyIn, nameIn, type Symptom } from './symptoms';
 
 export interface ReportCycle {
   start: string;
@@ -27,7 +28,7 @@ export interface Report {
   other: { date: string; flow: Flow }[]; // sangrado o manchado fuera de la regla
   asking?: string; // inicio de un sangrado que aún no se sabe si es una regla: ni en `cycles` ni en `other`
   edge: number; // días de manchado pegados a una regla, que no son un sangrado entre reglas
-  symptoms: { id: string; days: number; levels: number[] }[];
+  symptoms: { name: string; days: number; levels: number[] }[];
   medication: { name: string; days: number }[];
   notes: { date: string; text: string }[];
 }
@@ -43,7 +44,7 @@ export function monthsBefore(date: string, n: number): string {
 }
 
 /** Los últimos `months` meses, o todo si no se dice. */
-export function buildReport(all: DayLog[], view: Overview, today: string, months?: number): Report {
+export function buildReport(all: DayLog[], view: Overview, today: string, months?: number, list: Symptom[] = []): Report {
   const past = untilToday(all, today).sort((a, b) => (a.date < b.date ? -1 : 1));
   const from = months ? monthsBefore(today, months) : (past[0]?.date ?? today);
   const logs = past.filter((l) => l.date >= from);
@@ -79,11 +80,17 @@ export function buildReport(all: DayLog[], view: Overview, today: string, months
     });
   const used = cycles.flatMap((c) => (c.length && c.counts ? c.length : []));
 
-  const symptoms = new Map<string, number[]>();
-  for (const { id, severity } of logs.flatMap((l) => l.symptoms)) {
-    const levels = symptoms.get(id) ?? [0, 0, 0];
-    levels[severity - 1]++;
-    symptoms.set(id, levels);
+  // El mismo nombre es el mismo síntoma, aunque se creara en dos móviles: cada día cuenta una vez, con lo más intenso.
+  const key = keyIn(list);
+  const symptoms = new Map<string, { id: string; levels: number[] }>();
+  for (const l of logs) {
+    const worst = new Map<string, SymptomEntry>();
+    for (const s of l.symptoms) if (!(worst.get(key(s.id))?.severity! >= s.severity)) worst.set(key(s.id), s);
+    for (const [k, { id, severity }] of worst) {
+      const found = symptoms.get(k) ?? { id, levels: [0, 0, 0] };
+      found.levels[severity - 1]++;
+      symptoms.set(k, found);
+    }
   }
 
   return {
@@ -104,7 +111,7 @@ export function buildReport(all: DayLog[], view: Overview, today: string, months
     other: other.filter((l) => l.date >= from).map((l) => ({ date: l.date, flow: l.flow! })),
     asking: asking?.start,
     edge: [...edges].filter((d) => d >= from).length,
-    symptoms: [...symptoms].map(([id, levels]) => ({ id, days: levels[0] + levels[1] + levels[2], levels })).sort((a, b) => b.days - a.days),
+    symptoms: [...symptoms.values()].map(({ id, levels }) => ({ name: nameIn(list, id), days: levels[0] + levels[1] + levels[2], levels })).sort((a, b) => b.days - a.days),
     medication: countMedications(logs).map(({ name, days }) => ({ name, days })).sort((a, b) => b.days - a.days),
     notes: logs.flatMap((l) => (l.notes ? { date: l.date, text: l.notes } : [])),
   };
