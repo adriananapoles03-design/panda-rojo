@@ -148,3 +148,9 @@ La séptima evaluación da 31/40. Esta vez se pidió ejecutar todo lo que toca d
 108. **«Del más corto al más largo» sustituye a «días cada uno».** Cambia la 97. Si todos duran lo mismo, o no hay ninguno que cuente, sigue «días cada uno». Ocupa dos líneas, también a 320 px.
 109. **Menos marcas en reposo.** El punto de «Ninguno» baja a 2:1 con la celda: por debajo del 3:1 habitual, a propósito, porque el dato se lee también al abrir el día y lo dicen los lectores de pantalla. «Baja» y «Alta» se van al elegir (matiza la 94) y su hueco se queda.
 110. **Los puntos de intensidad van bajo el nombre, y solo al elegir.** Reservarles el sitio a la derecha dejaba las píldoras vacías y descentradas. Debajo caben en el relleno: nada se mueve, y las píldoras son más estrechas. Que hay intensidades lo dice la frase de los toques, hasta que se ve que ya se sabe (17).
+
+## Ciclo 5 · 25 de diciembre de 2026
+
+La octava evaluación da 32/40, sin fallos graves y con uno importante, raro pero serio: si el navegador no puede abrir la base, la app se mostraba vacía y lo anotado entonces podía tapar un día guardado. Dos PR en vez de tres: ese fallo, y el acabado de Ciclos, flechas y hojas.
+
+111. **Si no se puede leer el diario, la app no se muestra vacía.** Sale la misma pantalla serena de «no puedo abrirme», con sus datos a salvo y «Reintentar». Vacío solo significa que de verdad no hay nada anotado.
