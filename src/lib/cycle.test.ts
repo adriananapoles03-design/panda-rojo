@@ -1113,6 +1113,55 @@ describe('un sangrado que llega muy pronto y aún no se sabe si es regla', () =>
     expect(overview([...short, ...bleed('2026-03-03', 1)], [], '2026-03-03').asking).toBeUndefined();
   });
 
+  it('si llega en las fechas previstas o después, no se duda en el titular: es la regla que se esperaba', () => {
+    const every = (days: number) => Array.from({ length: 6 }, (_, i) => addDays('2026-01-05', i * days));
+    const see = (days: number, on: number, seen: number) => {
+      const start = addDays('2026-01-05', 5 * days + on);
+      const today = addDays(start, seen);
+      const logs = [...every(days).flatMap((s) => bleed(s, 5)), ...bleed(start, seen ? 2 : 1)];
+      return { start, today, view: overview(logs, [], today), before: overview(every(days).flatMap((s) => bleed(s, 5)), [], start).pred! };
+    };
+    // Ciclos de 22 días: llega el 21, dentro del margen.
+    const inside = see(22, 20, 0);
+    expect(inside.before.wide).toBeFalsy();
+    expect(inside.start >= inside.before.from).toBe(true);
+    expect(inside.view.asking).toBeUndefined();
+    expect(inside.view.day(inside.today)).toMatchObject({ phase: 'menstrual', cycleDay: 1 });
+    expect(doubtOn(inside.start, inside.view)?.kind).toBe('short'); // bajo el sangrado se sigue pudiendo decir
+    // Ciclos de 21 días: llega el 21 y, pasado el margen, no se dice que no llegó ni se aconseja una prueba.
+    const after = see(21, 20, 6);
+    expect(after.today > after.before.to).toBe(true);
+    expect(after.view.asking).toBeUndefined();
+    expect(after.view.pred?.lastStart).toBe(after.start);
+    expect(after.view.day(after.today).late).toBe(false);
+    expect(lateAdvice(after.view, after.today)).toBeNull();
+  });
+
+  it('nunca se dice que la regla no llegó, ni se aconseja una prueba, con ese sangrado anotado', () => {
+    let past = 0;
+    for (const lengths of [[21, 21, 21], [22, 22, 22], [24, 24, 24], [21, 33], [21, 38, 22, 22], [21, 21, 21, 21, 21, 40]]) {
+      const starts = lengths.reduce((all, n) => [...all, addDays(all[all.length - 1], n)], ['2026-01-05']);
+      const logs = starts.flatMap((s) => bleed(s, 4));
+      for (let on = 12; on < 21; on++) {
+        for (let seen = 0; seen < 7; seen++) {
+          const start = addDays(starts[starts.length - 1], on);
+          const today = addDays(start, seen);
+          const before = overview(logs, [], start).pred;
+          const view = overview([...logs, ...bleed(start, 1)], [], today);
+          if (before && today > before.to) {
+            past++;
+            expect(view.asking).toBeUndefined();
+          }
+          for (let d = start; d <= addDays(today, 3); d = addDays(d, 1)) {
+            expect(view.pred && today > view.pred.to && view.day(d).late).toBeFalsy();
+            expect(lateAdvice(view, today, d)).toBeNull();
+          }
+        }
+      }
+    }
+    expect(past).toBeGreaterThan(3);
+  });
+
   it('también con una sola regla anterior: no inventa una fecha', () => {
     const view = overview([...bleed('2026-03-30', 4), ...bleed(START, 1)], [], START);
     expect(view).toMatchObject({ asking: { start: START }, pred: null, lengths: [] });
@@ -1133,7 +1182,7 @@ describe('un sangrado que llega muy pronto y aún no se sabe si es regla', () =>
     let seed = 7;
     const random = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
     let asked = 0;
-    for (let n = 0; n < 1500; n++) {
+    for (let n = 0; n < 4000; n++) {
       const logs: DayLog[] = [];
       let start = '2026-01-05';
       for (let c = 0; c < 1 + random() * 6; c++) {
@@ -1143,6 +1192,7 @@ describe('un sangrado que llega muy pronto y aún no se sabe si es regla', () =>
         }
         start = addDays(start, random() < 0.3 ? 10 + Math.floor(random() * 12) : 22 + Math.floor(random() * 30));
       }
+      if (!logs.length) continue;
       if (random() < 0.2) logs[logs.length - 1].period = random() < 0.5;
       const today = addDays(logs[logs.length - 1].date, Math.floor(random() * 10));
       const pauses = random() < 0.1 ? [{ from: '2026-02-01', to: '2026-02-20' }] : [];
@@ -1157,6 +1207,8 @@ describe('un sangrado que llega muy pronto y aún no se sabe si es regla', () =>
       asked++;
       expect(view.asking.start).toBe(last.start);
       expect(diffDays(last.start, today)).toBeLessThan(7);
+      expect(view.pred && (today > view.pred.to || (!view.pred.wide && last.start >= view.pred.from))).toBeFalsy(); // la duda acaba antes que las fechas
+      expect(lateAdvice(view, today)).toBeNull();
       const rest = logs.filter((l) => !(l.flow !== 'spotting' && l.date >= last.start));
       const dates = Array.from({ length: 60 }, (_, i) => addDays(last.start, i - 40)).filter((d) => d < last.start || d > today);
       expect(facts(view, dates)).toEqual(facts(overview(rest, pauses, today), dates));

@@ -704,6 +704,9 @@ export function overview(logs: DayLog[], pauses: Pause[], today: string): Overvi
   // «Regla, sin detallar» ya dice que lo es.
   if (doubt?.kind !== 'short' || bled.length > DOUBT_DAYS || bled.some((l) => l.flow === 'some')) return view;
   const before = viewOf(past, found.slice(0, -1), pauses, today);
+  // En las fechas previstas es la regla que se esperaba. Si llega antes, la duda acaba antes que ellas: el margen es de
+  // 3 días o más a cada lado, y así nunca se dice que no llegó.
+  if (before.pred && !before.pred.wide && last.start >= before.pred.from) return view;
   return {
     ...before,
     asking: { start: last.start, days: last.days, after: doubt.days },
