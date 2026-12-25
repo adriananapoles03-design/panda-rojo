@@ -1,5 +1,6 @@
 // Aviso breve con «Deshacer» si se puede. Uno solo para toda la app: sobrevive al cambiar de pestaña.
 // En Hoy va dentro de la franja de Guardar; en las demás pantallas flota al pie y se puede cerrar.
+import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
 interface Notice {
@@ -83,9 +84,9 @@ export function useAviso(): Notice | undefined {
 /**
  * `day`, en la franja de Hoy. `busy`, si allí también están Descartar y Guardar: solo queda sitio para «Deshacer»,
  * que entonces no caduca. El de otra cosa se lee unos segundos si aún no se había visto, y su botón espera a que se
- * guarde o se descarte.
+ * guarde o se descarte. `children` ocupa el hueco de «Deshacer» mientras hay cambios y nada que deshacer.
  */
-export function Aviso({ day, busy }: { day?: string; busy?: boolean }) {
+export function Aviso({ day, busy, children }: { day?: string; busy?: boolean; children?: ComponentChildren }) {
   const inline = !!day;
   const latest = useAviso();
   const waits = !!busy && !!latest?.undo && !latest.tag?.endsWith(day!);
@@ -122,7 +123,7 @@ export function Aviso({ day, busy }: { day?: string; busy?: boolean }) {
     <div class={`aviso ${inline ? 'aviso--inline' : ''} ${notice?.undo ? 'has-undo' : ''} ${notice ? '' : 'is-empty'}`}>
       {/* Siempre presente: así los lectores anuncian lo que llegue. */}
       <div role="status" class={(waits ? told !== latest : notice && !(busy && notice.undo)) ? 'aviso__text' : 'sr'}>{latest?.text}</div>
-      {busy && !notice?.undo && <span class="savebar__note">Sin guardar</span>}
+      {busy && !notice?.undo && <span class="savebar__face"><span class="sr">Sin guardar</span>{children}</span>}
       {/* Al apoyar el dedo el tiempo vuelve a empezar: no caduca antes de levantarlo. */}
       {notice?.undo && (
         <button class="btn btn--ghost aviso__undo" aria-label={busy ? `Deshacer. ${notice.text}` : undefined} onPointerDown={() => (since = performance.now())} onClick={undo}>Deshacer</button>

@@ -81,3 +81,17 @@ La evaluación siguiente da 32/40, sin fallos graves y con uno importante: en pl
 68. **Una sola marca, «Algo anotado», en el calendario.** Sustituye a la de síntomas y a la raya de «sangrado sin anotar», casi igual al punto de «Ninguno». Sale si hay síntomas, o si ese día se anotó cualquier cosa sin decir nada del sangrado: un día con solo dolor, ánimo, sueño o una nota no puede parecer vacío. Con el sangrado anotado, lo demás no se marca, porque ya se ve que hay registro. Los lectores de pantalla sí distinguen: «con síntomas», «algo anotado», «sangrado sin anotar».
 69. **«El peor dolor de hoy» pasa a «Peor dolor».** El día ya está en la cabecera. Así, en 320 px, el valor y «Quitar» caben en la misma línea y nada baja al anotarlo; los lectores de pantalla siguen oyendo «de hoy» o «del día».
 70. **Las menstruaciones se agrupan una vez por lista de registros** y se recuerdan mientras esa lista exista. Con 5 años de datos, cada día del calendario y cada fila del historial repetían la cuenta entera. El resultado no cambia, y nada se guarda en el dispositivo.
+
+## Cierre · 24 de diciembre de 2026
+
+La quinta evaluación da 32/40, sin fallos graves ni importantes. Se cumple la decisión 2: después de este PR se para. Lo siguiente que más enseñará es verla usar en su móvil.
+
+71. **Un último PR con lo que quedaba, sin otra vuelta de evaluación.** Las notas se han estabilizado (31, 32, 32): seguir sin que la use una persona sería cambiar por cambiar.
+72. **Un sangrado que llega muy pronto se pregunta antes de contar.** Con 1 o 2 días anotados, el titular es «¿Es una regla?» y fechas, ciclos, medias, colección e informe siguen como antes de él. Al tercer día de sangrado, al contestar o desde el día 8 sin contestar, todo va como siempre. Si llega en las fechas previstas o después, también, salvo con un margen muy amplio: con ciclos de 21 a 24 días la regla puede venir antes del día 22, y dudar de ella acababa diciendo que no había llegado. Nada de lo guardado cambia.
+73. **Mientras se pregunta, ese sangrado no es una fila del historial.** Va en una línea encima, con la misma pregunta, y el informe lo menciona aparte: no es una regla ni un sangrado fuera de ella. En la hoja no sale nada elegido, porque la app no lo sabe.
+74. **«Regla, sin detallar» no se pregunta en el titular:** ya la anotó ella como regla. La duda sigue bajo el sangrado, como hasta ahora.
+75. **El titular es el día del ciclo siempre que se sabe, también en plena regla y sin previsión.** Una sola norma en vez de dos: la fase va debajo. Matiza la 53: la fecha esperada sigue siendo lo más grande, y con retraso o una pregunta mandan ellos.
+76. **«Según tus últimos N ciclos» es el camino a la explicación.** «¿Cómo lo calculo?» queda solo cuando esa frase no está: retraso, margen muy amplio, días pasados o sin previsión.
+77. **El pandito de la franja está quieto.** Solo cambia de expresión: algo que se mueve sin parar junto a Guardar distrae.
+78. **Una nota siempre marca su día.** Corrige la 68: con «Ninguno» también, porque si no no hay forma de encontrarla. Dolor, ánimo y sueño siguen sin marca si el sangrado está anotado.
+79. **El ciclo que no cuenta va tenue y con el número tachado.** La opacidad sola no bastaba, y las rayas ya dicen otra cosa: fuera de 21 a 35 días.

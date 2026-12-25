@@ -336,6 +336,9 @@ export const isOutside = (date: string, logs: DayLog[]): boolean =>
 /** Ciclos completos hasta hoy. */
 export const countCycles = (logs: DayLog[], today: string): number => cycleLengths(periodStarts(untilToday(logs, today))).length;
 
+/** Los mismos que `countCycles`: con el que terminaría el sangrado en duda, para no dar por conocido su pandito. */
+export const countNoted = ({ lengths, asking }: Overview): number => lengths.length + (asking ? 1 : 0);
+
 export const periodStarts = (logs: DayLog[]): string[] => periods(logs).map((p) => p.start);
 
 /** Días de la menstruación que empieza en `start`. */
@@ -554,6 +557,7 @@ export interface DayPhase {
   length?: number; // duración real, solo si el ciclo ya terminó
   paused?: boolean; // el ciclo coincide con una pausa: no se estima
   open?: boolean; // quizá siga la regla: desde el último sangrado no se ha dicho nada
+  doubt?: boolean; // hay un sangrado reciente que llegó muy pronto y no se sabe si es una regla
 }
 
 const UNKNOWN: DayPhase = { phase: 'sin estimar', cycleDay: null, fertile: false, ovulationDay: null, late: false, outside: false };
@@ -562,10 +566,17 @@ const UNKNOWN: DayPhase = { phase: 'sin estimar', cycleDay: null, fertile: false
 export const phaseName = (phase: CyclePhase) =>
   `Fase ${phase}${phase === 'menstrual' || phase === 'sin estimar' ? '' : ' estimada'}`;
 
-/** Lo primero que se dice de un día: que la regla no ha llegado, su fase o, si no se estima, el día del ciclo. */
-export const dayTitle = ({ phase, cycleDay, late }: DayPhase, isLate = late) =>
-  isLate ? 'Aún no ha llegado'
-  : phase === 'sin estimar' && cycleDay ? `Día ${cycleDay} del ciclo` : phaseName(phase);
+/** Lo primero que se dice de un día: que no se sabe si es una regla, que no ha llegado o el día del ciclo. */
+export const dayTitle = ({ phase, cycleDay, late, doubt }: DayPhase, isLate = late) =>
+  doubt ? '¿Es una regla?'
+  : isLate ? 'Aún no ha llegado'
+  : cycleDay ? `Día ${cycleDay} del ciclo` : phaseName(phase);
+
+/** Lo que va debajo: la fase, si se nombra, o el día del ciclo cuando no es el titular. */
+export const dayDetail = ({ phase, cycleDay, late, doubt }: DayPhase, isLate = late) =>
+  doubt || !cycleDay ? null
+  : isLate ? `Día ${cycleDay} del ciclo`
+  : phase === 'sin estimar' ? null : phaseName(phase);
 
 /** Qué decir al guardar un día: lo importante que cambió en él, si algo cambió. */
 export function savedText(before: DayPhase, after: DayPhase): string {
@@ -656,23 +667,55 @@ export interface Cycle extends Period {
   near: boolean; // a 2 días o menos hay un sangrado del que se dijo que no es una regla
 }
 
+/** Un sangrado reciente que llegó muy pronto, sin saber si es una regla. */
+export interface Asking {
+  start: string;
+  days: number;
+  after: number; // días desde la regla anterior
+}
+
+/** Con más días de sangrado que estos, se da por regla aunque llegara pronto. */
+const DOUBT_DAYS = 2;
+
 export interface Overview {
   cycles: Cycle[]; // el último está en curso
   lengths: number[];
   said: Said;
   pred: Prediction | null;
   rest: 'paused' | 'resuming' | null; // sin estimar a petición, o a la espera de la primera regla tras volver
+  asking?: Asking; // no está en `cycles` ni mueve nada hasta que se sepa
   stale: boolean; // sin predicción y con el último inicio tan atrás que ya no se cuenta el día del ciclo
   day: (date: string) => DayPhase;
 }
 
 /**
  * Todo lo que las pantallas saben del ciclo, con lo corregido y las pausas ya aplicadas. Hoy, Calendario, Ciclos y el
- * informe salen de aquí: así no se contradicen.
+ * informe salen de aquí: así no se contradicen. Mientras no se sepa si un sangrado que llegó muy pronto es una regla,
+ * todo sigue como antes de él: se pregunta, y no se cambia ninguna fecha.
  */
 export function overview(logs: DayLog[], pauses: Pause[], today: string): Overview {
   const past = untilToday(logs, today);
   const found = periods(past);
+  const view = viewOf(past, found, pauses, today);
+  const last = found[found.length - 1];
+  if (!last || view.rest || diffDays(last.start, today) >= REJOIN_DAYS) return view;
+  const doubt = doubtOn(last.start, view);
+  const bled = past.filter((l) => inPeriods(l) && within(l.date, last));
+  // «Regla, sin detallar» ya dice que lo es.
+  if (doubt?.kind !== 'short' || bled.length > DOUBT_DAYS || bled.some((l) => l.flow === 'some')) return view;
+  const before = viewOf(past, found.slice(0, -1), pauses, today);
+  // En las fechas previstas es la regla que se esperaba. Si llega antes, la duda acaba antes que ellas: el margen es de
+  // 3 días o más a cada lado, y así nunca se dice que no llegó.
+  if (before.pred && !before.pred.wide && last.start >= before.pred.from) return view;
+  return {
+    ...before,
+    asking: { start: last.start, days: last.days, after: doubt.days },
+    day: (date) => ({ ...before.day(date), ...(date >= last.start && date <= today && { phase: 'sin estimar', doubt: true }) }),
+  };
+}
+
+/** Lo que se sabe del ciclo si las reglas son `found`. */
+function viewOf(past: DayLog[], found: Period[], pauses: Pause[], today: string): Overview {
   const starts = found.map((p) => p.start);
   const lengths = cycleLengths(starts);
   const paused = starts.map((s, i) => touches(pauses, s, starts[i + 1]));
@@ -812,6 +855,7 @@ export function longBefore(date: string, view: Overview): Cycle | null {
  * anteriores. Contestar, o haber confirmado antes un ciclo así, la calla.
  */
 export function doubtOn(date: string, view: Overview): Doubt | null {
+  if (view.asking?.start === date) return { kind: 'short', days: view.asking.after };
   const start = view.cycles.find((c) => c.start === date);
   const end = endingOn(date, view);
   const days = end?.last.length ?? 0;
@@ -825,6 +869,10 @@ export function doubtOn(date: string, view: Overview): Doubt | null {
   if (near) return near;
   return long(days) && last.said === undefined && !before.some((c) => c.said && long(c.length!)) ? { kind: 'long', days } : null;
 }
+
+/** La pregunta del titular, para los días y pantallas en que ese sangrado no está a la vista. */
+export const askNote = ({ asking }: Overview) =>
+  asking ? { text: `El sangrado del ${shortDate(asking.start)} llegó ${asking.after} días después de tu regla anterior.`, action: '¿Es una regla?' } : null;
 
 /** Lo que se dice en el propio día: una duda, o lo que se corrigió. Con el texto del botón que lo abre. */
 export function fixNote(log: DayLog | undefined, view: Overview): { text: string; action: string } | null {

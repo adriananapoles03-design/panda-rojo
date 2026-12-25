@@ -175,6 +175,10 @@ describe('lo que se dice', () => {
     expect(addedText(see('2026-11-15', '2026-12-13'), see('2026-10-18', '2026-11-15', '2026-12-13'), TODAY)).toBe('Regla anotada. Ya tienes 2 ciclos completos.');
     expect(addedText(see(), see('2026-08-01'), TODAY)).toBe('Regla anotada. Con la próxima empiezo a contar.');
     expect(addedText(see('2026-12-13'), see('2026-07-06', '2026-12-13'), TODAY)).toBe('Regla anotada. Hoy es el día 12 del ciclo.');
+    // Con un sangrado en duda, el titular pregunta: aquí tampoco se dice el día.
+    const doubt = overview([...bleed('2026-12-08', 4), ...bleed(TODAY, 1)], [], TODAY);
+    expect(doubt.asking).toBeDefined();
+    expect(addedText(overview(bleed(TODAY, 1), [], TODAY), doubt, TODAY)).toBe('Regla anotada.');
     const paused = overview(bleed('2026-12-13', 4), [{ from: '2026-12-01' }], TODAY);
     expect(addedText(see(), paused, TODAY)).toBe('Regla anotada en tu historial.');
   });

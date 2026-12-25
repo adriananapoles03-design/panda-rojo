@@ -77,8 +77,7 @@ export function Pandito({ mood = 'calm', size = 180, accessory = 'none', label, 
       width={size}
       height={size}
       viewBox="0 0 200 200"
-      role="img"
-      aria-label={label ?? `Pandito ${moodText(mood)}`}
+      {...(label === '' ? { 'aria-hidden': 'true' } : { role: 'img', 'aria-label': label ?? `Pandito ${moodText(mood)}` })}
     >
       <ellipse cx="104" cy="187" rx="64" ry="6" fill={INK} opacity=".12" />
       <g class="pandito__tail" fill="none" stroke-width="32">

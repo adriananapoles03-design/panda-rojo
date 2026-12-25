@@ -25,6 +25,7 @@ export interface Report {
   cycles: ReportCycle[]; // los que empiezan en el periodo
   summary: { n: number; mean: number | null; min: number; max: number } | null;
   other: { date: string; flow: Flow }[]; // sangrado o manchado fuera de la regla
+  asking?: string; // inicio de un sangrado que aún no se sabe si es una regla: ni en `cycles` ni en `other`
   edge: number; // días de manchado pegados a una regla, que no son un sangrado entre reglas
   symptoms: { id: string; days: number; levels: number[] }[];
   medication: { name: string; days: number }[];
@@ -48,16 +49,19 @@ export function buildReport(all: DayLog[], view: Overview, today: string, months
   const logs = past.filter((l) => l.date >= from);
   const flows = new Map(past.map((l) => [l.date, l.flow]));
   const edges = new Set<string>();
-  for (const { start, days } of view.cycles) {
+  const { asking } = view;
+  for (const { start, days } of asking ? [...view.cycles, asking] : view.cycles) {
     for (let d = addDays(start, days); flows.get(d) === 'spotting'; d = addDays(d, 1)) edges.add(d);
     for (let d = addDays(start, -1); flows.get(d) === 'spotting'; d = addDays(d, -1)) edges.add(d);
   }
-  const other = past.filter((l) => isBleeding(l) && !cycleOf(l.date, view) && !edges.has(l.date));
+  const other = past.filter((l) => isBleeding(l) && !cycleOf(l.date, view) && !edges.has(l.date) && !(asking && l.date >= asking.start && l.date < addDays(asking.start, asking.days)));
 
   const cycles = view.cycles
     .filter((c) => c.start >= from)
     .map(({ start, length, days, atLeast, counts, fixed }) => {
-      const own = <T extends { date: string }>(xs: T[]) => xs.filter((l) => l.date >= start && (!length || l.date < addDays(start, length)));
+      // Lo anotado desde un sangrado en duda no se sabe de qué ciclo es: no suma en ninguna fila.
+      const end = length ? addDays(start, length) : asking?.start;
+      const own = <T extends { date: string }>(xs: T[]) => xs.filter((l) => l.date >= start && (!end || l.date < end));
       const pains = own(past).flatMap((l) => l.pain ?? []);
       return {
         start,
@@ -98,6 +102,7 @@ export function buildReport(all: DayLog[], view: Overview, today: string, months
         }
       : null,
     other: other.filter((l) => l.date >= from).map((l) => ({ date: l.date, flow: l.flow! })),
+    asking: asking?.start,
     edge: [...edges].filter((d) => d >= from).length,
     symptoms: [...symptoms].map(([id, levels]) => ({ id, days: levels[0] + levels[1] + levels[2], levels })).sort((a, b) => b.days - a.days),
     medication: countMedications(logs).map(({ name, days }) => ({ name, days })).sort((a, b) => b.days - a.days),

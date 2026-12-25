@@ -1,7 +1,6 @@
 /* Panda Rojo: CSS propio, sin framework, para que pese poco. */
 :root {
   --rust: #b8452a;
-  --head: #d9562f;
   --cream: #fff3e4;
   --ink: #3b1f17;
   --muted: #7a5a4f;
@@ -43,7 +42,6 @@
     --rust: #f4926c;
     --on: #291007;
     --accent: #faa685;
-    --head: #f4926c;
     --fertile: #85decd;
     --fertile-soft: #1f3f48;
     --flow-1: #763a3b;
@@ -99,12 +97,14 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .card.muted, .plain { margin: 0; }
 .small { font-size: 0.875rem; }
 
-.hero { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: linear-gradient(160deg, var(--soft), var(--card) 70%); }
+/* Si al guardar conserva un alto que ya no necesita, el hueco queda abajo. */
+.hero { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 8px 12px; background: linear-gradient(160deg, var(--soft), var(--card) 70%); }
 .hero__text { flex: 1 1 9rem; min-width: 0; }
 .hero .muted { font-size: 0.875rem; }
 .hero__late { margin: 8px 0 0; font-weight: 600; line-height: 1.35; text-wrap: balance; }
 .advice { display: flex; align-items: center; gap: 12px; font-size: 0.875rem; line-height: 1.45; }
 .advice p { margin: 0; }
+.advice .link { margin-bottom: -12px; font-weight: 600; }
 /* Lo que hay que leer sí o sí junto a la ventana fértil: en tinta, no atenuado. */
 .warn { margin: 6px 0 0; font-size: 0.875rem; line-height: 1.4; }
 .card--cal .warn, .card--cal .small { margin: 12px 10px 0; }
@@ -112,6 +112,8 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .hero__row .warn { margin: 0; }
 /* Al pie, en una línea: 44px de zona táctil que se apoyan en el relleno de la tarjeta para que el sangrado no baje. */
 .hero__links { display: flex; flex-wrap: wrap; gap: 0 20px; margin: -10px 0 -12px; }
+/* En qué se basa la fecha, y a la vez el camino a la explicación: 44px sin separar los renglones. */
+.hero .hero__why { margin: -12px 0; padding: 12px 0; white-space: normal; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .hero__ask { display: flex; flex-wrap: wrap; gap: 4px; }
 .hero strong { display: block; color: var(--ink); font-size: 1rem; line-height: 1.375rem; }
 .hero .pill { margin: 0 0 4px; }
@@ -179,6 +181,7 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .fix { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin: 8px 0 -10px; font-size: 0.875rem; }
 .fix span { flex: 1 1 10rem; }
 .fix .link { font-weight: 600; }
+.fix + .table { margin-top: 14px; }
 
 /* Respuestas nativas, con la fila entera como zona táctil. */
 .opts { min-width: 0; margin: 14px 0 0; padding: 0; border: 0; }
@@ -189,9 +192,12 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .opt small, .table small { display: block; font-size: 0.875rem; color: var(--muted); }
 summary { padding: 12px 0; color: var(--accent); font-size: 0.875rem; line-height: 1.45; cursor: pointer; }
 /* Se llega aquí desde un enlace: un marco que se ve un momento. */
-.opt--switch { position: relative; }
-.opt--switch::after { content: ''; position: absolute; inset: 0 -8px; border: 2px solid var(--accent); border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity 0.25s ease-out; }
-.opt--switch.is-lit::after { opacity: 1; }
+.opt--switch, .is-new { position: relative; }
+.opt--switch::after, .is-new::after { content: ''; position: absolute; inset: 0 -8px; border: 2px solid var(--accent); border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity 0.25s ease-out; }
+.is-new::after { inset: -5px; border-radius: 18px; }
+.is-lit::after { opacity: 1; }
+/* Espera a que la pantalla haya entrado; después respira como siempre. */
+.is-new .pandito { animation: hop 0.5s var(--spring) 0.2s backwards, bob 3.2s ease-in-out 0.7s infinite; }
 /* Propios: los nativos no dejan elegir el color sin marcar y en oscuro salían grises. */
 .opt input { appearance: none; -webkit-appearance: none; flex-shrink: 0; width: 22px; height: 22px; margin: 0; border: 2px solid var(--muted); border-radius: 6px; background: var(--field); cursor: pointer; }
 .opt [type='radio'] { border-radius: 50%; }
@@ -256,7 +262,8 @@ textarea { resize: vertical; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .field .chips { margin: 0; }
 .chip { border: 1px solid var(--line); background: var(--field); border-radius: 22px; padding: 8px 12px; cursor: pointer; font-size: 0.875rem; max-width: 100%; overflow-wrap: anywhere; }
-.chip.is-on { background: var(--soft); border-color: var(--head); }
+/* Lo elegido lleva 2px, uno por dentro: así la píldora no cambia de medida. */
+.chip.is-on { background: var(--soft); border-color: var(--rust); box-shadow: inset 0 0 0 1px var(--rust); }
 /* En Ajustes, un toque pregunta y otro quita. La pregunta ocupa lo mismo que el nombre: nada se mueve bajo el dedo. */
 .chip--quit { position: relative; min-width: 5.5rem; }
 .chip--quit b { position: absolute; inset: 0; display: grid; place-items: center; }
@@ -277,6 +284,9 @@ textarea { resize: vertical; }
 .savebar__row { display: grid; grid-template-columns: repeat(3, 1fr); align-items: center; gap: 0 8px; }
 .savebar__row .btn { min-width: 0; padding: 0 2px; white-space: nowrap; }
 .savebar__row > .btn:not(.savebar__copy) { animation: rise 0.28s var(--spring); }
+/* Quieto junto a los botones: solo cambia de expresión. */
+.savebar__face { display: grid; justify-self: center; }
+.savebar__face .pandito, .savebar__face .pandito * { animation: none; }
 .savebar__copy { font-size: 0.8125em; }
 .savebar__note { font-size: 0.8125em; line-height: 1.35; color: var(--muted); }
 .savebar__copy + .savebar__note { grid-column: 2 / -1; }
@@ -331,7 +341,9 @@ textarea { resize: vertical; }
 .cell--empty { background: transparent; cursor: default; }
 .cell--fertile { box-shadow: inset 0 -3px 0 var(--fertile); }
 .cell--pred { border: 1.5px dashed var(--rust); }
-.cell--today { font-weight: 800; outline: 2px solid; outline-offset: -2px; }
+/* El marco no hereda el color del número, que sobre un sangrado fuerte se confunde con la tarjeta; una línea lo separa del relleno. */
+.cell--today { font-weight: 800; outline: 2px solid var(--ink); outline-offset: -2px; box-shadow: inset 0 0 0 2px var(--card); }
+.cell--today.cell--fertile { box-shadow: inset 0 0 0 2px var(--card), inset 0 -5px 0 var(--fertile); }
 /* Marcas del día: cada una con su forma y su sitio, para distinguirlas sin el color. */
 /* Algo anotado: tres puntos. */
 .cell__dots { position: absolute; bottom: 6px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: currentColor; color: var(--rust); box-shadow: -6px 0, 6px 0; }
@@ -454,13 +466,14 @@ dialog .btn { flex: 1; }
 .card.empty > .btn--ghost { padding-left: 16px; }
 .card.empty > .muted + .btn:not(.btn--ghost) { margin-top: 14px; }
 .empty .muted { text-wrap: pretty; }
-.collection:focus, .empty:focus { outline: none; }
+.is-new:focus { outline: none; }
 
 /* Ciclos: historial, colección e informe */
 .tabs-inline { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
 .bars { display: block; width: 100%; height: auto; }
 .bars .bar { fill: var(--rust); }
 .bars .bar--off { fill: var(--soft); stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.bars .bar--out { opacity: 0.45; }
 .bars text { fill: var(--muted); font-size: min(0.75rem, 16px); } /* más grande, los números se pisan */
 .table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .table th, .table td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); }
@@ -472,12 +485,15 @@ dialog .btn { flex: 1; }
 .table--fix small { margin: min(0px, 2rem - 40px) 0 8px; }
 .table--fix small + small { margin-top: -4px; }
 .table th { color: var(--muted); font-weight: 600; font-size: 0.75rem; }
-.collection { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* De cinco en cinco: los 10 que se ven llenan dos filas, sin hueco a la derecha. */
+.collection { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
+.collection .pandito { width: 100%; height: auto; }
 .collection span { display: grid; background: var(--soft); border: 1.5px solid transparent; border-radius: 14px; }
 .collection .is-milestone { border-color: var(--accent); }
 .collection :not(:first-child) > .pandito, .collection :not(:first-child) > .pandito * { animation: none; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: 8px; text-align: center; }
-.stats + .muted { margin-top: 12px; text-align: center; }
+.stats + .muted { margin-top: 12px; }
+.stats + .alone { text-align: center; }
 .stats strong { display: block; font-size: 1.3125rem; }
 .stats span { font-size: 0.75rem; color: var(--muted); }
 
