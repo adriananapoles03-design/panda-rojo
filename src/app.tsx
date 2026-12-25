@@ -96,7 +96,7 @@ export function App() {
         {tab === 'ajustes' && <Ajustes aim={aim} onGuide={() => setGuide('top')} />}
       </main>
 
-      {tab !== 'hoy' && <Aviso />}
+      {tab !== 'hoy' && <Aviso tab={tab} />}
       {guide && <Guia at={guide === 'top' ? undefined : guide} onPause={openPause} onClose={() => setGuide(undefined)} />}
 
       <nav class="tabbar" aria-label="Principal">

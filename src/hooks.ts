@@ -12,7 +12,12 @@ const views = new Map<string, Set<(value: unknown) => void>>();
 
 /** Las demás ventanas abiertas de la app: cuando una cambia unos datos, las otras los vuelven a leer. */
 const others = 'BroadcastChannel' in globalThis ? new BroadcastChannel('panda-rojo') : undefined;
-others?.addEventListener('message', (e) => void reload(e.data, true).catch(() => undefined));
+/** Datos cuyos borradores ya dejó colocados la otra ventana: aquí solo se recargan. */
+const placed = new Set<string>();
+others?.addEventListener('message', ({ data }) => {
+  if (data.placed) placed.add(data.placed);
+  else void reload(data, !placed.delete(data)).catch(() => undefined);
+});
 
 const remote = new Map<string, (old: unknown, now: unknown) => void>();
 
@@ -21,8 +26,10 @@ export function onRemote<T>(key: string, change: (old: T, now: T) => void) {
   remote.set(key, change as (old: unknown, now: unknown) => void);
 }
 
-/** Vuelve a cargar unos datos tras cambiarlos y actualiza la pantalla que los muestra, sea la que sea. */
-export function refresh(key: string): Promise<void> {
+/** Vuelve a cargar unos datos tras cambiarlos y actualiza la pantalla que los muestra, sea la que sea. `done`: los borradores ya están colocados. */
+export function refresh(key: string, done = false): Promise<void> {
+  // En un mensaje aparte: una ventana con la versión anterior no lo entiende, pero sigue recargando.
+  if (done) others?.postMessage({ placed: key });
   others?.postMessage(key);
   return reload(key);
 }

@@ -11,6 +11,8 @@ interface Notice {
   back?: () => HTMLElement | undefined;
   /** Para retirarlo si lo que se podía deshacer ya no viene a cuento. */
   tag?: string;
+  /** Pestaña en la que no caduca: el tiempo empieza al salir de ella. */
+  stays?: string;
 }
 
 const LASTS = 8000;
@@ -20,7 +22,7 @@ const LASTS_HELD = 30_000;
 let current: Notice | undefined;
 let shownAt = 0;
 let since = 0; // desde cuándo corre el tiempo
-let paused = false; // en Hoy, con cambios sin guardar
+let paused = false; // en Hoy, con cambios sin guardar, o en la pestaña de `stays`
 let timer: number | undefined;
 let fresh = false; // aún no ha recibido el foco
 const views = new Set<() => void>();
@@ -44,7 +46,7 @@ function expire() {
   const button = undoButton();
   const focused = !!button && document.activeElement === button;
   const now = performance.now();
-  if (current?.undo && paused) since = now; // nada cambia en la franja con cambios sin guardar
+  if (current?.undo && paused) since = now; // mientras tanto no caduca
   const lasts = !current?.undo ? LASTS / 2 : focused && !byHand ? LASTS_HELD : LASTS;
   if (now - since < lasts) timer = window.setTimeout(expire, 500);
   else close(focused);
@@ -85,21 +87,23 @@ export function useAviso(): Notice | undefined {
  * `day`, en la franja de Hoy. `busy`, si allí también están Descartar y Guardar: solo queda sitio para «Deshacer»,
  * que entonces no caduca. El de otra cosa se lee unos segundos si aún no se había visto, y su botón espera a que se
  * guarde o se descarte. `children` ocupa el hueco de «Deshacer» mientras hay cambios y nada que deshacer.
+ * `tab`, la pestaña si no es Hoy.
  */
-export function Aviso({ day, busy, children }: { day?: string; busy?: boolean; children?: ComponentChildren }) {
+export function Aviso({ day, busy, tab, children }: { day?: string; busy?: boolean; tab?: string; children?: ComponentChildren }) {
   const inline = !!day;
   const latest = useAviso();
   const waits = !!busy && !!latest?.undo && !latest.tag?.endsWith(day!);
   const notice = waits ? undefined : latest;
+  const stays = !!tab && notice?.stays === tab;
   const [told, setTold] = useState<Notice>();
   useEffect(() => {
     const t = setTimeout(() => setTold(latest), waits ? LASTS / 2 : 0);
     return () => clearTimeout(t);
   }, [latest, waits]);
   useEffect(() => {
-    paused = !!busy;
+    paused = !!busy || stays;
     return () => void (paused = false);
-  }, [busy]);
+  }, [busy, stays]);
   useEffect(() => {
     if (!fresh) return;
     fresh = false;
@@ -120,7 +124,7 @@ export function Aviso({ day, busy, children }: { day?: string; busy?: boolean; c
   };
 
   return (
-    <div class={`aviso ${inline ? 'aviso--inline' : ''} ${notice?.undo ? 'has-undo' : ''} ${notice ? '' : 'is-empty'}`}>
+    <div class={`aviso ${inline ? 'aviso--inline' : ''} ${notice?.undo ? 'has-undo' : ''} ${stays ? 'is-staying' : ''} ${notice ? '' : 'is-empty'}`}>
       {/* Siempre presente: así los lectores anuncian lo que llegue. */}
       <div role="status" class={(waits ? told !== latest : notice && !(busy && notice.undo)) ? 'aviso__text' : 'sr'}>{latest?.text}</div>
       {busy && !notice?.undo && <span class="savebar__face"><span class="sr">Sin guardar</span>{children}</span>}

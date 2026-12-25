@@ -81,4 +81,42 @@ describe('borradores entre ventanas', () => {
     expect(mine.drafts.get(DAY)).toEqual(own);
     expect(stored()[DAY]).toMatchObject({ pain: 5 });
   });
+
+  it('al importar y deshacer, la otra ventana recarga sin recolocar los borradores, que ya lo están', async () => {
+    const ports: ((e: { data: unknown }) => void)[][] = [];
+    vi.stubGlobal('BroadcastChannel', class {
+      mine: (typeof ports)[number] = [];
+      constructor() { ports.push(this.mine); }
+      addEventListener(_: string, f: (typeof ports)[number][number]) { this.mine.push(f); }
+      postMessage(data: unknown) { for (const p of ports) if (p !== this.mine) p.forEach((f) => f({ data })); }
+    });
+    vi.doMock('preact/hooks', () => ({ useState: (f: () => unknown) => [f(), () => undefined], useEffect: (f: () => void) => f() }));
+    try {
+      let saved = [log({ pain: 2 })];
+      const window = async () => {
+        const drafts = await open();
+        const hooks = await import('./hooks');
+        hooks.useAsync('logs', async () => saved, []);
+        await hooks.reload('logs');
+        return { ...drafts, ...hooks };
+      };
+      const [mine, other] = [await window(), await window()];
+      const own = { ...toDraft(saved[0]), pain: 5 };
+      mine.setDraftFor(DAY, own);
+      const [before, after] = [saved, [log({ pain: 5, updatedAt: 2 })]];
+      const undo = mine.importDrafts(before, after);
+      const change = async (logs: DayLog[]) => {
+        saved = logs;
+        await mine.refresh('logs', true);
+        await new Promise((ok) => setTimeout(ok));
+      };
+      await change(after);
+      undo(after, before);
+      await change(before);
+      expect(stored()[DAY]).toMatchObject({ pain: 5 });
+      expect(other.latestDraft(DAY)).toEqual(own);
+    } finally {
+      vi.doUnmock('preact/hooks');
+    }
+  });
 });

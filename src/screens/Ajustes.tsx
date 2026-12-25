@@ -129,19 +129,20 @@ export function Ajustes({ aim, onGuide }: { aim: number; onGuide: () => void }) 
     const known = getCare();
     updateCare((care) => collected(imported(care, backup, !before.logs.length, todayISO()), countCycles(after.logs, todayISO())));
     const mine = getCare();
-    await Promise.all(all.map(refresh)).catch(() => undefined);
+    await Promise.all(all.map((key) => refresh(key, true))).catch(() => undefined);
     // Otra ventana pudo adelantarse y dejar esta copia sin nada que aportar.
     if (!merge.changes) return avisar({ text: importText(merge)[0] });
     avisar({
       text: importedText(merge),
       tag: 'importar',
+      stays: 'ajustes',
       undo: async () => {
         const old = await db.logs.toArray();
-        const kept = await undoImport(done, [...drafts.values()].flatMap((d) => d.symptoms.map((s) => s.id)));
+        const { days, pause } = await undoImport(done, [...drafts.values()].flatMap((d) => d.symptoms.map((s) => s.id)));
         undoDrafts(old, await db.logs.toArray());
         updateCare((care) => undoCare(care, known, mine));
-        await Promise.all(all.map(refresh)).catch(() => undefined);
-        return undoneText(kept, todayISO());
+        await Promise.all(all.map((key) => refresh(key, true))).catch(() => undefined);
+        return undoneText(days, todayISO(), pause);
       },
       back: () => document.querySelector<HTMLElement>('input[type=file]') ?? undefined,
     });
