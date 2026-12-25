@@ -698,11 +698,13 @@ export function Hoy({ date, today, onDate, onStep, onGuide, onPause, onCollectio
                     aria-label={`${s.name}${entry ? `, ${SEVERITY[entry.severity - 1]}` : ''}`}
                   >
                     {s.name}
-                    <span class="sev" aria-hidden="true">
-                      {[1, 2, 3].map((n) => (
-                        <i key={n} class={entry && n <= entry.severity ? 'is-on' : ''} />
-                      ))}
-                    </span>
+                    {entry && (
+                      <span class="sev" aria-hidden="true">
+                        {[1, 2, 3].map((n) => (
+                          <i key={n} class={n <= entry.severity ? 'is-on' : ''} />
+                        ))}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -866,7 +868,8 @@ function Scale({ label, value, faces, onPick }: { label: string; value?: number;
           </button>
         ))}
       </div>
-      {!faces && <div class="ends" aria-hidden="true"><span>Baja</span><span>Alta</span></div>}
+      {/* Explican la escala antes de tocarla; después lo dice el rótulo. Su hueco se queda. */}
+      {!faces && <div class={`ends ${value ? 'unset--off' : ''}`} aria-hidden="true"><span>Baja</span><span>Alta</span></div>}
     </div>
   );
 }
