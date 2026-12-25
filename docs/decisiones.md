@@ -119,3 +119,10 @@ La sexta evaluación, ya con el cierre publicado, da 32/40 sin fallos graves ni 
 96. **Al cambiar de día se mueven la fecha y las tarjetas, no las flechas ni la franja.** Son lo que se está tocando. Vale para las flechas y para cualquier otro cambio de día dentro de Hoy: que uno se deslizara y otro no parecería un fallo.
 97. **«26 a 38 días cada uno» sustituye a «rango (días)».** Si todos duran lo mismo, «28». Por lo mismo, el aviso de un ciclo que no cuenta deja de hablar de «la media, el rango»: dice que no entra en estas cuentas.
 98. **«Sin conexión» cede el sitio a un borrador pendiente.** No caben los dos en una línea, y la app funciona igual sin conexión: lo que se puede perder es lo que no se ha guardado.
+
+## Ciclo 4 · 25 de diciembre de 2026
+
+La séptima evaluación da 31/40. Esta vez se pidió ejecutar todo lo que toca datos en lugar de leerlo, y aparecieron un fallo grave y uno importante que ya estaban: la app podía abrir en blanco tras una actualización, e importar podía sustituir una nota sin decirlo. Tres PR: que siempre abra, que las copias digan toda la verdad y menos ruido.
+
+99. **La app instalada solo sirve versiones completas.** Se abre siempre desde una versión descargada entera; la nueva se prepara aparte y se usa cuando está lista. Llega una apertura más tarde, a cambio de que nunca se mezclen dos.
+100. **Al importar no se pierde texto suyo en silencio.** Si el registro más reciente no trae nota, medicación o síntomas y el otro sí, se conservan. Recuperar algo que quizá quitó molesta menos que perder algo que escribió.
