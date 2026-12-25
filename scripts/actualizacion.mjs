@@ -128,7 +128,7 @@ async function phone() {
     const state = () =>
       ev(`(()=>{const shown=e=>!!e&&e.getClientRects().length>0;const js=[...document.scripts].map(s=>s.src).find(Boolean)||'';
         return{app:shown(document.querySelector('#app .tabbar')),aviso:shown(document.getElementById('no-arranca')),avisado:!!window.avisado,js:js.split('/').pop().replace(/\\.js$/,''),marca:window.marca}})()`).catch(() => ({}));
-    const until = async (test, ms = 6000) => {
+    const until = async (test, ms = 12000) => {
       const end = Date.now() + ms;
       let now;
       do {
@@ -138,11 +138,22 @@ async function phone() {
       } while (Date.now() < end);
       return now;
     };
+    /**
+     * Espera a que lo publicado quede preparado detrás. El navegador decide cuándo buscarlo, y en un equipo cargado tarda:
+     * con un tiempo fijo, a veces fallaba la prueba y no la app.
+     */
+    const prepared = async (ms = 15000) => {
+      const name = /CACHE = '([^']+)'/.exec(existsSync(join(net.dir, 'sw.js')) ? readFileSync(join(net.dir, 'sw.js'), 'utf8') : '')?.[1];
+      if (!name || name.includes('__') || net.down || net.cutJs || net.noSw) return;
+      const end = Date.now() + ms;
+      const ready = `Promise.all([caches.has('${name}'),navigator.serviceWorker.getRegistration()]).then(([has,r])=>has&&!!r&&!r.installing)`;
+      while (!(await ev(ready).catch(() => false)) && Date.now() < end) await wait(100);
+    };
     const goTo = () => s('Page.navigate', { url: URL_ });
     await goTo();
     if (ms) await wait(ms);
     return {
-      s, ev, state, until,
+      s, ev, state, until, prepared,
       reload: () => s('Page.reload'),
       shot: async (name) => shots && writeFileSync(join(shots, name + '.png'), Buffer.from((await s('Page.captureScreenshot')).data, 'base64')),
       close: async () => {
@@ -151,11 +162,12 @@ async function phone() {
       },
     };
   };
-  /** Abre, espera a que se vea la app, deja `ms` para lo que ocurra detrás y cierra. */
-  const visit = async (ms = 2000) => {
+  /** Abre, espera a que se vea la app, deja `ms` para lo que ocurra detrás y cierra. Si no se dicen, espera también a que quede preparado. */
+  const visit = async (ms) => {
     const page = await open();
     const seen = await page.until((x) => x.app);
-    await wait(ms);
+    await wait(ms ?? 2000);
+    if (ms === undefined) await page.prepared();
     await page.close();
     return seen;
   };
@@ -230,7 +242,7 @@ await scene('Sesión de 0,9 s', async (p) => {
   opens('a los 0,9 s', await page.state(), 'A');
   await page.close();
   opens('sin red', await p.offline());
-  opens('con red', await p.visit(4000));
+  opens('con red', await p.visit());
   opens('sin red otra vez', await p.offline(), 'B');
 });
 
@@ -260,7 +272,8 @@ await scene('Dos ventanas', async (p) => {
   await Promise.all([one, two].map((w) => w.until((x) => x.app)));
   serve(V.B);
   await one.reload();
-  await wait(2500);
+  await wait(1000);
+  await one.prepared();
   opens('se recarga una con B ya preparada', await one.until((x) => x.app), 'A');
   opens('la otra', await two.state(), 'A');
   await one.close();
@@ -282,7 +295,7 @@ await scene('Desde la versión publicada, sana', async (p) => {
   serve(V.A);
   const page = await p.open();
   await page.until((x) => x.app);
-  const seen = await page.until((x) => x.app && x.js === 'A');
+  const seen = await page.until((x) => x.app && x.js === 'A', 20000);
   opens('la primera visita acaba en la nueva', seen, 'A');
   // La nueva le añade de qué partía (`from`); lo escrito es lo mismo.
   const kept = await page.ev("localStorage.getItem('panda-rojo:borradores')");
@@ -303,6 +316,7 @@ await scene('Desde la versión publicada, con otra ventana en la que está escri
   serve(V.A);
   const page = await p.open();
   await page.until((x) => x.app);
+  await page.prepared();
   await wait(3000);
   opens('la otra sigue sin recargarse', await writing.state(), 'viejaA');
   check('es la misma página', before, (await writing.state()).marca === before.marca);
@@ -324,6 +338,7 @@ for (const [what, dirty] of [['un index.html sin su JS', () => serve(V.viejaB, {
     serve(V.A);
     const page = await p.open();
     check('se cura sola en la primera visita con red', await page.state(), (await page.until((x) => x.app)).app);
+    await page.prepared();
     await wait(2000);
     await page.close();
     opens('sin red', await p.offline(), 'A');
@@ -358,7 +373,8 @@ await scene('Primera visita: el JS no llega', async (p) => {
   serve(V.A);
   await page.ev("document.querySelector('#no-arranca button').click()");
   opens('Reintentar', await page.until((x) => x.app), 'A');
-  await wait(1500);
+  await page.prepared();
+  await wait(500);
   await page.close();
   opens('sin red', await p.offline(), 'A');
 });
@@ -389,7 +405,8 @@ for (const [what, now] of [['sin red', () => (net.down = true)], ['con el repo s
     await page.until((x) => x.aviso);
     serve(V.B);
     await page.reload();
-    await wait(2500);
+    await wait(1000);
+    await page.prepared();
     const seen = await page.until((x) => x.aviso);
     check('la buena espera', seen, seen.aviso && (await page.ev('navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)')));
     now();
