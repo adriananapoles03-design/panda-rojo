@@ -39,13 +39,35 @@ export function draftToLog(date: string, { medication, notes, ...rest }: Draft):
 /** ¿Hay algo que el calendario no diría con el sangrado? Síntomas, una nota, o lo que sea en un día sin sangrado anotado. */
 export const hasOther = (log?: DayLog): boolean => !!log && (log.symptoms.length > 0 || !!log.notes?.trim() || (!log.flow && !!draftToLog(log.date, toDraft(log))));
 
-/** Dos notas en una, sin perder ni repetir nada, también si ya se unieron antes o en otro orden. */
+const linesOf = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean);
+
+/** El texto sin las líneas de `drop` ni los huecos que las preceden. */
+function omit(text: string, drop: (line: string) => boolean): string {
+  const all = text.split('\n');
+  return all.filter((_, i) => {
+    const line = all.slice(i).find((l) => l.trim());
+    return !line || !drop(line.trim());
+  }).join('\n');
+}
+
+/** Si `line` es `part` o sigue donde acaba, sin partir una palabra ni un número: «mal» no está en «Día normal». */
+const goesOn = (line: string, part: string) => line.startsWith(part) && !/^\S?[\p{L}\p{N}\p{M}]/u.test(line.slice(part.length));
+
+/** Dos notas en una, línea a línea, sin perder ni repetir nada, también si ya se unieron antes o en otro orden. */
 export function joinNotes(base: string, after: string): string {
-  if (!after.trim() || base.includes(after.trim())) return base;
-  if (after.includes(base.trim())) return after;
-  const lines = base.split('\n').map((l) => l.trim());
-  const fresh = after.split('\n').filter((l) => !l.trim() || !lines.includes(l.trim())).join('\n');
-  return fresh.trim() ? `${base}\n${fresh}` : base;
+  const [had, news] = [linesOf(base), linesOf(after)];
+  const inside = (line: string, all: string[]) => all.some((l) => goesOn(l, line));
+  if (news.every((l) => inside(l, had))) return base;
+  if (had.every((l) => inside(l, news))) return after;
+  // La que sigue donde acababa otra ocupa su sitio.
+  const grown: string[] = [];
+  const kept = base.split('\n').flatMap((l) => {
+    const longer = l.trim() && news.find((n) => goesOn(n, l.trim()) && !inside(n, had));
+    if (!longer) return l;
+    return grown.includes(longer) ? [] : (grown.push(longer), longer);
+  });
+  const fresh = omit(after, (l) => grown.includes(l) || inside(l, had));
+  return [...kept, ...(fresh.trim() ? [fresh] : [])].join('\n');
 }
 
 /**
@@ -59,7 +81,11 @@ export function mergeDraft(base: Draft, after: Draft, from: Draft): Draft {
   const ids = [...new Set([...base.symptoms, ...after.symptoms].map((s) => s.id))];
   const gone = splitMedication(from.medication).filter((m) => !hasMedication(after.medication, m));
   const added = splitMedication(after.medication).filter((m) => !hasMedication(from.medication, m));
-  const notes = after.notes === from.notes || !after.notes.trim() || base.notes === from.notes ? pick('notes') : joinNotes(base.notes, after.notes);
+  // De la nota, cada línea es un dato: la que quitó o cambió no vuelve, y solo se suma lo que añadió.
+  const [was, is] = [linesOf(from.notes), linesOf(after.notes)];
+  const notes = after.notes === from.notes || !is.length || base.notes === from.notes
+    ? pick('notes')
+    : joinNotes(omit(base.notes, (l) => was.includes(l) && !is.includes(l)), omit(after.notes, (l) => was.includes(l)));
   return {
     flow: pick('flow'),
     pain: pick('pain'),

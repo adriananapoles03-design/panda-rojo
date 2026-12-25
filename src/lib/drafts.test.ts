@@ -172,13 +172,21 @@ describe('el registro cambió por debajo', () => {
     const mine = { ...toDraft(undefined), notes: 'a' };
     expect(rebase(mine, log({ notes: 'b' }), log({ notes: 'b', updatedAt: 2 }))).toBe(mine);
   });
+
+  it('de la nota, cada línea que ella cambió sustituye a la de antes, sin repetirla ni quitar lo nuevo', () => {
+    const notes = (from: string, to: string, draft: string) => rebase({ ...toDraft(undefined), notes: draft }, log({ notes: from }), log({ notes: to }))?.notes;
+    expect(notes('mía', 'copia\nmía', 'mía y borrador')).toBe('copia\nmía y borrador');
+    expect(notes('dolor fuerte', 'dolor fuerte\ncopia', 'dolor leve')).toBe('copia\ndolor leve');
+    expect(notes('a', 'a\ncopia', 'a\nb')).toBe('a\ncopia\nb');
+    expect(notes('normal', 'normal\nmal', 'normal\nbien')).toBe('normal\nmal\nbien');
+  });
 });
 
 describe('notas de dos sitios', () => {
   const note = (notes: string) => ({ ...toDraft(undefined), notes });
   it('no repite lo que una ya contiene, y si no, las suma', () => {
     expect(mergeDraft(note('me duele'), note('me duele mucho'), note('')).notes).toBe('me duele mucho');
-    expect(mergeDraft(note('hoy me duele mucho'), note('me duele'), note('')).notes).toBe('hoy me duele mucho');
+    expect(mergeDraft(note('me duele mucho, hoy'), note('me duele'), note('')).notes).toBe('me duele mucho, hoy');
     const once = mergeDraft(note('fuera'), note('aquí'), note(''));
     expect(once.notes).toBe('fuera\naquí');
     expect(mergeDraft(note('fuera'), once, note('')).notes).toBe('fuera\naquí');
@@ -189,6 +197,15 @@ describe('notas de dos sitios', () => {
     expect(join('uno\ndos', 'dos\nuno')).toBe('uno\ndos');
     expect(join('uno\ndos', 'dos\n\ntres')).toBe('uno\ndos\n\ntres');
     expect(joinNotes('uno', ' ')).toBe('uno');
+  });
+
+  it('una nota corta no se da por dicha si solo es un trozo de otra', () => {
+    for (const [long, short] of [['Día normal', 'mal'], ['No muy bien', 'bien'], ['Dolor 10', 'Dolor 1'], ['fiebre 38,5', 'fiebre 38'], ['hoy me duele mucho', 'me duele'], ['ñandú', 'ñ']]) {
+      expect(joinNotes(long, short)).toBe(`${long}\n${short}`);
+      expect(joinNotes(short, long)).toBe(`${short}\n${long}`);
+    }
+    // Una línea que sigue donde acababa otra ocupa su sitio.
+    expect(joinNotes('me duele\ncena', 'me duele mucho\nte')).toBe('me duele mucho\ncena\nte');
   });
 });
 
