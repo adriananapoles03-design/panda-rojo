@@ -10,9 +10,66 @@
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>Panda Rojo</title>
+    <style>
+      /* Va aquí porque sale justo cuando lo demás no carga. Los colores son los de style.css. */
+      #no-arranca { --bg: #fff8f2; --ink: #3b1f17; --rust: #b8452a; --on: #fff; }
+      @media (prefers-color-scheme: dark) { #no-arranca { --bg: #0d1122; --ink: #f6eee8; --rust: #f4926c; --on: #291007; } }
+      #no-arranca:not([hidden]) { position: fixed; inset: 0; overflow: auto; display: grid; place-content: safe center; justify-items: center; gap: 12px; padding: 24px max(24px, 50% - 180px); background: var(--bg); color: var(--ink); font: 1rem/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-align: center; }
+      #app:not(:empty) + #no-arranca { display: none; }
+      #no-arranca * { margin: 0; text-wrap: balance; }
+      #no-arranca h1 { font-size: 1.3125rem; line-height: 1.2; }
+      #no-arranca button { min-height: 3rem; margin-top: 8px; padding: 11px 24px; border: 0; border-radius: 14px; background: var(--rust); color: var(--on); font: inherit; font-weight: 600; touch-action: manipulation; }
+      #no-arranca button:active { transform: scale(0.97); }
+      #no-arranca button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+    </style>
+    <script>
+      // Red de seguridad: si la app no arranca, un mensaje en vez de una pantalla en blanco. En cuanto arranca, se quita solo.
+      function avisar() {
+        const aviso = document.getElementById('no-arranca');
+        if (!aviso) return setTimeout(avisar, 300);
+        if (!document.getElementById('app').firstChild) aviso.hidden = false;
+      }
+      const fallo = () => setTimeout(avisar, 300);
+      addEventListener('error', (e) => (e.target === window || e.target.tagName === 'SCRIPT') && fallo(), true);
+      addEventListener('unhandledrejection', fallo);
+      // Una descarga lenta no cuenta: al llegar aquí ya está todo, y diez segundos después algo se ha quedado parado.
+      addEventListener('load', () => setTimeout(avisar, 10000));
+
+      // Busca una versión nueva o repara la instalada, y recarga. Sin red, o si algo tarda, recarga igual.
+      async function reintentar(boton) {
+        boton.disabled = true;
+        boton.textContent = 'Abriendo…';
+        setTimeout(() => location.reload(), 8000);
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          await reg.update();
+          const nueva = reg.installing || reg.waiting;
+          await new Promise((listo) => {
+            if (nueva) {
+              nueva.onstatechange = () => /activated|redundant/.test(nueva.state) && listo();
+              nueva.postMessage('usar');
+            } else {
+              const canal = new MessageChannel();
+              canal.port1.onmessage = listo;
+              reg.active.postMessage('reparar', [canal.port2]);
+            }
+          });
+        } catch {
+          // Sin red o sin service worker: basta con recargar.
+        }
+        location.reload();
+      }
+    </script>
   </head>
   <body ontouchstart="">
     <div id="app"></div>
+    <div id="no-arranca" role="alert" hidden>
+      <img src="./favicon.svg" alt="" width="96" height="96" loading="lazy" />
+      <h1>Ahora mismo no puedo abrirme</h1>
+      <p>Lo que has anotado sigue guardado en este móvil. No desinstales la app ni borres sus datos.</p>
+      <p>Si puedes, conéctate a internet y prueba otra vez. A veces basta con esperar unos minutos.</p>
+      <button type="button" onclick="reintentar(this)">Reintentar</button>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

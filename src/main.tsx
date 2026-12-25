@@ -16,9 +16,16 @@ async function preload() {
 
 preload()
   .catch(() => undefined)
-  .then(() => render(<App />, document.getElementById('app')!))
-  .then(() => markUnset())
-  .catch(() => undefined);
+  .then(() => {
+    const root = document.getElementById('app')!;
+    try {
+      render(<App />, root);
+    } catch (err) {
+      root.textContent = ''; // vacía, para que salga el mensaje de index.html
+      throw err;
+    }
+    markUnset().catch(() => undefined);
+  });
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
