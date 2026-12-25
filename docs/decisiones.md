@@ -95,3 +95,9 @@ La quinta evaluación da 32/40, sin fallos graves ni importantes. Se cumple la d
 77. **El pandito de la franja está quieto.** Solo cambia de expresión: algo que se mueve sin parar junto a Guardar distrae.
 78. **Una nota siempre marca su día.** Corrige la 68: con «Ninguno» también, porque si no no hay forma de encontrarla. Dolor, ánimo y sueño siguen sin marca si el sangrado está anotado.
 79. **El ciclo que no cuenta va tenue y con el número tachado.** La opacidad sola no bastaba, y las rayas ya dicen otra cosa: fuera de 21 a 35 días.
+
+## Ciclo 3 · 25 de diciembre de 2026
+
+La sexta evaluación, ya con el cierre publicado, da 32/40 sin fallos graves ni importantes según quien evalúa. Uno se sube a importante al comprobarlo en el código: importar una copia vieja sustituye días anotados después y no se puede deshacer. Corrige la 71: hay otro ciclo, con tres PR: importar sin perder nada, la llegada de la regla y el ritmo de Hoy y Calendario.
+
+80. **Al importar gana lo más reciente de cada día.** Una copia sirve para recuperar lo que falta, no para volver atrás sin querer. Se dice antes cuántos días entran y cuántos se quedan como están, y se puede deshacer.
