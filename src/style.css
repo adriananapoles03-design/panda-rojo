@@ -131,9 +131,10 @@ button:active, .btn:active { transform: scale(0.94); transition: none; }
 .hero--date .phase { font-size: 1rem; }
 .hero--date strong { font-size: 1.125rem; }
 .pill { display: inline-block; margin: 0 0 6px; padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; }
-/* No es más alta que el nombre de la app: al perder la conexión, nada baja. Un borrador pendiente importa más y no caben los dos. */
+/* No es más alta que el nombre de la app y, si falta ancho, se acorta: al perder la conexión, nada baja. Un borrador pendiente importa más y no caben los dos. */
 #pending:not(:empty) + .pill--offline { display: none; }
 .pill--offline { margin: 0; padding-block: 1px; background: var(--soft); color: var(--ink); }
+@media (max-width: 21.5em) { .pill--offline span { display: none; } }
 .pill--fertile { padding: 3px 8px; background: var(--fertile-soft); }
 .pill--fertile::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: var(--fertile); vertical-align: 1px; }
 

@@ -86,7 +86,7 @@ export function App() {
       <header class="topbar">
         <strong class="brand">Panda Rojo</strong>
         <div id="pending" />
-        {!online && <span class="pill pill--offline">Sin conexión: todo sigue aquí</span>}
+        {!online && <span class="pill pill--offline">Sin conexión<span>: todo sigue aquí</span></span>}
       </header>
 
       <main class="main">
